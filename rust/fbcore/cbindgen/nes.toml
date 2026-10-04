@@ -1,0 +1,13 @@
+# Fragment 2 of fbcore.h: fb_nes_* only. The shared types come from fragment 1 (fbcore checks
+# at compile time that both crates define them identically).
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[export]
+exclude = ["FbCore", "FbStatus", "FbInfo"]
+
+[fn]
+sort_by = "None"

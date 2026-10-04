@@ -1,0 +1,29 @@
+[package]
+name = "fbcore"
+description = "The app's one Rust staticlib: links gba-ffi and nes-ffi (CORE-ABI v1) and re-exports their fb_gba_* / fb_nes_* symbols."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# The ONLY staticlib in the app. Two Rust staticlibs would duplicate std's symbols.
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# One feature per FFI crate that is still the in-repo stand-in. When a crate is switched to its
+# git rev, drop its feature from `default`; a compile-time check fails if one is left on
+# against the real crate.
+default = ["stub-nes"]
+stub-gba = []
+stub-nes = []
+
+[dependencies]
+# Pinned by git rev (both repos are private; fetched through git and its credential helper,
+# CARGO_NET_GIT_FETCH_WITH_CLI=true). Tags replace revs once the ABI settles.
+gba-ffi = { git = "https://github.com/0x000NULL/strawberry", rev = "62d08f21c03cb41fb464146698c984bb1ddd6ae8" }
+# Stand-in until crabapple's nes-ffi lands; then:
+#   nes-ffi = { git = "https://github.com/0x000NULL/crabapple", rev = "<sha>" }
+nes-ffi = { path = "../stubs/nes-ffi" }

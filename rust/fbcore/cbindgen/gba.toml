@@ -1,0 +1,19 @@
+# Fragment 1 of fbcore.h: the shared CORE-ABI types (FbCore, FbStatus, FbInfo) + fb_gba_*.
+# cbindgen only emits functions of the crate it is pointed at, so scripts/gen-header.sh runs it
+# once per crate and stitches the fragments together. Do not run these configs by hand.
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[export]
+include = ["FbStatus", "FbInfo"]
+
+[enum]
+# Rust spells the variants Ok, ErrArg, ...; this gives OK, ERR_ARG, ... and gen-header.sh adds
+# CORE-ABI's FB_ prefix (FB_OK, FB_ERR_ARG, ...).
+rename_variants = "ScreamingSnakeCase"
+
+[fn]
+sort_by = "None"

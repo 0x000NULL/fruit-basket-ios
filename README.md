@@ -11,3 +11,14 @@ shared crates, the launcher and the mockups it was based on.
 Design input: [design/fruit-basket-mobile.zip](design/fruit-basket-mobile.zip) (26 phone mockups, 390×844 / 844×390).
 
 Builds need macOS and Xcode; CI runs on the self-hosted Mac runner.
+
+## Rust side
+
+`rust/fbcore` is the app's one staticlib. It links `gba-ffi` and `nes-ffi` (CORE-ABI v1, pinned by
+git rev in `rust/fbcore/Cargo.toml`) and re-exports their `fb_gba_*` / `fb_nes_*` symbols. A
+dependency that hasn't landed yet is replaced by an in-repo stand-in under `rust/stubs/` (test
+pattern, silence) and its `stub-*` feature is on.
+
+- `scripts/gen-header.sh` regenerates `rust/fbcore/include/fbcore.h` with cbindgen (`--check` in CI).
+- `scripts/build-xcframework.sh` (macOS) builds `build/FBCore.xcframework` for
+  `aarch64-apple-ios` and `aarch64-apple-ios-sim`.

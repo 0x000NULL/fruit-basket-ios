@@ -1,0 +1,9 @@
+# Fragment 3 of fbcore.h: fbcore's own fbcore_* build-info functions.
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[fn]
+sort_by = "None"

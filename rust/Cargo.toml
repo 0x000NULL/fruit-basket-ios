@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["fbcore", "stubs/stub-core", "stubs/nes-ffi"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+authors = ["Ethan Aldrich"]
+publish = false
+
+# catch_unwind in the FFI crates needs unwinding panics, so never set panic = "abort" here.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"
