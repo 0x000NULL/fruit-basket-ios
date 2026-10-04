@@ -68,7 +68,7 @@ struct GameSheet: View {
                 FactGrid {
                     FactRow("Last played", RelativeDay.string(record.lastPlayed))
                     FactRow("Play time", RelativeDay.playTime(record.playSeconds))
-                    FactRow(label: "File") { Text(game.relativePath).factData() }
+                    FactRow(label: "File") { Text(breakablePath(game.relativePath)).factData() }
                     FactRow("Controls", "Touch · or a controller when connected")
                     FactRow(label: "Fruit") {
                         Button {

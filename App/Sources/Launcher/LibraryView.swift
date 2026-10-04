@@ -15,6 +15,7 @@ struct LibraryView: View {
     @AppStorage(LauncherPrefs.filter) private var filterRaw = ""
     @AppStorage(LauncherPrefs.hiddenFruits) private var hiddenRaw = ""
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var searching = false
     @State private var search = ""
     @State private var sheetGame: Game?
@@ -35,7 +36,12 @@ struct LibraryView: View {
         }
         .background(Ink.bg)
         .toolbar(.hidden, for: .navigationBar)
-        .fbSheet(isPresented: Binding(get: { sheetGame != nil }, set: { if !$0 { sheetGame = nil } }), heights: [690]) {
+        // At accessibility text sizes the sheet opens at full height (its content scrolls).
+        .fbSheet(
+            isPresented: Binding(get: { sheetGame != nil }, set: { if !$0 { sheetGame = nil } }),
+            heights: dynamicTypeSize.isAccessibilitySize ? [] : [690],
+            allowsLarge: true
+        ) {
             if let game = sheetGame {
                 GameSheet(game: game, openLibrary: { fruit in
                     sheetGame = nil
@@ -149,8 +155,11 @@ struct LibraryView: View {
                         Text(caption(game))
                             .typeStyle(TypeScale.dataS)
                             .foregroundStyle(Ink.muted)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(height: 226, alignment: .top)
+                    // 226 pt in the mockup; grows with large text instead of truncating.
+                    .frame(minHeight: 226, alignment: .top)
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)

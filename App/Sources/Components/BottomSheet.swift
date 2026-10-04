@@ -45,13 +45,14 @@ extension View {
     func fbSheet<SheetContent: View>(
         isPresented: Binding<Bool>,
         heights: [CGFloat],
+        allowsLarge: Bool = false,
         showsClose: Bool = true,
         onShelf: Bool = false,
         @ViewBuilder content: @escaping () -> SheetContent
     ) -> some View {
         sheet(isPresented: isPresented) {
             SheetChrome(showsClose: showsClose, onShelf: onShelf, content: content)
-                .presentationDetents(Set(heights.map { PresentationDetent.height($0) }))
+                .presentationDetents(Set(heights.map { PresentationDetent.height($0) } + (allowsLarge ? [.large] : [])))
                 .presentationDragIndicator(.hidden) // SheetChrome draws its own grabber
                 .presentationCornerRadius(0)
                 .presentationBackground(onShelf ? Ink.shelf : Ink.bg)

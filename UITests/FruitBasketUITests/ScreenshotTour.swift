@@ -37,7 +37,15 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
         settle(0.5)
         shot("12b-xxxl-game-sheet")
-        element("game.continue").tap()
+        // Facts sit below the fold at this size; the sheet scrolls down to the Library link.
+        let openLibrary = element("game.openLibrary")
+        for _ in 0..<3 where !openLibrary.isHittable { app.swipeUp() }
+        XCTAssertTrue(openLibrary.isHittable, "Game sheet scrolls to the Library link at XXXL")
+        settle(0.3)
+        shot("12b2-xxxl-game-sheet-scrolled")
+        let play = element("game.continue")
+        for _ in 0..<3 where !play.isHittable { app.swipeDown() }
+        play.tap()
         XCTAssertTrue(element("play.pause").waitForExistence(timeout: 10))
         settle(1)
         element("play.pause").tap()

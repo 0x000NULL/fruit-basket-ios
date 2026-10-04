@@ -36,13 +36,25 @@ extension Text {
     func factData() -> some View { typeStyle(TypeScale.data) }
 }
 
-/// Facts laid out in a two-column grid, with hairline rules between rows (Game sheet).
+/// A path that wraps after each "/" instead of mid-word: "Strawberry/games/hello.gba" can
+/// break at the slashes (a zero-width space follows each one).
+func breakablePath(_ path: String) -> String {
+    path.replacingOccurrences(of: "/", with: "/\u{200B}")
+}
+
+/// Facts laid out in a two-column grid, with hairline rules between rows (Game sheet). At
+/// accessibility text sizes it becomes one column so long values have room.
 struct FactGrid<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var columns: [GridItem] {
+        let column = GridItem(.flexible(), alignment: .topLeading)
+        return dynamicTypeSize.isAccessibilitySize ? [column] : [column, column]
+    }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
-                  alignment: .leading, spacing: Spacing.s14) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.s14) {
             content()
         }
         .padding(.top, Spacing.s14)

@@ -8,6 +8,13 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(SymmetricInsets.horizontal(leading: 0, trailing: 59, minimum: 12), 59)
     }
 
+    /// File paths in facts break after each "/" (zero-width space), not mid-word.
+    func testBreakablePath() {
+        let broken = breakablePath("Strawberry/games/hello.gba")
+        XCTAssertEqual(broken.replacingOccurrences(of: "\u{200B}", with: ""), "Strawberry/games/hello.gba")
+        XCTAssertEqual(broken.components(separatedBy: "\u{200B}").count, 3)
+    }
+
     func testSymmetricInsetHasAFloor() {
         XCTAssertEqual(SymmetricInsets.horizontal(leading: 0, trailing: 0, minimum: 12), 12)
     }
