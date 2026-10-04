@@ -9,9 +9,12 @@
 #   1. gba-ffi: the shared types (FbCore, FbStatus, FbInfo) + fb_gba_*
 #   2. nes-ffi: fb_nes_* (shared types excluded; fbcore asserts both crates agree on them)
 #   3. fbcore:  fbcore_*
-# The crate sources are found through `cargo metadata`, so this works the same for the in-repo
-# stand-ins and for the pinned git dependencies.
+# The crate sources are found through `cargo metadata` (git checkouts of the pinned revs).
 set -euo pipefail
+
+export PATH="$HOME/.cargo/bin:$PATH"
+# The FFI crates are private git deps; let git's credential helper (or CI's env config) fetch them.
+export CARGO_NET_GIT_FETCH_WITH_CLI=true
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 rust="$root/rust"

@@ -11,7 +11,12 @@ authors = ["Ethan Aldrich"]
 publish = false
 
 # catch_unwind in the FFI crates needs unwinding panics, so never set panic = "abort" here.
+#
+# No cross-crate LTO. With lto = "fat"/"thin", Cargo compiles the dependencies as bitcode-only
+# objects and rustc's LTO output exports only fbcore's own #[no_mangle] items: the fb_gba_* /
+# fb_nes_* functions stay behind as LLVM bitcode that Xcode's nm and ld cannot read (rustc's
+# LLVM is newer), so the app would fail to link. scripts/check-symbols.sh guards this.
 [profile.release]
-lto = "fat"
+lto = false
 codegen-units = 1
 debug = "line-tables-only"

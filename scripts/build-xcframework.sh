@@ -25,6 +25,7 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 for t in "${targets[@]}"; do
     echo "==> cargo build --profile $profile --target $t -p fbcore"
     (cd "$rust" && cargo build --locked --profile "$profile" --target "$t" -p fbcore)
+    "$root/scripts/check-symbols.sh" "$rust/target/$t/$profile_dir/libfbcore.a"
 done
 
 headers="$out/fbcore-headers"

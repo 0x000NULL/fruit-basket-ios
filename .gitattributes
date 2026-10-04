@@ -3,3 +3,5 @@
 *.png binary
 *.ttf binary
 *.otf binary
+*.gba binary
+*.nes binary
