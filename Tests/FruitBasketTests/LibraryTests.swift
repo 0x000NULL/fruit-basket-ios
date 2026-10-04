@@ -100,6 +100,12 @@ final class PlayTimeTests: XCTestCase {
         XCTAssertEqual(RelativeDay.playTime(record.playSeconds), "0:02")
     }
 
+    func testCountedStrings() {
+        XCTAssertEqual(counted(1, "cartridge"), "1 cartridge")
+        XCTAssertEqual(counted(0, "game"), "0 games")
+        XCTAssertEqual(counted(2, "game"), "2 games")
+    }
+
     func testRelativeDay() {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         XCTAssertEqual(RelativeDay.string(now, now: now), "today")

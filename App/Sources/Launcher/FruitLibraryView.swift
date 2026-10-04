@@ -47,7 +47,7 @@ struct FruitLibraryView: View {
             Text("01").typeStyle(TypeScale.section).foregroundStyle(Ink.shelfSeed)
             Text("Library").typeStyle(TypeScale.nameM).foregroundStyle(Ink.shelfInk)
             Spacer()
-            Text("\(games.count) cartridges · \(fruit.name)/games")
+            Text("\(counted(games.count, "cartridge")) · \(fruit.name)/games")
                 .typeStyle(TypeScale.dataS).foregroundStyle(Ink.shelfMuted)
         }
     }

@@ -90,6 +90,11 @@ struct LibraryQuery: Equatable, Sendable {
     }
 }
 
+/// "1 game", "2 games", "1 cartridge"... (English; the app isn't localised yet).
+func counted(_ n: Int, _ singular: String, _ plural: String? = nil) -> String {
+    "\(n) \(n == 1 ? singular : (plural ?? singular + "s"))"
+}
+
 /// "today", "yesterday", "Oct 2" for captions and facts.
 enum RelativeDay {
     static func string(_ date: Date?, now: Date = Date(), calendar: Calendar = .current) -> String {

@@ -42,7 +42,7 @@ struct SortSheet: View {
             }
 
             Spacer(minLength: 0)
-            Button("Show \(count) games") { dismiss() }
+            Button("Show \(counted(count, "game"))") { dismiss() }
                 .buttonStyle(.primary)
                 .accessibilityIdentifier("sort.show")
         }
