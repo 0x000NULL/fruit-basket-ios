@@ -271,6 +271,7 @@ struct PlayScreen: View {
     }
 
     private func startController() {
+        guard !LaunchArguments.ignoreControllers else { return }
         controller.onMask = { mask in
             padMask = mask
             if !showingPause { session.setInput(held.union(mask)) }

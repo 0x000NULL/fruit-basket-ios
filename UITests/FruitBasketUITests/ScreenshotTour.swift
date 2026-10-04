@@ -13,7 +13,9 @@ final class ScreenshotTour: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-fb-reset", "-fb-seed-test-roms"]
+        // -fb-ignore-controllers: the simulator presents the Mac keyboard as a game controller,
+        // which would hide the touch overlay (and change the integer scale) in every shot.
+        app.launchArguments = ["-fb-reset", "-fb-seed-test-roms", "-fb-ignore-controllers"]
         app.launch()
     }
 
@@ -30,6 +32,7 @@ final class ScreenshotTour: XCTestCase {
         // 2. Strawberry playing, portrait
         hello.tap()
         XCTAssertTrue(element("play.pause").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: 5), "touch controls are showing")
         settle(2)
         shot("02-strawberry-portrait")
 

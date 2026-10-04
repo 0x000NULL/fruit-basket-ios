@@ -3,11 +3,19 @@ import Foundation
 /// Launch arguments for the UI-test screenshot tour (and manual testing). Both are no-ops unless
 /// passed, and seeding only works in Debug builds, which bundle the free test ROMs.
 ///
-///     -fb-reset            wipe Documents (games, saves, states) and UserDefaults
-///     -fb-seed-test-roms   copy hello.gba and AccuracyCoin.nes into Documents/<Fruit>/games
+///     -fb-reset              wipe Documents (games, saves, states) and UserDefaults
+///     -fb-seed-test-roms     copy hello.gba and AccuracyCoin.nes into Documents/<Fruit>/games
+///     -fb-ignore-controllers don't watch game controllers, so touch controls always show (the
+///                            simulator presents the Mac keyboard as a controller, which would
+///                            hide them in every screenshot)
 enum LaunchArguments {
     static let reset = "-fb-reset"
     static let seedTestROMs = "-fb-seed-test-roms"
+    static let ignoreControllersFlag = "-fb-ignore-controllers"
+
+    static var ignoreControllers: Bool {
+        ProcessInfo.processInfo.arguments.contains(ignoreControllersFlag)
+    }
 
     /// Runs before the first GameStore is created.
     static func apply(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
