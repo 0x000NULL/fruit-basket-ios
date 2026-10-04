@@ -6,6 +6,7 @@ automatic: Xcode uses an App Store Connect API key to create or reuse the distri
 certificate and profiles, and the login keychain (available in a GUI session) holds them. The
 script never touches the keychain. **The key must have the Admin role** (see setup step 3).
 
+
 **CI** (`.github/workflows/testflight.yml`) runs the same script. It counts as supported only
 once cloud signing is proven on the runner (see the end of this file). Until then, use the
 script.

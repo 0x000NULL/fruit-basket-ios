@@ -25,6 +25,10 @@ with the prefix `fb_nes_`. Both function sets have the same shape, so Swift can 
   agree, so drift fails to compile.
 - **Targets that must build:** `aarch64-apple-ios` and `aarch64-apple-ios-sim`. Each FFI crate's
   owner checks both on Windows with `cargo build --target ... -p <crate>`.
+- **No cross-crate LTO in fbcore** (`lto = false`). With LTO, Cargo builds the FFI crates as
+  bitcode-only objects, and the staticlib exports only fbcore's own symbols. Xcode's linker
+  can't read the bitcode members. `scripts/check-symbols.sh` fails the build unless every
+  function in `fbcore.h` is a real exported symbol.
 
 ## Rules for every function
 
@@ -135,9 +139,13 @@ void      fb_nes_set_zapper(FbCore* core, bool present, int32_t x, int32_t y, bo
 uint32_t  fb_nes_set_cheats(FbCore* core, const char* codes_utf8, uint32_t* rejected);
 ```
 
-Rewind is app-side in v1. The app keeps a ring of `state_save` snapshots, one every few frames.
-NES states are small enough for this. If profiling says otherwise, a native rewind can be added
-in v2.
+Rewind is app-side in v1. The app keeps a ring of `state_save` snapshots, as shipped one every 2
+frames under a 32 MB budget (NES states are 13–21 KB, so about 50 s). It steps back by loading a
+snapshot and running one input-free frame. If profiling says otherwise, a native rewind can be
+added in v2.
+
+As shipped, the app doesn't use `fb_nes_set_zapper` or `fb_gba_set_sun_level` yet; there is no
+UI for them. `fb_nes_set_cheats` is used, through the Game sheet's per-game Settings.
 
 ## Tests each FFI crate ships (on Windows, no commercial ROMs)
 
@@ -162,3 +170,5 @@ in v2.
   runs; the Rust spellings of `FbStatus` and `FbInfo` are fixed; the app calls `audio_read` from
   the emulation thread after each frame and feeds an SPSC ring that the audio render callback
   drains (never from the audio thread, since a core is single-threaded).
+- Shipped (2026-10-04, TestFlight build 20261004.2122): gba-ffi at GBA_Emulator `10de245`,
+  nes-ffi at crabapple `6f71cbb`, both ABI version 1. fbcore builds with `lto = false`.

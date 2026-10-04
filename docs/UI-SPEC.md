@@ -441,3 +441,38 @@ scaled).
 - [x] Basket is a catalogue; Install, Update all, Updating and Download stopped are gone (§3.5).
 - [x] First run reads "Add your games" and opens the Files importer (§3.4).
 - [x] All Pomegranate/PS2 content is removed.
+
+## 10. Shipped in build 20261004.2122: differences from this spec
+
+The first TestFlight build implements this spec except as listed here. Each item is an open item
+in PLAN.md unless marked as a decision.
+
+**Not built (no data or no UI yet):**
+- **Compatibility and dump lists** aren't bundled. So there are no `■■■■ Playable` marks in
+  captions or on the Game sheet (§3.1/§3.2), no "Dump: Verified · matches No-Intro" fact, and the
+  Sort and view sheet has no Show toggles (§3.3). Cover captions show the last-played day.
+- **Fruit libraries:** no Find. "In the console" shows Last played, Play time and Saves, not the
+  game code or compat status (§5).
+- **Settings:** no "show FPS" toggle (the top bar always shows fps) and no `.playback` audio
+  option (audio is always `.ambient`). Extra beyond the spec: NES Turbo A/B defaults and
+  touch-control opacity (§3.6).
+- **No Zapper or Boktai solar-sensor UI.** The ABI calls exist but are unused. Cheats are in the
+  Game sheet's Settings… (§3.2).
+- **No user box art.** Covers are captured title frames (about 6 s into the first play) or the
+  hatched placeholder.
+- **Controllers:** keyboard keys aren't mapped to buttons.
+
+**Decisions made while building (now part of the spec):**
+- Landscape Integer mode uses the largest scale that clears the controls: GBA 6×, NES 4× on 6.1"
+  phones; GBA portrait is 5× on 6.3"+ (§1.4, §4.2).
+- **Keyboards and mice never count as a connected controller** (§4.6). Only an extended gamepad
+  that isn't keyboard- or mouse-backed hides the touch overlay.
+- **Largest text sizes:**
+  - Pause scrolls.
+  - The Game sheet opens at the large detent, with single-column facts and file paths that wrap
+    at "/".
+  - Library cover captions take two lines, and the tile grows.
+- The app's App Store name is "Fruit Basket Emu"; the on-device name is "Fruit Basket".
+
+**Known gaps:** pushed fruit libraries hide the navigation bar, so swipe-back is gone; the
+"‹ Library/Basket" button works.
