@@ -32,6 +32,7 @@ struct PauseView: View {
             title
             Button("Resume", action: resume)
                 .buttonStyle(PrimaryButtonStyle(height: Control.c52, onShelf: true))
+                .accessibilityIdentifier("pause.resume")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.s10), GridItem(.flexible())], spacing: Spacing.s10) {
                 actionButtons(height: 48)
             }
@@ -48,6 +49,7 @@ struct PauseView: View {
                 title
                 Button("Resume", action: resume)
                     .buttonStyle(PrimaryButtonStyle(height: 48, onShelf: true))
+                    .accessibilityIdentifier("pause.resume")
                 actionButtons(height: Control.c44)
             }
             .frame(width: 176)
@@ -89,23 +91,28 @@ struct PauseView: View {
             resume() // the Saved toast shows over the running game (UI-SPEC 4.5)
         }
         .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true))
+        .accessibilityIdentifier("pause.save")
 
         Button(picking ? "Pick a state" : "Load state…") { picking.toggle() }
             .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: picking))
             .disabled(session.slots.allSatisfy { $0 == nil })
+            .accessibilityIdentifier("pause.load")
 
         switch fruit {
         case .strawberry:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
+                .accessibilityIdentifier("pause.fastForward")
         case .crabapple:
             Button("Rewind") { session.rewindEnabled.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.rewindEnabled))
                 .accessibilityHint("Keeps the last seconds so holding Rewind steps back")
+                .accessibilityIdentifier("pause.rewind")
         }
 
         Button("Controls…") { showingControls = true }
             .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true))
+            .accessibilityIdentifier("pause.controls")
     }
 
     private func slotGrid(columns: Int) -> some View {
@@ -120,6 +127,8 @@ struct PauseView: View {
                     selected: slot == session.selectedSlot
                 )
                 .onTapGesture { tap(slot) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("pause.slot.\(slot)")
                 .contextMenu {
                     if info != nil {
                         Button("Delete state \(slot)", role: .destructive) { session.deleteState(slot: slot) }
@@ -139,12 +148,14 @@ struct PauseView: View {
             height: height,
             onShelf: true
         )
+        .accessibilityIdentifier("pause.screen")
     }
 
     private var footer: some View {
         HStack {
             Button("Quit to library", action: quit)
                 .buttonStyle(LinkButtonStyle(onShelf: true))
+                .accessibilityIdentifier("pause.quit")
             Spacer()
             Text(session.info.width > 0 && session.hasBatterySave ? ".sav written" : "no battery save")
                 .typeStyle(TypeScale.dataS)

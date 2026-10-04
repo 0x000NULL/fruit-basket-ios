@@ -37,6 +37,18 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic
         SUPPORTS_MACCATALYST: NO
+        # The test-ROM copy below writes a folder into the bundle.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      # Debug builds carry the free test ROMs (TestROMs/) for -fb-seed-test-roms, which the
+      # UI-test screenshot tour uses. Release builds never include them.
+      - name: Bundle test ROMs (Debug only)
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "${CONFIGURATION}" != "Debug" ]; then exit 0; fi
+          dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TestROMs"
+          mkdir -p "$dest"
+          cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" "$dest/"
     info:
       path: App/Info.plist
       properties:
@@ -87,6 +99,21 @@ targets:
         # FBCore's module map reaches the tests through the FruitBasket dependency
         # (Build/Products/<config>/include); adding the xcframework Headers again redefines it.
 
+  # Screenshot tour (XCUITest). Kept out of the FruitBasket scheme so the unit run stays fast;
+  # run it with the FruitBasketScreenshots scheme.
+  FruitBasketUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests/FruitBasketUITests
+    dependencies:
+      - target: FruitBasket
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.ethanaldrich.fruitbasket.uitests
+        TEST_TARGET_NAME: FruitBasket
+
 schemes:
   FruitBasket:
     build:
@@ -100,3 +127,16 @@ schemes:
       gatherCoverageData: false
       targets:
         - FruitBasketTests
+
+  # xcodebuild test -scheme FruitBasketScreenshots ... -resultBundlePath build/Tour.xcresult
+  # then scripts/export-screenshots.sh build/Tour.xcresult build/screenshots
+  FruitBasketScreenshots:
+    build:
+      targets:
+        FruitBasket: all
+        FruitBasketUITests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - FruitBasketUITests

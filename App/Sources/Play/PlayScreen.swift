@@ -50,6 +50,7 @@ struct PlayScreen: View {
                     .frame(width: region.width, height: region.height)
                     .position(x: region.midX, y: region.midY)
                     .accessibilityLabel("\(session.game.title), game screen")
+                    .accessibilityIdentifier("play.screen")
                     .onTapGesture { if controlsHidden { controlsHidden = false } }
 
                 if !landscape {
@@ -175,6 +176,7 @@ struct PlayScreen: View {
                 action: { session.undoLastSave() }
             )
             .frame(width: width)
+            .accessibilityIdentifier("toast.saved")
             .position(x: region.midX, y: region.maxY - 44)
             .transition(.opacity)
             .task(id: saved.id) {
@@ -184,6 +186,7 @@ struct PlayScreen: View {
         } else if let notice = session.notice {
             Toast(title: notice)
                 .frame(width: width)
+                .accessibilityIdentifier("toast.notice")
                 .position(x: region.midX, y: region.maxY - 36)
                 .task(id: notice) {
                     try? await Task.sleep(for: .seconds(3))
@@ -211,8 +214,8 @@ struct PlayScreen: View {
     private var topBar: some View {
         HStack(spacing: Spacing.s12) {
             Button("Pause") { showingPause = true }
-                .buttonStyle(.secondary)
-                .foregroundStyle(Ink.shelfInk)
+                .buttonStyle(SecondaryButtonStyle(onShelf: true))
+                .accessibilityIdentifier("play.pause")
             Spacer(minLength: 0)
             Text("\(session.game.title) · \(session.info.fps, specifier: "%.1f") fps")
                 .typeStyle(TypeScale.dataS)
@@ -225,6 +228,7 @@ struct PlayScreen: View {
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)
                     .tint(Ink.shelfInk)
+                    .accessibilityIdentifier("play.fastForward")
             case .crabapple:
                 Text("Rewind")
                     .typeStyle(TypeScale.buttonS)
@@ -238,6 +242,7 @@ struct PlayScreen: View {
                         .onChanged { _ in if !rewinding { handle(.rewind, began: true) } }
                         .onEnded { _ in handle(.rewind, began: false) })
                     .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("play.rewind")
             }
         }
     }

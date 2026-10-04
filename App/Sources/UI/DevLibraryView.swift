@@ -27,6 +27,7 @@ struct DevLibraryView: View {
                         } label: {
                             LabeledContent(game.title, value: game.fruit.system)
                         }
+                        .accessibilityIdentifier("library.game.\(game.title)")
                     }
                 }
             }

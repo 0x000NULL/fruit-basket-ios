@@ -24,10 +24,11 @@ struct TouchOverlay: View {
         }
         .opacity(opacity)
         .allowsHitTesting(false)
+        // The drawing is decoration; the capture view below exposes the controls.
+        .accessibilityHidden(true)
         .overlay {
             TouchCaptureView(layout: layout, haptics: haptics, onInput: onInput, onAction: onAction)
         }
-        .accessibilityHidden(true)
     }
 
     private func isActive(_ item: OverlayItem) -> Bool {
@@ -131,7 +132,9 @@ private struct TouchCaptureView: UIViewRepresentable {
 /// turbo fire on touch-down; rewind is active while held. The view's coordinates must be the
 /// full-screen space the layout uses (the overlay ignores the safe area).
 final class TouchCaptureUIView: UIView {
-    var layout: OverlayLayout?
+    var layout: OverlayLayout? {
+        didSet { rebuildAccessibility() }
+    }
     var hapticsEnabled = true
     var onInput: ((InputMask) -> Void)?
     var onAction: ((OverlayControl, Bool) -> Void)?
@@ -144,6 +147,21 @@ final class TouchCaptureUIView: UIView {
     private var tracked: [ObjectIdentifier: Tracked] = [:]
     private var lastMask: InputMask = []
     private let haptics = UIImpactFeedbackGenerator(style: .light)
+
+    /// One accessibility element per control, with stable identifiers ("overlay.pause",
+    /// "overlay.a", "overlay.turbo.a", ...) for VoiceOver and the UI-test screenshot tour.
+    /// Activating an element taps its centre, which goes through the normal touch handling.
+    private func rebuildAccessibility() {
+        isAccessibilityElement = false
+        accessibilityElements = layout?.items.map { item in
+            let element = UIAccessibilityElement(accessibilityContainer: self)
+            element.accessibilityIdentifier = "overlay.\(item.control.identifier)"
+            element.accessibilityLabel = item.control.accessibilityName
+            element.accessibilityTraits = .button
+            element.accessibilityFrameInContainerSpace = item.frame
+            return element
+        }
+    }
 
     /// Only touches that land on a control are ours; the rest (e.g. tapping the picture) fall
     /// through to the views behind.

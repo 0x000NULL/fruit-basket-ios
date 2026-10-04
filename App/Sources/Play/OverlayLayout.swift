@@ -14,6 +14,50 @@ enum OverlayControl: Hashable, Sendable {
     case rewind
 }
 
+extension OverlayControl {
+    /// Stable id fragment for accessibility identifiers ("pause", "a", "turbo.b", "dpad").
+    var identifier: String {
+        switch self {
+        case .dpad: "dpad"
+        case .button(let bit): bit.identifier
+        case .turbo(let bit): "turbo.\(bit.identifier)"
+        case .pause: "pause"
+        case .fastForward: "fastForward"
+        case .rewind: "rewind"
+        }
+    }
+
+    var accessibilityName: String {
+        switch self {
+        case .dpad: "D-pad"
+        case .button(let bit): bit.identifier.capitalized
+        case .turbo(let bit): "Turbo \(bit.identifier.uppercased())"
+        case .pause: "Pause"
+        case .fastForward: "Fast forward"
+        case .rewind: "Rewind"
+        }
+    }
+}
+
+extension InputMask {
+    /// Name of a single button bit.
+    var identifier: String {
+        switch self {
+        case .a: "a"
+        case .b: "b"
+        case .select: "select"
+        case .start: "start"
+        case .right: "right"
+        case .left: "left"
+        case .up: "up"
+        case .down: "down"
+        case .r: "r"
+        case .l: "l"
+        default: "mask\(rawValue)"
+        }
+    }
+}
+
 enum OverlayShape: Sendable {
     case circle
     case rect

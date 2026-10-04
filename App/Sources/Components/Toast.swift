@@ -36,6 +36,7 @@ struct Toast: View {
             Spacer(minLength: 0)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
+                    .accessibilityIdentifier("toast.action")
                     .buttonStyle(.secondary)
             }
         }

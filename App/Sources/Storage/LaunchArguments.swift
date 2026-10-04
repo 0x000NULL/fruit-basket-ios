@@ -1,0 +1,40 @@
+import Foundation
+
+/// Launch arguments for the UI-test screenshot tour (and manual testing). Both are no-ops unless
+/// passed, and seeding only works in Debug builds, which bundle the free test ROMs.
+///
+///     -fb-reset            wipe Documents (games, saves, states) and UserDefaults
+///     -fb-seed-test-roms   copy hello.gba and AccuracyCoin.nes into Documents/<Fruit>/games
+enum LaunchArguments {
+    static let reset = "-fb-reset"
+    static let seedTestROMs = "-fb-seed-test-roms"
+
+    /// Runs before the first GameStore is created.
+    static func apply(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
+        let fm = FileManager.default
+        let documents = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+
+        if arguments.contains(reset) {
+            for url in (try? fm.contentsOfDirectory(at: documents, includingPropertiesForKeys: nil)) ?? [] {
+                try? fm.removeItem(at: url)
+            }
+            if let domain = Bundle.main.bundleIdentifier {
+                UserDefaults.standard.removePersistentDomain(forName: domain)
+            }
+        }
+
+        if arguments.contains(seedTestROMs) {
+            // Debug builds copy test-roms/ into the app as TestROMs/ (project.yml build script).
+            guard let bundled = Bundle.main.url(forResource: "TestROMs", withExtension: nil) else { return }
+            let seeds: [(file: String, fruit: Fruit)] = [("hello.gba", .strawberry), ("AccuracyCoin.nes", .crabapple)]
+            for seed in seeds {
+                let folder = documents.appending(path: seed.fruit.name).appending(path: "games")
+                try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                let dest = folder.appending(path: seed.file)
+                if !fm.fileExists(atPath: dest.path(percentEncoded: false)) {
+                    try? fm.copyItem(at: bundled.appending(path: seed.file), to: dest)
+                }
+            }
+        }
+    }
+}
