@@ -1,53 +1,86 @@
 import XCTest
 
-/// Walks the M3 flows and attaches a screenshot at each step, named so the files sort and stay
-/// comparable across milestones. Run with the FruitBasketScreenshots scheme, then
-/// `scripts/export-screenshots.sh <xcresult> <outdir>`.
+/// Walks the launcher (M4) and play (M3) flows and attaches a screenshot at each step, named so
+/// the files sort and stay comparable across milestones. Run with the FruitBasketScreenshots
+/// scheme, then `scripts/export-screenshots.sh <xcresult> <outdir>`.
 ///
-/// The app is launched with -fb-reset (clean Documents and defaults) and -fb-seed-test-roms
-/// (hello.gba and AccuracyCoin.nes, bundled in Debug builds only).
+/// Launch arguments: -fb-reset (clean Documents and defaults), -fb-seed-test-roms (hello.gba and
+/// AccuracyCoin.nes, bundled in Debug builds only), -fb-ignore-controllers (the simulator's Mac
+/// keyboard must not hide the touch overlay).
 final class ScreenshotTour: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        app = XCUIApplication()
-        // -fb-ignore-controllers: the simulator presents the Mac keyboard as a game controller,
-        // which would hide the touch overlay (and change the integer scale) in every shot.
-        app.launchArguments = ["-fb-reset", "-fb-seed-test-roms", "-fb-ignore-controllers"]
-        app.launch()
     }
 
     override func tearDownWithError() throws {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    func testTour() throws {
-        // 1. Library
-        let hello = element("library.game.hello")
-        XCTAssertTrue(hello.waitForExistence(timeout: 10), "seeded hello.gba is listed")
-        shot("01-library")
+    private func launch(seed: Bool) {
+        app = XCUIApplication()
+        app.launchArguments = ["-fb-reset", "-fb-ignore-controllers"] + (seed ? ["-fb-seed-test-roms"] : [])
+        app.launch()
+    }
 
-        // 2. Strawberry playing, portrait
+    /// First run: no games yet.
+    func testFirstRun() throws {
+        launch(seed: false)
+        XCTAssertTrue(element("firstRun.add").waitForExistence(timeout: 10))
+        shot("00-first-run")
+        element("firstRun.fruit.crabapple").tap()
+        XCTAssertTrue(element("fruitLibrary.back").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("00b-crabapple-library-empty")
+    }
+
+    func testTour() throws {
+        launch(seed: true)
+
+        // M4: Library (Paper, then Night through Settings › Appearance)
+        let hello = element("library.cover.hello")
+        XCTAssertTrue(hello.waitForExistence(timeout: 10), "seeded hello.gba is listed")
+        setAppearance("Paper")
+        shot("01a-library-paper")
+        setAppearance("Night")
+        shot("01b-library-night")
+        setAppearance("Paper")
+
+        // Sort and view
+        element("library.sortLink").tap()
+        XCTAssertTrue(element("sort.show").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("01c-sort-sheet")
+        element("sort.show").tap()
+        settle(0.5)
+
+        // Game sheet
         hello.tap()
+        XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("01d-game-sheet")
+
+        // M3: Strawberry playing, portrait
+        element("game.continue").tap()
         XCTAssertTrue(element("play.pause").waitForExistence(timeout: 10))
         XCTAssertTrue(element("overlay.a").waitForExistence(timeout: 5), "touch controls are showing")
         settle(2)
         shot("02-strawberry-portrait")
 
-        // 3. Pause open
+        // Pause open
         element("play.pause").tap()
         XCTAssertTrue(element("pause.resume").waitForExistence(timeout: 5))
         settle(0.7)
         shot("03-pause-portrait")
 
-        // 4. Save state, then the Saved toast
+        // Save state, then the Saved toast
         element("pause.save").tap()
         XCTAssertTrue(element("toast.saved").waitForExistence(timeout: 5), "Saved toast")
         shot("04-saved-toast")
 
-        // 5. Load: Pause > Load state... > slot 1
+        // Load: Pause › Load state… › slot 1
         settle(0.5)
         element("play.pause").tap()
         XCTAssertTrue(element("pause.load").waitForExistence(timeout: 5))
@@ -59,7 +92,7 @@ final class ScreenshotTour: XCTestCase {
         settle(1)
         shot("05b-state-loaded")
 
-        // 6. Strawberry landscape, both ways round (the cutout on each side)
+        // Strawberry landscape, both ways round (the cutout on each side)
         XCUIDevice.shared.orientation = .landscapeLeft
         settle(1.5)
         shot("06a-strawberry-landscape-left")
@@ -74,21 +107,24 @@ final class ScreenshotTour: XCTestCase {
         element("pause.quit").tap()
         XCUIDevice.shared.orientation = .portrait
         settle(1)
+        shot("06d-library-with-continue")
 
-        // 7. Crabapple playing
-        let coin = element("library.game.AccuracyCoin")
+        // Crabapple playing
+        let coin = element("library.cover.AccuracyCoin")
         XCTAssertTrue(coin.waitForExistence(timeout: 10), "seeded AccuracyCoin.nes is listed")
         coin.tap()
+        XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
+        element("game.continue").tap()
         XCTAssertTrue(element("play.rewind").waitForExistence(timeout: 10))
         settle(3) // also fills the rewind ring
         shot("07-crabapple-portrait")
 
-        // 8. Rewind held. The hold blocks the test, so the shot is taken right after release:
+        // Rewind held. The hold blocks the test, so the shot is taken right after release:
         // the rewound picture plus the "rewind · last N seconds kept" notice.
         element("play.rewind").press(forDuration: 1.5)
         shot("08-crabapple-rewind")
 
-        // 9. Pause in landscape
+        // Pause in landscape
         XCUIDevice.shared.orientation = .landscapeLeft
         settle(1.5)
         shot("09a-crabapple-landscape")
@@ -96,9 +132,38 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(element("pause.resume").waitForExistence(timeout: 5))
         settle(0.7)
         shot("09b-pause-landscape")
+        element("pause.quit").tap()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        // M4: Basket, a fruit library, Settings
+        element("tab.basket").tap()
+        XCTAssertTrue(element("basket.fruit.strawberry").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("10a-basket")
+        element("basket.fruit.strawberry").tap()
+        XCTAssertTrue(element("fruitLibrary.back").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("10b-strawberry-library")
+        element("fruitLibrary.back").tap()
+
+        element("tab.settings").tap()
+        XCTAssertTrue(element("settings.appearance").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("11-settings")
     }
 
     // MARK: Helpers
+
+    /// Settings › Appearance, then back to the Library tab.
+    private func setAppearance(_ title: String) {
+        element("tab.settings").tap()
+        let picker = element("settings.appearance")
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        app.buttons[title].firstMatch.tap()
+        element("tab.library").tap()
+        settle(0.8)
+    }
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
@@ -121,8 +186,6 @@ final class ScreenshotTour: XCTestCase {
     /// exported PNGs read correctly. Returns nil when no rotation is needed.
     private static func upright(_ image: UIImage, for orientation: UIDeviceOrientation) -> UIImage? {
         guard orientation.isLandscape, let cg = image.cgImage, cg.width < cg.height else { return nil }
-        // Device turned counter-clockwise (landscapeLeft) puts the UI's top on the buffer's
-        // right edge, so turn the buffer counter-clockwise; landscapeRight is the mirror case.
         let turned = UIImage(cgImage: cg, scale: image.scale, orientation: orientation == .landscapeLeft ? .left : .right)
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale

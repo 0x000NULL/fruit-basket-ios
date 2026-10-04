@@ -1,0 +1,125 @@
+import SwiftUI
+import UIKit
+
+/// Settings (UI-SPEC 3.6).
+struct SettingsView: View {
+    @AppStorage(AppearancePreference.storageKey) private var appearance: AppearancePreference = .system
+    @AppStorage(GameSession.DefaultsKey.scaleMode) private var scaleMode: ScaleMode = .integer
+    @AppStorage("controlHaptics") private var haptics = true
+    @AppStorage("controlOpacity") private var opacity = 1.0
+    @AppStorage("hideControlsWithController") private var hideWithController = true
+    @AppStorage(GameSession.DefaultsKey.turboA) private var turboA = true
+    @AppStorage(GameSession.DefaultsKey.turboB) private var turboB = false
+    @Environment(GameStore.self) private var store
+    @State private var showingFilesHelp = false
+
+    var body: some View {
+        Form {
+            Section("Appearance") {
+                Picker("Theme", selection: $appearance) {
+                    ForEach(AppearancePreference.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings.appearance")
+            }
+
+            Section("Play") {
+                Picker("Screen", selection: $scaleMode) {
+                    Text("Integer").tag(ScaleMode.integer)
+                    Text("Fill").tag(ScaleMode.fill)
+                }
+                Toggle("Haptics on touch controls", isOn: $haptics)
+                LabeledContent("Touch-control opacity") {
+                    Slider(value: $opacity, in: 0.3...1)
+                        .frame(maxWidth: 160)
+                }
+                Toggle("Turbo A on (Crabapple)", isOn: $turboA)
+                Toggle("Turbo B on (Crabapple)", isOn: $turboB)
+            }
+
+            Section("Controllers") {
+                Toggle("Hide touch controls when a controller connects", isOn: $hideWithController)
+            }
+
+            Section("Storage") {
+                Button("Open in Files") { showingFilesHelp = true }
+                    .accessibilityIdentifier("settings.openInFiles")
+                LabeledContent("Games", value: "\(store.games.count)")
+                LabeledContent("Space used", value: spaceUsed())
+            }
+
+            Section("About") {
+                LabeledContent("Fruit Basket", value: appVersion)
+                LabeledContent("Strawberry core", value: Fruit.strawberry.coreVersion)
+                LabeledContent("Crabapple core", value: Fruit.crabapple.coreVersion)
+                NavigationLink("Licences") { LicencesView() }
+                    .accessibilityIdentifier("settings.licences")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Ink.bg)
+        .navigationTitle("Settings")
+        .alert("Fruit Basket in Files", isPresented: $showingFilesHelp) {
+            Button("Open Files") {
+                if let url = URL(string: "shareddocuments://\(store.documents.path(percentEncoded: true))") {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba or .nes files there and they appear in the Library.")
+        }
+    }
+
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+    }
+
+    private func spaceUsed() -> String {
+        let fm = FileManager.default
+        guard let walker = fm.enumerator(at: store.documents, includingPropertiesForKeys: [.fileSizeKey]) else { return "—" }
+        var bytes = 0
+        for case let url as URL in walker {
+            bytes += (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+}
+
+/// Licences: the bundled fonts (OFL 1.1), the cores, and the test-ROM credits.
+struct LicencesView: View {
+    private struct Item: Identifiable {
+        let title: String
+        let detail: String
+        let file: String?
+        var id: String { title }
+    }
+
+    private let items = [
+        Item(title: "Archivo", detail: "SIL Open Font License 1.1", file: "OFL-Archivo"),
+        Item(title: "Source Serif 4", detail: "SIL Open Font License 1.1", file: "OFL-SourceSerif4"),
+        Item(title: "IBM Plex Mono", detail: "SIL Open Font License 1.1", file: "OFL-IBMPlexMono"),
+        Item(title: "Silkscreen", detail: "SIL Open Font License 1.1", file: "OFL-Silkscreen"),
+        Item(title: "Strawberry (GBA core)", detail: "MIT · Ethan Aldrich", file: nil),
+        Item(title: "Crabapple (NES core)", detail: "MIT · Ethan Aldrich", file: nil),
+        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert)", file: nil),
+    ]
+
+    var body: some View {
+        List(items) { item in
+            if let file = item.file, let url = Bundle.main.url(forResource: file, withExtension: "txt"),
+               let text = try? String(contentsOf: url, encoding: .utf8) {
+                NavigationLink {
+                    ScrollView { Text(text).font(.system(.footnote, design: .monospaced)).padding() }
+                        .navigationTitle(item.title)
+                } label: {
+                    LabeledContent(item.title, value: item.detail)
+                }
+            } else {
+                LabeledContent(item.title, value: item.detail)
+            }
+        }
+        .navigationTitle("Licences")
+    }
+}

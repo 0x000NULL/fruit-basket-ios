@@ -104,7 +104,9 @@ final class GameSession {
         }
         // Settings › Play defaults. didSet doesn't run during init, so hand turbo to the loop.
         let defaults = UserDefaults.standard
-        mode = ScaleMode(rawValue: defaults.string(forKey: DefaultsKey.scaleMode) ?? "") ?? .integer
+        mode = ScaleMode(rawValue: defaults.string(forKey: LauncherPrefs.scaleModeKey(game)) ?? "")
+            ?? ScaleMode(rawValue: defaults.string(forKey: DefaultsKey.scaleMode) ?? "")
+            ?? .integer
         if game.fruit == .crabapple {
             var t: InputMask = []
             if defaults.object(forKey: DefaultsKey.turboA) as? Bool ?? true { t.insert(.a) } // A on, as in the mockup
@@ -162,6 +164,15 @@ final class GameSession {
         index?.markStarted(game, sha1: romSHA1)
         clock.resume()
         scheduleCoverCapture()
+        applyCheats()
+    }
+
+    /// NES cheat codes from the Game sheet's Settings… (one per line; empty clears).
+    func applyCheats() {
+        guard game.fruit == .crabapple else { return }
+        let lines = (UserDefaults.standard.string(forKey: LauncherPrefs.cheatsKey(game)) ?? "")
+            .split(whereSeparator: \.isNewline).map(String.init)
+        loop.perform { core in (core as? NESCore)?.setCheats(lines) }
     }
 
     var paused: Bool {

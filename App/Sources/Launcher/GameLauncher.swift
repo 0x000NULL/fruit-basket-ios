@@ -1,0 +1,54 @@
+import Foundation
+import Observation
+
+extension GameSession: Identifiable {
+    var id: URL { game.url }
+}
+
+/// Starts and ends play from anywhere in the launcher (Library, Continue card, Game sheet, fruit
+/// libraries). RootView presents `playing` full screen.
+@Observable
+final class GameLauncher {
+    private(set) var playing: GameSession?
+    /// "Can't open this game" message.
+    var failure: String?
+
+    @ObservationIgnored let store: GameStore
+    @ObservationIgnored let index: LibraryIndex
+
+    init(store: GameStore, index: LibraryIndex) {
+        self.store = store
+        self.index = index
+    }
+
+    /// Continue/Play: resumes from auto.state when there is one (GameSession.boot), optionally
+    /// then loading a state slot (Game sheet › Saves).
+    func play(_ game: Game, loadSlot: Int? = nil) {
+        do {
+            let session = try GameSession(game: game, store: store, index: index)
+            session.start()
+            if let loadSlot { session.loadState(slot: loadSlot) }
+            playing = session
+        } catch let error as CoreError {
+            failure = error == .rom
+                ? "\(game.title) isn't a \(game.fruit.system) game \(game.fruit.name) can run."
+                : "\(game.fruit.name) stopped: \(error)."
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    func quit() {
+        playing?.stop()
+        playing = nil
+        store.rescan()
+    }
+
+    /// Remove… (UI-SPEC 3.2): the ROM, and optionally its .sav and save states.
+    func remove(_ game: Game, alsoSaves: Bool) {
+        let sha1 = index.record(for: game).sha1
+        let states = sha1.map { StateStore.folder(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
+        store.remove(game, alsoSaves: alsoSaves, statesFolder: states)
+        index.remove(game)
+    }
+}

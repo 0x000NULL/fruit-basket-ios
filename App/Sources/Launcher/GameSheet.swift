@@ -1,0 +1,194 @@
+import SwiftUI
+
+/// Game sheet (UI-SPEC 3.2): cover, eyebrow, title, Continue (or Play) → Play, Saves · N,
+/// Settings…, Remove, and facts with a "Library ›" link to the fruit's library.
+struct GameSheet: View {
+    let game: Game
+    let openLibrary: (Fruit) -> Void
+
+    @Environment(LibraryIndex.self) private var index
+    @Environment(GameStore.self) private var store
+    @Environment(GameLauncher.self) private var launcher
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingSaves = false
+    @State private var showingSettings = false
+    @State private var removing: Game?
+
+    private var record: LibraryRecord { index.record(for: game) }
+
+    /// Filled state slots, plus the .sav.
+    private var savesCount: Int {
+        var n = FileManager.default.fileExists(atPath: game.saveURL.path(percentEncoded: false)) ? 1 : 0
+        if let states = statesStore { n += states.allInfo().compactMap { $0 }.count }
+        return n
+    }
+
+    private var statesStore: StateStore? {
+        record.sha1.map { StateStore(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.s18) {
+                HStack(alignment: .top, spacing: Spacing.s16) {
+                    CoverView(game: game, image: index.cover(for: game))
+                        .frame(width: 112, height: 150)
+                    VStack(alignment: .leading, spacing: Spacing.s8) {
+                        Text("\(game.fruit.system) · \(game.fruit.name)")
+                            .typeStyle(TypeScale.eyebrow)
+                            .foregroundStyle(Ink.muted)
+                        Text(game.title)
+                            .typeStyle(TypeScale.titleXl)
+                            .foregroundStyle(Ink.ink)
+                            .lineLimit(4)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+
+                Button(record.lastPlayed == nil ? "Play" : "Continue") {
+                    dismiss()
+                    launcher.play(game)
+                }
+                .buttonStyle(.primary(height: 56))
+                .accessibilityIdentifier("game.continue")
+
+                HStack(spacing: Spacing.s10) {
+                    Button("Saves · \(savesCount)") { showingSaves = true }
+                        .buttonStyle(SecondaryButtonStyle(fullWidth: true))
+                        .disabled(statesStore == nil)
+                        .accessibilityIdentifier("game.saves")
+                    Button("Settings…") { showingSettings = true }
+                        .buttonStyle(SecondaryButtonStyle(fullWidth: true))
+                        .accessibilityIdentifier("game.settings")
+                }
+                Button("Remove") { removing = game }
+                    .buttonStyle(.quietLink)
+                    .accessibilityIdentifier("game.remove")
+
+                FactGrid {
+                    FactRow("Last played", RelativeDay.string(record.lastPlayed))
+                    FactRow("Play time", RelativeDay.playTime(record.playSeconds))
+                    FactRow(label: "File") { Text(game.relativePath).factData() }
+                    FactRow("Controls", "Touch · or a controller when connected")
+                    FactRow(label: "Fruit") {
+                        Button {
+                            openLibrary(game.fruit)
+                        } label: {
+                            Text("\(game.fruit.name) · Library ›")
+                                .typeStyle(TypeScale.ui)
+                                .underline()
+                                .foregroundStyle(Ink.ink)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("game.openLibrary")
+                    }
+                }
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.bottom, Spacing.s20)
+        }
+        .sheet(isPresented: $showingSaves) {
+            if let states = statesStore {
+                SavesSheet(game: game, states: states) { slot in
+                    showingSaves = false
+                    dismiss()
+                    launcher.play(game, loadSlot: slot)
+                }
+                .presentationDetents([.medium, .large])
+                .fruitBasketAppearance()
+            }
+        }
+        .sheet(isPresented: $showingSettings) {
+            GameSettingsSheet(game: game)
+                .presentationDetents([.medium, .large])
+                .fruitBasketAppearance()
+        }
+        .removeGameDialog($removing)
+        .onChange(of: store.games) { _, games in
+            if !games.contains(game) { dismiss() } // removed
+        }
+    }
+}
+
+/// Saves · N: the four state slots (load or delete) and the battery save.
+private struct SavesSheet: View {
+    let game: Game
+    let states: StateStore
+    let load: (Int) -> Void
+    @State private var slots: [SlotInfo?] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s16) {
+            Text("Saves").typeStyle(TypeScale.titleM).foregroundStyle(Ink.shelfInk)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.s10), count: 2), spacing: Spacing.s14) {
+                ForEach(1...StateStore.slotCount, id: \.self) { slot in
+                    let info = slots.indices.contains(slot - 1) ? slots[slot - 1] : nil
+                    StateSlotTile(number: slot, aspect: game.fruit.slotAspect, thumbnail: info?.thumbnail,
+                                  savedAt: info.map { PauseView.slotTime($0.savedAt) })
+                        .onTapGesture { if info != nil { load(slot) } }
+                        .contextMenu {
+                            if info != nil {
+                                Button("Load state \(slot)") { load(slot) }
+                                Button("Delete state \(slot)", role: .destructive) {
+                                    states.delete(slot: slot)
+                                    slots = states.allInfo()
+                                }
+                            }
+                        }
+                }
+            }
+            FactRow("Battery save", FileManager.default.fileExists(atPath: game.saveURL.path(percentEncoded: false))
+                ? "\(game.saveURL.lastPathComponent), beside the game" : "none yet", onShelf: true)
+            Spacer()
+        }
+        .padding(Spacing.s20)
+        .background(Ink.shelf.ignoresSafeArea())
+        .onAppear { slots = states.allInfo() }
+    }
+}
+
+/// Per-game settings: Integer/Fill override and, for NES, cheat codes.
+private struct GameSettingsSheet: View {
+    let game: Game
+    @State private var scale: String = ""
+    @State private var cheats: String = ""
+
+    var body: some View {
+        Form {
+            Section("Screen") {
+                Picker("Scale", selection: $scale) {
+                    Text("Use the default").tag("")
+                    Text("Integer").tag(ScaleMode.integer.rawValue)
+                    Text("Fill").tag(ScaleMode.fill.rawValue)
+                }
+            }
+            if game.fruit == .crabapple {
+                Section {
+                    TextEditor(text: $cheats)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(minHeight: 120)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Cheats")
+                } footer: {
+                    Text("One Game Genie code (6 or 8 letters), AAAA:VV or AAAA?CC:VV per line. Applied the next time the game starts.")
+                }
+            }
+        }
+        .onAppear {
+            scale = UserDefaults.standard.string(forKey: LauncherPrefs.scaleModeKey(game)) ?? ""
+            cheats = UserDefaults.standard.string(forKey: LauncherPrefs.cheatsKey(game)) ?? ""
+        }
+        .onChange(of: scale) { _, value in
+            if value.isEmpty {
+                UserDefaults.standard.removeObject(forKey: LauncherPrefs.scaleModeKey(game))
+            } else {
+                UserDefaults.standard.set(value, forKey: LauncherPrefs.scaleModeKey(game))
+            }
+        }
+        .onChange(of: cheats) { _, value in
+            UserDefaults.standard.set(value, forKey: LauncherPrefs.cheatsKey(game))
+        }
+    }
+}
