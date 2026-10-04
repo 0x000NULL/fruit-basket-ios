@@ -47,6 +47,14 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
+        # Bundled OFL fonts (UI-SPEC 1.2); nothing loads from the network.
+        UIAppFonts:
+          - Archivo-Variable.ttf
+          - SourceSerif4-Variable.ttf
+          - IBMPlexMono-Regular.ttf
+          - IBMPlexMono-Medium.ttf
+          - Silkscreen-Regular.ttf
+          - Silkscreen-Bold.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

@@ -9,6 +9,7 @@ struct FruitBasketApp: App {
         WindowGroup {
             DevLibraryView()
                 .environment(store)
+                .fruitBasketAppearance()
         }
         .onChange(of: scenePhase) { _, phase in
             // Files dropped in through the Files app show up when the app comes back.
