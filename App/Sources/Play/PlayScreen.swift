@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Play (UI-SPEC 4.1/4.2): the picture at integer scale, the touch overlay, and in portrait the
 /// top bar. Works in full-screen coordinates (the overlay ignores the safe area) and positions
@@ -13,6 +14,7 @@ struct PlayScreen: View {
     @State private var padMask: InputMask = []
     @State private var controller = ControllerInput()
     @AppStorage("hideControlsWithController") private var hideControlsWithController = true
+    @Environment(\.scenePhase) private var scenePhase
     @State private var rewinding = false
     @State private var showingPause = false
     /// Hidden when a controller is in use (UI-SPEC 4.6; wired up with GameController later).
@@ -116,6 +118,20 @@ struct PlayScreen: View {
         .onChange(of: showingPause) { _, shown in
             session.paused = shown
             if shown { release() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .inactive:
+                // Control Centre, a call, the app switcher: stop and show Pause.
+                showingPause = true
+            case .background:
+                // UI-SPEC 6: .sav + auto.state on backgrounding, inside a background task.
+                let task = UIApplication.shared.beginBackgroundTask(withName: "FruitBasket.suspend")
+                session.suspend()
+                UIApplication.shared.endBackgroundTask(task)
+            default:
+                break
+            }
         }
         .onAppear(perform: startController)
         .onDisappear { controller.stop() }

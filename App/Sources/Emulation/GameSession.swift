@@ -38,6 +38,8 @@ final class GameSession {
     var notice: String?
     /// The cartridge has battery-backed save memory (a `.sav` is kept).
     let hasBatterySave: Bool
+    /// Continued from `auto.state` rather than cold-booted.
+    let resumed: Bool
     /// NES: keep the rewind ring (Pause › Rewind), ~32 MB of snapshots every 2 frames.
     var rewindEnabled = true {
         didSet { applyRewindRecording() }
@@ -73,17 +75,10 @@ final class GameSession {
         self.game = game
         self.store = store
         let rom = try Data(contentsOf: game.url)
-        states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: StateStore.sha1Hex(rom))
-        let core = try game.fruit.makeCore(rom: rom)
-        if core.sramSize > 0, let sav = store.loadSave(for: game) {
-            do {
-                try core.writeSRAM(sav)
-            } catch {
-                // Wrong size or a foreign file: boot without it rather than refuse the game.
-                Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
-                    .error("ignoring \(game.saveURL.lastPathComponent): \(String(describing: error))")
-            }
-        }
+        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: StateStore.sha1Hex(rom))
+        self.states = states
+        let (core, resumed) = try Self.boot(game: game, rom: rom, store: store, states: states)
+        self.resumed = resumed
         info = core.info
         hasBatterySave = core.sramSize > 0
         let audio = AudioOutput()
@@ -101,6 +96,37 @@ final class GameSession {
 
     deinit {
         saveTimer?.invalidate()
+    }
+
+    /// Cold boot from the ROM plus the `.sav`, then Continue from `auto.state` if there is one
+    /// (UI-SPEC 6). An `auto.state` that won't load (FB_ERR_STATE after an app update changed a
+    /// core's state format) is discarded and the game cold-boots from the `.sav`, silently.
+    static func boot(game: Game, rom: Data, store: GameStore, states: StateStore) throws -> (any FruitCore, resumed: Bool) {
+        let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
+        func coldBoot() throws -> any FruitCore {
+            let core = try game.fruit.makeCore(rom: rom)
+            if core.sramSize > 0, let sav = store.loadSave(for: game) {
+                do {
+                    try core.writeSRAM(sav)
+                } catch {
+                    // Wrong size or a foreign file: boot without it rather than refuse the game.
+                    log.error("ignoring \(game.saveURL.lastPathComponent): \(String(describing: error))")
+                }
+            }
+            return core
+        }
+
+        let core = try coldBoot()
+        guard let auto = states.readAuto() else { return (core, false) }
+        do {
+            try core.loadState(auto)
+            return (core, true)
+        } catch {
+            log.notice("auto.state didn't load (\(String(describing: error))); cold boot from .sav")
+            states.deleteAuto()
+            // A failed load may have touched the core; start over from a fresh one.
+            return (try coldBoot(), false)
+        }
     }
 
     func start() {
@@ -148,9 +174,35 @@ final class GameSession {
         saveTimer?.invalidate()
         saveTimer = nil
         savedToast = nil // keeps the new state; drops the Undo copy
-        flushSave(onlyIfDirty: false)
+        suspend()
         loop.stop()
         audio.stop()
+    }
+
+    /// Quit and backgrounding (UI-SPEC 6): write the `.sav` unconditionally and `auto.state`
+    /// together, synchronously on the loop thread (the display link may already be stopped).
+    /// Writing the `.sav` even when it isn't dirty means a state that later fails to load never
+    /// costs the battery save.
+    func suspend() {
+        let game = game
+        let store = store
+        let states = states
+        let log = log
+        let ok = loop.performSync { core in
+            if core.sramSize > 0 {
+                do {
+                    try store.writeSave(core.readSRAM(), for: game)
+                } catch {
+                    log.error("writing \(game.saveURL.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            do {
+                try states.writeAuto(core.saveState())
+            } catch {
+                log.error("writing auto.state: \(String(describing: error))")
+            }
+        }
+        if !ok { log.error("suspend: the loop thread didn't answer in time") }
     }
 
     // MARK: Save states

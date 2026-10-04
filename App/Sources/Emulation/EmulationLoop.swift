@@ -113,6 +113,22 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         state.withLockUnchecked { $0.rewindFrames = frames }
     }
 
+    /// Runs `job` on the loop thread now and waits for it (up to `timeout`), even when the
+    /// display link isn't firing (the app is going to the background). Returns false on timeout
+    /// or if the loop isn't running. Don't call it from the loop thread.
+    @discardableResult
+    func performSync(timeout: TimeInterval = 2, _ job: @escaping (any FruitCore) -> Void) -> Bool {
+        guard let runLoop else { return false }
+        let done = DispatchSemaphore(value: 0)
+        let core = core
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) {
+            job(core)
+            done.signal()
+        }
+        CFRunLoopWakeUp(runLoop)
+        return done.wait(timeout: .now() + timeout) == .success
+    }
+
     /// Runs `job` on the loop thread before the next frame (save/load state, SRAM, reset...).
     func perform(_ job: @escaping (any FruitCore) -> Void) {
         state.withLockUnchecked { $0.jobs.append(job) }
