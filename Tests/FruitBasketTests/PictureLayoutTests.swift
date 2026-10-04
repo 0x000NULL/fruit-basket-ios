@@ -25,6 +25,26 @@ final class PictureLayoutTests: XCTestCase {
         XCTAssertEqual(l.rect.size, CGSize(width: 1024, height: 960))
     }
 
+    /// UI-SPEC 4.2: in landscape the integer scale is the largest that clears the controls.
+    /// iPhone 15 (852x393 pt @3x, 59 pt cutout inset): GBA 6x, NES 4x.
+    func testLandscapeIntegerScaleClearsTheControls() {
+        let size = CGSize(width: 852, height: 393)
+        let safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) = (0, 59, 21, 0)
+        let safeRect = CGRect(x: 59, y: 0, width: 852 - 118, height: 393 - 21)
+        for (fruit, native, expected) in [(Fruit.strawberry, (240, 160), 6), (.crabapple, (256, 240), 4)] {
+            let overlay = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
+            let region = overlay.clearRegion(in: safeRect, screenWidth: size.width)
+            let fit = PictureLayout.fit(native: native, in: CGSize(width: region.width * 3, height: region.height * 3), mode: .integer)
+            XCTAssertEqual(fit.scale, expected, "\(fruit) region \(region)")
+            // The picture, centred in the region, touches no control.
+            let picture = CGRect(x: region.minX + fit.rect.minX / 3, y: region.minY + fit.rect.minY / 3,
+                                 width: fit.rect.width / 3, height: fit.rect.height / 3)
+            for item in overlay.items {
+                XCTAssertFalse(picture.intersects(item.frame), "\(fruit): \(item.label) covers the picture")
+            }
+        }
+    }
+
     func testAtLeast1xWhenTooSmall() {
         let l = PictureLayout.fit(native: (256, 240), in: CGSize(width: 100, height: 100), mode: .integer)
         XCTAssertEqual(l.scale, 1)

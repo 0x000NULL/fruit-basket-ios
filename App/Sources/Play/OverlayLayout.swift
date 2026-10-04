@@ -56,6 +56,17 @@ struct OverlayLayout: Sendable {
 
     var dpad: OverlayItem? { items.first { $0.control == .dpad } }
 
+    /// Landscape: the widest region centred on the screen that no control covers, inside
+    /// `safeRect` (UI-SPEC 4.2: in Integer mode the controls never cover the picture). The half
+    /// width is limited by the innermost control on each side.
+    func clearRegion(in safeRect: CGRect, screenWidth: CGFloat) -> CGRect {
+        let mid = screenWidth / 2
+        let leftLimit = items.filter { $0.frame.midX < mid }.map(\.frame.maxX).max() ?? safeRect.minX
+        let rightLimit = items.filter { $0.frame.midX >= mid }.map(\.frame.minX).min() ?? safeRect.maxX
+        let half = max(0, min(mid - max(leftLimit, safeRect.minX), min(rightLimit, safeRect.maxX) - mid))
+        return CGRect(x: mid - half, y: safeRect.minY, width: 2 * half, height: safeRect.height)
+    }
+
     static func make(fruit: Fruit, size: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat)) -> OverlayLayout {
         let landscape = size.width > size.height
         switch (fruit, landscape) {

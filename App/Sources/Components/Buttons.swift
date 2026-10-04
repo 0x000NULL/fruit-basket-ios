@@ -5,9 +5,11 @@ import SwiftUI
 struct PrimaryButtonStyle: ButtonStyle {
     var height: CGFloat = Control.c52
     var fullWidth = true
+    /// On the always-dark shelf (Pause), whatever the theme.
+    var onShelf = false
 
     func makeBody(configuration: Configuration) -> some View {
-        PrimaryButtonBody(configuration: configuration, height: height, fullWidth: fullWidth)
+        PrimaryButtonBody(configuration: configuration, height: height, fullWidth: fullWidth, onShelf: onShelf)
     }
 }
 
@@ -15,15 +17,16 @@ private struct PrimaryButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let height: CGFloat
     let fullWidth: Bool
+    let onShelf: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         configuration.label
             .typeStyle(TypeScale.buttonXl)
-            .foregroundStyle(Ink.bg)
+            .foregroundStyle(onShelf ? Ink.shelf : Ink.bg)
             .padding(.horizontal, Spacing.s20)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
-            .background(Ink.ink.opacity(configuration.isPressed ? 0.8 : 1))
+            .background((onShelf ? Ink.shelfInk : Ink.ink).opacity(configuration.isPressed ? 0.8 : 1))
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(Rectangle())
     }
@@ -34,26 +37,35 @@ private struct PrimaryButtonBody: View {
 struct SecondaryButtonStyle: ButtonStyle {
     var height: CGFloat = Control.c40
     var fullWidth = false
+    var onShelf = false
+    /// Shown filled, for toggles that are on (FF 2x, Rewind).
+    var isOn = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let ink = onShelf ? Ink.shelfInk : Ink.ink
+        let ground = onShelf ? Ink.shelf : Ink.bg
+        return configuration.label
             .typeStyle(TypeScale.buttonM)
-            .foregroundStyle(Ink.ink)
+            .foregroundStyle(isOn ? ground : ink)
             .padding(.horizontal, Spacing.s12)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
-            .overlay(Rectangle().strokeBorder(Ink.ink, lineWidth: Border.control))
-            .background(configuration.isPressed ? Ink.panel : Color.clear)
+            .overlay(Rectangle().strokeBorder(ink, lineWidth: Border.control))
+            .background(isOn ? ink : (configuration.isPressed ? ink.opacity(0.15) : Color.clear))
             .minimumHitTarget()
     }
 }
 
 /// Quiet text link in muted (Remove, Close, Quit to library).
 struct LinkButtonStyle: ButtonStyle {
+    var onShelf = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .typeStyle(TypeScale.ui)
             .underline()
-            .foregroundStyle(configuration.isPressed ? Ink.ink : Ink.muted)
+            .foregroundStyle(onShelf
+                ? (configuration.isPressed ? Ink.shelfInk : Ink.shelfMuted)
+                : (configuration.isPressed ? Ink.ink : Ink.muted))
             .minimumHitTarget()
     }
 }

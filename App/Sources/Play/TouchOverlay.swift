@@ -10,6 +10,7 @@ struct TouchOverlay: View {
     let fastForward: Bool
     let rewinding: Bool
     var opacity: Double = 1
+    var haptics = true
     let onInput: (InputMask) -> Void
     let onAction: (OverlayControl, _ began: Bool) -> Void
 
@@ -24,7 +25,7 @@ struct TouchOverlay: View {
         .opacity(opacity)
         .allowsHitTesting(false)
         .overlay {
-            TouchCaptureView(layout: layout, onInput: onInput, onAction: onAction)
+            TouchCaptureView(layout: layout, haptics: haptics, onInput: onInput, onAction: onAction)
         }
         .accessibilityHidden(true)
     }
@@ -107,6 +108,7 @@ struct ShoulderShape: Shape {
 
 private struct TouchCaptureView: UIViewRepresentable {
     let layout: OverlayLayout
+    let haptics: Bool
     let onInput: (InputMask) -> Void
     let onAction: (OverlayControl, Bool) -> Void
 
@@ -119,6 +121,7 @@ private struct TouchCaptureView: UIViewRepresentable {
 
     func updateUIView(_ view: TouchCaptureUIView, context: Context) {
         view.layout = layout
+        view.hapticsEnabled = haptics
         view.onInput = onInput
         view.onAction = onAction
     }
@@ -129,6 +132,7 @@ private struct TouchCaptureView: UIViewRepresentable {
 /// full-screen space the layout uses (the overlay ignores the safe area).
 final class TouchCaptureUIView: UIView {
     var layout: OverlayLayout?
+    var hapticsEnabled = true
     var onInput: ((InputMask) -> Void)?
     var onAction: ((OverlayControl, Bool) -> Void)?
 
@@ -156,7 +160,7 @@ final class TouchCaptureUIView: UIView {
             case .pause?, .fastForward?, .rewind?, .turbo?:
                 entry.action = control
                 onAction?(control!, true)
-                haptics.impactOccurred()
+                if hapticsEnabled { haptics.impactOccurred() }
             default:
                 break
             }
@@ -196,7 +200,7 @@ final class TouchCaptureUIView: UIView {
         }
         let mask = layout.mask(for: live)
         if mask != lastMask {
-            if !mask.subtracting(lastMask).isEmpty { haptics.impactOccurred() }
+            if hapticsEnabled, !mask.subtracting(lastMask).isEmpty { haptics.impactOccurred() }
             lastMask = mask
             onInput?(mask)
         }

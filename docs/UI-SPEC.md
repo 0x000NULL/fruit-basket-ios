@@ -100,16 +100,19 @@ picture        = (nativeW × scale, nativeH × scale) device px
 ```
 
 - Native sizes come from `FbInfo` (GBA 240×160, NES 256×240). Pixels are square, with no 8:7 PAR.
-- Expected on @3x (iPhone 14/15): GBA 4× portrait (320×213 pt), GBA 7× landscape (560×373 pt), NES
-  4× in both orientations (5× = 1200 px exceeds the 1170 px landscape height). On @2x devices the
-  factors are smaller. That is correct, not a bug.
+- Expected on @3x 6.1" phones (iPhone 14/15): GBA 4× portrait (320×213 pt), GBA 6× landscape
+  (480×320 pt), NES 4× in both orientations. On @2x devices the factors are smaller. That is
+  correct, not a bug.
+- The mockup's 7× GBA landscape ignored the camera-cutout inset. With the symmetric inset (§1.3)
+  the controls take the margins, and the landscape factor is whatever clears them (§4.2).
 - The "Integer · N×" label in Pause shows the factor actually in use.
 - **Fill** (the other choice under Screen) scales to the largest aspect-correct size that fits,
   with nearest-neighbour sampling. Both modes use nearest-neighbour; there is no smoothing filter
   in v1.
 - The game region in portrait is the space between the top bar and the touch controls. In
-  landscape it is the safe area minus the controls, which overlay the margins. If a controller is
-  connected the controls are hidden, and the game region grows to the full safe area.
+  landscape, Integer mode uses the widest centred region that no control covers (§4.2); Fill
+  uses the whole safe area. If a controller is connected the controls are hidden, and the game
+  region grows to the full safe area.
 
 ## 2. Navigation map
 
@@ -297,12 +300,15 @@ where they differ.
 
 The safe-area rule in §1.3 applies to every control.
 
-- **GBA:** game region centred (7× on @3x: 560×373 pt). L/R 104×40 at the top corners, d-pad
-  120, A/B 62 in a 124×136 box. Bottom-left: Pause + Select. Bottom-right: Start + FF.
-- **NES:** game region centred (4×). D-pad 150, B/A on the right. Pause + Rewind at the top-left.
-  Select/Start along the bottom.
-- In landscape the controls overlay the margins outside the picture and never cover the picture
-  at integer scale. In Fill mode they may overlap it at the touch-control opacity from Settings.
+- **GBA:** game region centred, typically 6× on 6.1" phones (480×320 pt). L/R 104×40 at the top
+  corners, d-pad 120, A/B 62 in a 124×136 box. Bottom-left: Pause + Select. Bottom-right: Start + FF.
+- **NES:** game region centred, typically 4×. D-pad 150, B/A on the right. Pause + Rewind at the
+  top-left. Select/Start along the bottom.
+- **Integer mode: the controls never cover the picture.** The landscape factor is the largest
+  that clears the real control frames. The picture is centred, and its half-width is limited by
+  the innermost control on each side (`OverlayLayout.clearRegion`).
+- **Fill mode may overlap the controls.** The player chose it explicitly, so the controls draw over
+  the picture at 75% opacity (later, the Settings opacity).
 
 ### 4.3 Pause, portrait (`Strawberry-Pause`, `Crabapple-Pause`)
 

@@ -12,6 +12,10 @@ struct PlayScreen: View {
     @State private var showingPause = false
     /// Hidden when a controller is in use (UI-SPEC 4.6; wired up with GameController later).
     @State private var controlsHidden = false
+    /// Mirrors the geometry, for choosing the Pause presentation outside the GeometryReader.
+    @State private var isLandscape = false
+    @AppStorage("controlOpacity") private var controlOpacity = 1.0
+    @AppStorage("controlHaptics") private var controlHaptics = true
 
     private static let topBarHeight: CGFloat = Control.c44
     private static let ground = Color(Palette.bg.night.uiColor)
@@ -54,7 +58,9 @@ struct PlayScreen: View {
                         turbo: session.turbo,
                         fastForward: session.fastForward,
                         rewinding: rewinding,
-                        opacity: landscape ? 0.75 : 1,
+                        // Only Fill lets the picture run under the controls (UI-SPEC 4.2).
+                        opacity: controlOpacity * (landscape && session.mode == .fill ? 0.75 : 1),
+                        haptics: controlHaptics,
                         onInput: { mask in
                             held = mask
                             session.setInput(mask)
@@ -63,19 +69,38 @@ struct PlayScreen: View {
                     )
                     .frame(width: full.width, height: full.height)
                 }
+
+                toasts(over: region)
+
+                // Landscape Pause: a right-side panel over a scrim (UI-SPEC 4.4).
+                if landscape, showingPause {
+                    Self.ground.opacity(0.5)
+                        .onTapGesture { showingPause = false }
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        PauseView(session: session, landscape: true, resume: { showingPause = false }, quit: quit)
+                            .environment(\.symmetricInset, SymmetricInsets.horizontal(
+                                leading: safe.leading, trailing: safe.trailing, minimum: Spacing.s20))
+                    }
+                    .frame(width: full.width, height: full.height)
+                    .transition(.move(edge: .trailing))
+                }
             }
             .frame(width: full.width, height: full.height)
             .ignoresSafeArea()
+            .onChange(of: landscape, initial: true) { _, now in isLandscape = now }
+            .animation(.easeOut(duration: 0.2), value: showingPause)
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .fbSheet(isPresented: $showingPause, heights: [220], showsClose: false, onShelf: true) {
-            // Placeholder until the Pause screen (UI-SPEC 4.3/4.4) lands in the next chunk.
-            VStack(spacing: Spacing.s12) {
-                Button("Resume") { showingPause = false }.buttonStyle(.primary)
-                Button("Quit to library", action: quit).buttonStyle(.quietLink)
-            }
-            .padding(.horizontal, Spacing.s16)
+        // Portrait Pause: the bottom sheet (UI-SPEC 4.3).
+        .fbSheet(
+            isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
+            heights: [520],
+            showsClose: false,
+            onShelf: true
+        ) {
+            PauseView(session: session, landscape: false, resume: { showingPause = false }, quit: quit)
         }
         .onChange(of: showingPause) { _, shown in
             session.paused = shown
@@ -88,13 +113,50 @@ struct PlayScreen: View {
         }
     }
 
+    /// The Saved toast (with Undo) and notices, laid over the bottom of the game region
+    /// (UI-SPEC 4.5). Each clears itself after 4 s; the Saved one keeps the slot's old files until
+    /// then, so Undo works.
+    @ViewBuilder
+    private func toasts(over region: CGRect) -> some View {
+        let width = min(region.width - 2 * Spacing.s16, 380)
+        if let saved = session.savedToast {
+            Toast(
+                title: "State \(saved.slot) saved",
+                detail: saved.replaced.map { "\(PauseView.slotTime(saved.savedAt)) · replaced \(PauseView.slotTime($0))" }
+                    ?? "\(PauseView.slotTime(saved.savedAt)) · new",
+                thumbnail: saved.thumbnail,
+                thumbnailAspect: session.game.fruit.slotAspect,
+                actionTitle: "Undo",
+                action: { session.undoLastSave() }
+            )
+            .frame(width: width)
+            .position(x: region.midX, y: region.maxY - 44)
+            .transition(.opacity)
+            .task(id: saved.id) {
+                try? await Task.sleep(for: .seconds(4))
+                if session.savedToast?.id == saved.id { session.savedToast = nil }
+            }
+        } else if let notice = session.notice {
+            Toast(title: notice)
+                .frame(width: width)
+                .position(x: region.midX, y: region.maxY - 36)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(3))
+                    if session.notice == notice { session.notice = nil }
+                }
+        }
+    }
+
     /// Portrait: below the top bar and above the controls. Landscape: the safe area inside the
     /// symmetric inset. Without touch controls, the controls' space goes to the picture.
     private func gameRegion(full: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat),
                             landscape: Bool, layout: OverlayLayout) -> CGRect {
         if landscape {
             let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 0)
-            return CGRect(x: i, y: safe.top, width: full.width - 2 * i, height: full.height - safe.top - safe.bottom)
+            let safeRect = CGRect(x: i, y: safe.top, width: full.width - 2 * i, height: full.height - safe.top - safe.bottom)
+            // Integer mode never lets the controls cover the picture; Fill may (UI-SPEC 4.2).
+            guard !controlsHidden, session.mode == .integer else { return safeRect }
+            return layout.clearRegion(in: safeRect, screenWidth: full.width)
         }
         let top = safe.top + Self.topBarHeight
         let bottom = full.height - safe.bottom - (controlsHidden ? 0 : layout.reservedBottom)

@@ -1,11 +1,19 @@
 import Foundation
 import Observation
+import UIKit
 import os
 
-/// One running game: the core, its emulation thread, audio, and battery-save upkeep.
-///
-/// M2 skeleton: boots from the `.sav`, writes it when dirty (checked once a second), on pause
-/// and on stop. auto.state, slots and the full UI-SPEC §6 rules arrive with M3.
+/// The Saved toast (UI-SPEC 4.5).
+struct SavedToastInfo: Equatable, Identifiable {
+    let id = UUID()
+    let slot: Int
+    let thumbnail: UIImage?
+    let savedAt: Date
+    /// When the slot's previous contents were saved; nil if the slot was empty.
+    let replaced: Date?
+}
+
+/// One running game: the core, its emulation thread, audio, battery saves and save states.
 @Observable
 final class GameSession {
     let game: Game
@@ -14,16 +22,38 @@ final class GameSession {
     var mode: ScaleMode = .integer
     private(set) var error: CoreError?
 
+    /// Slots 1...4 (index 0...3); nil = empty.
+    private(set) var slots: [SlotInfo?] = Array(repeating: nil, count: StateStore.slotCount)
+    /// The Save/Load target in Pause, 1...4.
+    var selectedSlot = 1
+    /// Shown over the game after Save state; its slot's old files are kept until it goes away.
+    var savedToast: SavedToastInfo? {
+        didSet {
+            if let old = oldValue, old.id != savedToast?.id, old.id != undoneToast {
+                states.commit(slot: old.slot)
+            }
+        }
+    }
+    /// A one-line notice over the game ("State 2 couldn't be loaded").
+    var notice: String?
+    /// The cartridge has battery-backed save memory (a `.sav` is kept).
+    let hasBatterySave: Bool
+    /// NES: keep the rewind ring (Pause › Rewind). The ring itself arrives with the rewind chunk.
+    var rewindEnabled = true
+
     let loop: EmulationLoop
+    let states: StateStore
     private let audio: AudioOutput
     private let store: GameStore
     @ObservationIgnored private var saveTimer: Timer?
+    @ObservationIgnored private var undoneToast: UUID?
     private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
 
     init(game: Game, store: GameStore) throws {
         self.game = game
         self.store = store
         let rom = try Data(contentsOf: game.url)
+        states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: StateStore.sha1Hex(rom))
         let core = try game.fruit.makeCore(rom: rom)
         if core.sramSize > 0, let sav = store.loadSave(for: game) {
             do {
@@ -35,6 +65,7 @@ final class GameSession {
             }
         }
         info = core.info
+        hasBatterySave = core.sramSize > 0
         let audio = AudioOutput()
         self.audio = audio
         loop = EmulationLoop(core: core, audio: audio.ring)
@@ -44,6 +75,7 @@ final class GameSession {
         // didSet doesn't run during init, so hand the default to the loop directly.
         turbo = game.fruit == .crabapple ? [.a] : []
         loop.setTurbo(turbo)
+        slots = states.allInfo()
     }
 
     deinit {
@@ -94,9 +126,76 @@ final class GameSession {
     func stop() {
         saveTimer?.invalidate()
         saveTimer = nil
+        savedToast = nil // keeps the new state; drops the Undo copy
         flushSave(onlyIfDirty: false)
         loop.stop()
         audio.stop()
+    }
+
+    // MARK: Save states
+
+    /// Saves the current frame's state to `slot` and shows the Saved toast. The slot's previous
+    /// files are kept until the toast goes away, so Undo can put them back.
+    func saveState(slot: Int) {
+        let states = states
+        let (w, h) = (info.width, info.height)
+        loop.perform { [weak self] core in
+            do {
+                let state = try core.saveState()
+                let pixels = core.framebufferData()
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let image = Thumbnail.image(rgba: pixels, width: w, height: h)
+                    do {
+                        let replaced = try states.write(state: state, thumbnailPNG: image?.pngData(), slot: slot)
+                        DispatchQueue.main.async {
+                            guard let self else { return }
+                            self.slots = states.allInfo()
+                            self.savedToast = SavedToastInfo(slot: slot, thumbnail: image, savedAt: Date(), replaced: replaced?.savedAt)
+                        }
+                    } catch {
+                        DispatchQueue.main.async { self?.notice = "State \(slot) couldn't be saved" }
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async { self?.notice = "State \(slot) couldn't be saved" }
+            }
+        }
+    }
+
+    /// The Saved toast's Undo: restore what the slot held before.
+    func undoLastSave() {
+        guard let toast = savedToast else { return }
+        states.undo(slot: toast.slot)
+        undoneToast = toast.id
+        savedToast = nil
+        slots = states.allInfo()
+    }
+
+    /// Loads `slot`, then runs one frame so the picture (and a paused screen) shows the loaded
+    /// state rather than the frame before it (CORE-ABI: the framebuffer updates on run_frame).
+    func loadState(slot: Int) {
+        guard let data = try? states.read(slot: slot) else {
+            notice = "State \(slot) couldn't be read"
+            return
+        }
+        let loop = loop
+        let (w, h) = (info.width, info.height)
+        loop.perform { [weak self] core in
+            do {
+                try core.loadState(data)
+                core.setInput(port: 0, mask: [])
+                try core.runFrame()
+                loop.frames.publish(core.framebuffer, width: w, height: h)
+            } catch {
+                DispatchQueue.main.async { self?.notice = "State \(slot) couldn't be loaded" }
+            }
+        }
+    }
+
+    func deleteState(slot: Int) {
+        if savedToast?.slot == slot { savedToast = nil }
+        states.delete(slot: slot)
+        slots = states.allInfo()
     }
 
     /// Reads SRAM on the loop thread and writes the `.sav` from there (exact bytes, atomic).
