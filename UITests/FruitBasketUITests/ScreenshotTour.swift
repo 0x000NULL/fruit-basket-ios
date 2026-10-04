@@ -7,8 +7,15 @@ import XCTest
 /// Launch arguments: -fb-reset (clean Documents and defaults), -fb-seed-test-roms (hello.gba and
 /// AccuracyCoin.nes, bundled in Debug builds only), -fb-ignore-controllers (the simulator's Mac
 /// keyboard must not hide the touch overlay).
+///
+/// Every tap that starts a transition goes through `tap(_:expecting:)`. It waits for the control
+/// to be hittable, taps, retries once if the next screen hasn't appeared within 2 s, then waits
+/// up to 10 s. A tap during a sheet animation was the cause of an intermittent failure.
 final class ScreenshotTour: XCTestCase {
     private var app: XCUIApplication!
+
+    /// Cold launch, first frame, sheet animations.
+    private let timeout: TimeInterval = 10
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -26,15 +33,14 @@ final class ScreenshotTour: XCTestCase {
     }
 
     /// The largest accessibility text size: Library, Game sheet and Pause must stay usable
-    /// (text grows, nothing clips; the Pause sheet scrolls).
+    /// (text grows, nothing clips; the sheets scroll).
     func testLargeText() throws {
         launch(seed: true, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        let hello = element("library.cover.hello")
-        XCTAssertTrue(hello.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitForHittable(element("library.cover.hello")))
         settle(0.8)
         shot("12a-xxxl-library")
-        hello.tap()
-        XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
+
+        tap("library.cover.hello", expecting: "game.continue")
         settle(0.5)
         shot("12b-xxxl-game-sheet")
         // Facts sit below the fold at this size; the sheet scrolls down to the Library link.
@@ -45,11 +51,10 @@ final class ScreenshotTour: XCTestCase {
         shot("12b2-xxxl-game-sheet-scrolled")
         let play = element("game.continue")
         for _ in 0..<3 where !play.isHittable { app.swipeDown() }
-        play.tap()
-        XCTAssertTrue(element("play.pause").waitForExistence(timeout: 10))
+
+        tap("game.continue", expecting: "play.pause")
         settle(1)
-        element("play.pause").tap()
-        XCTAssertTrue(element("pause.resume").waitForExistence(timeout: 5))
+        tap("play.pause", expecting: "pause.resume")
         settle(0.7)
         shot("12c-xxxl-pause")
         // Quit sits below the fold at this size; it must still be reachable by scrolling.
@@ -62,10 +67,9 @@ final class ScreenshotTour: XCTestCase {
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)
-        XCTAssertTrue(element("firstRun.add").waitForExistence(timeout: 10))
+        XCTAssertTrue(waitForHittable(element("firstRun.add")))
         shot("00-first-run")
-        element("firstRun.fruit.crabapple").tap()
-        XCTAssertTrue(element("fruitLibrary.back").waitForExistence(timeout: 5))
+        tap("firstRun.fruit.crabapple", expecting: "fruitLibrary.back")
         settle(0.5)
         shot("00b-crabapple-library-empty")
     }
@@ -74,8 +78,7 @@ final class ScreenshotTour: XCTestCase {
         launch(seed: true)
 
         // M4: Library (Paper, then Night through Settings › Appearance)
-        let hello = element("library.cover.hello")
-        XCTAssertTrue(hello.waitForExistence(timeout: 10), "seeded hello.gba is listed")
+        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "seeded hello.gba is listed")
         setAppearance("Paper")
         shot("01a-library-paper")
         setAppearance("Night")
@@ -83,46 +86,41 @@ final class ScreenshotTour: XCTestCase {
         setAppearance("Paper")
 
         // Sort and view
-        element("library.sortLink").tap()
-        XCTAssertTrue(element("sort.show").waitForExistence(timeout: 5))
+        tap("library.sortLink", expecting: "sort.show")
         settle(0.5)
         shot("01c-sort-sheet")
-        element("sort.show").tap()
+        tap("sort.show", expecting: "library.cover.hello")
         settle(0.5)
 
         // Game sheet
-        hello.tap()
-        XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
+        tap("library.cover.hello", expecting: "game.continue")
         settle(0.5)
         shot("01d-game-sheet")
 
         // M3: Strawberry playing, portrait
-        element("game.continue").tap()
-        XCTAssertTrue(element("play.pause").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: 5), "touch controls are showing")
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: timeout), "touch controls are showing")
         settle(2)
         shot("02-strawberry-portrait")
 
         // Pause open
-        element("play.pause").tap()
-        XCTAssertTrue(element("pause.resume").waitForExistence(timeout: 5))
+        tap("play.pause", expecting: "pause.resume")
         settle(0.7)
         shot("03-pause-portrait")
 
-        // Save state, then the Saved toast
-        element("pause.save").tap()
-        XCTAssertTrue(element("toast.saved").waitForExistence(timeout: 5), "Saved toast")
+        // Save state, then the Saved toast. No retry: a second tap would save twice.
+        tap("pause.save", expecting: "toast.saved", retry: false)
         shot("04-saved-toast")
 
         // Load: Pause › Load state… › slot 1
         settle(0.5)
-        element("play.pause").tap()
-        XCTAssertTrue(element("pause.load").waitForExistence(timeout: 5))
-        element("pause.load").tap()
+        tap("play.pause", expecting: "pause.load")
+        tap("pause.load", expecting: "pause.slot.1", retry: false) // a second tap would leave pick mode
         settle(0.3)
         shot("05a-pause-pick-state")
+        XCTAssertTrue(waitForHittable(element("pause.slot.1")))
         element("pause.slot.1").tap()
-        XCTAssertTrue(waitForDisappearance(element("pause.resume"), timeout: 5), "Pause closes after loading")
+        XCTAssertTrue(waitForDisappearance(element("pause.resume")), "Pause closes after loading")
         settle(1)
         shot("05b-state-loaded")
 
@@ -135,26 +133,23 @@ final class ScreenshotTour: XCTestCase {
         shot("06b-strawberry-landscape-right")
 
         // Back to the library through the landscape Pause panel.
-        element("overlay.pause").tap()
-        XCTAssertTrue(element("pause.quit").waitForExistence(timeout: 5))
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
         shot("06c-strawberry-pause-landscape")
-        element("pause.quit").tap()
+        tap("pause.quit", expecting: "library.cover.hello")
         XCUIDevice.shared.orientation = .portrait
         settle(1)
         shot("06d-library-with-continue")
 
         // Crabapple playing
-        let coin = element("library.cover.AccuracyCoin")
-        XCTAssertTrue(coin.waitForExistence(timeout: 10), "seeded AccuracyCoin.nes is listed")
-        coin.tap()
-        XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
-        element("game.continue").tap()
-        XCTAssertTrue(element("play.rewind").waitForExistence(timeout: 10))
+        tap("library.cover.AccuracyCoin", expecting: "game.continue")
+        tap("game.continue", expecting: "play.rewind")
         settle(3) // also fills the rewind ring
         shot("07-crabapple-portrait")
 
         // Rewind held. The hold blocks the test, so the shot is taken right after release:
         // the rewound picture plus the "rewind · last N seconds kept" notice.
+        XCTAssertTrue(waitForHittable(element("play.rewind")))
         element("play.rewind").press(forDuration: 1.5)
         shot("08-crabapple-rewind")
 
@@ -162,45 +157,67 @@ final class ScreenshotTour: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         settle(1.5)
         shot("09a-crabapple-landscape")
-        element("overlay.pause").tap()
-        XCTAssertTrue(element("pause.resume").waitForExistence(timeout: 5))
+        tap("overlay.pause", expecting: "pause.resume")
         settle(0.7)
         shot("09b-pause-landscape")
-        element("pause.quit").tap()
+        tap("pause.quit", expecting: "library.cover.hello")
         XCUIDevice.shared.orientation = .portrait
         settle(1)
 
         // M4: Basket, a fruit library, Settings
-        element("tab.basket").tap()
-        XCTAssertTrue(element("basket.fruit.strawberry").waitForExistence(timeout: 5))
+        tap("tab.basket", expecting: "basket.fruit.strawberry")
         settle(0.5)
         shot("10a-basket")
-        element("basket.fruit.strawberry").tap()
-        XCTAssertTrue(element("fruitLibrary.back").waitForExistence(timeout: 5))
+        tap("basket.fruit.strawberry", expecting: "fruitLibrary.back")
         settle(0.5)
         shot("10b-strawberry-library")
-        element("fruitLibrary.back").tap()
+        tap("fruitLibrary.back", expecting: "basket.fruit.strawberry")
 
-        element("tab.settings").tap()
-        XCTAssertTrue(element("settings.appearance").waitForExistence(timeout: 5))
+        tap("tab.settings", expecting: "settings.appearance")
         settle(0.5)
         shot("11-settings")
     }
 
     // MARK: Helpers
 
+    /// Waits for `identifier` to be hittable, taps it, and waits for `next` to exist. If `next`
+    /// hasn't appeared after 2 s and the control is still there and hittable, taps once more
+    /// (unless `retry` is false, for taps that aren't idempotent).
+    private func tap(_ identifier: String, expecting next: String, retry: Bool = true,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        let target = element(identifier)
+        XCTAssertTrue(waitForHittable(target), "\(identifier) never became hittable", file: file, line: line)
+        target.tap()
+        let result = element(next)
+        if retry, !result.waitForExistence(timeout: 2), target.exists, target.isHittable {
+            target.tap()
+        }
+        XCTAssertTrue(result.waitForExistence(timeout: timeout), "\(next) didn't appear after tapping \(identifier)",
+                      file: file, line: line)
+    }
+
     /// Settings › Appearance, then back to the Library tab.
     private func setAppearance(_ title: String) {
-        element("tab.settings").tap()
-        let picker = element("settings.appearance")
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        app.buttons[title].firstMatch.tap()
-        element("tab.library").tap()
+        tap("tab.settings", expecting: "settings.appearance")
+        let option = app.buttons[title].firstMatch
+        XCTAssertTrue(waitForHittable(option))
+        option.tap()
+        tap("tab.library", expecting: "library.cover.hello")
         settle(0.8)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func waitForHittable(_ element: XCUIElement, timeout: TimeInterval? = nil) -> Bool {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: element)
+        return XCTWaiter().wait(for: [hittable], timeout: timeout ?? self.timeout) == .completed
+    }
+
+    private func waitForDisappearance(_ element: XCUIElement) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 
     private func shot(_ name: String) {
@@ -231,10 +248,5 @@ final class ScreenshotTour: XCTestCase {
     /// Lets animations finish and a few frames render.
     private func settle(_ seconds: TimeInterval) {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-    }
-
-    private func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 }
