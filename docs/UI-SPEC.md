@@ -116,8 +116,9 @@ picture        = (nativeW × scale, nativeH × scale) device px
 ```
 Launcher (TabView: Library · Basket · Settings)
  ├─ Library ──(cover tap)──────────▶ Game sheet ──Continue──▶ Play
+ │    │                                 └─ facts "Library ›" ▶ Fruit library (push)
  │    ├─ Continue card ▶ Play (direct)
- │    ├─ filter chip "Strawberry"/"Crabapple" ▶ Fruit library (push) ──Continue──▶ Play
+ │    ├─ filter chips All / Strawberry / Crabapple (filter the grid in place)
  │    ├─ "Recent · Covers" ▶ Sort and view (sheet)
  │    └─ (no games) ▶ First run ──"Add your games"──▶ Files importer
  ├─ Basket ──(fruit card)──────────▶ Fruit library (push)
@@ -131,6 +132,8 @@ Play ──Pause──▶ Pause (sheet / side panel) ──Quit to library──
 - **The fruit libraries are pushed** inside the Library or Basket tab's `NavigationStack`, so they
   get a **back button** (`‹ Library` / `‹ Basket`) in the top-left of their header, next to the red
   "01". This fixes the mockups, which have no way back. The swipe-back gesture works too.
+- There are two ways into a fruit library: that fruit's card in the Basket catalogue, and the
+  "Library ›" link in the Game sheet facts. The Library's filter chips never navigate.
 
 ## 3. Launcher screens
 
@@ -139,9 +142,10 @@ Play ──Pause──▶ Pause (sheet / side panel) ──Quit to library──
 - **Header.** The Fruit Basket lockup (`fruit-basket-lockup.svg`, plus the night variant) and a
   44 pt Find button that expands into a search field (title, fruit, console, extension).
 - **Filter chips** (36 pt): `All N`, `Strawberry N`, `Crabapple N`. A count of 0 still shows.
-  - Tapping **All** filters in place.
-  - Tapping a fruit chip pushes that fruit's library (§5). The chip row is not a filter toggle for
-    fruits; the fruit library is the filtered view.
+  - The chips are a single-select filter, as in the mockup. The selected chip is ink-filled with
+    bg text, and the others are outlined. Tapping a chip filters the cover grid and the "All games
+    · N" count in place. The default is All, and the choice persists with Sort and view.
+  - Chips never navigate. Fruit libraries are reached from the Basket and the Game sheet (§2).
 - **Continue card** (if anything has been played): panel fill, 2 pt border, 52×64 cover, title
   (`name-s`), "Strawberry · today", and a 48 pt play button. The play button and the card both
   **launch the game directly** into Play, resuming from the autosave state if there is one.
@@ -181,6 +185,8 @@ A bottom sheet (the large detent, about 690 pt) over `scrim`, with a grabber and
   - File: the path relative to the app's Documents folder, e.g.
     `Strawberry/games/advance-wars.gba`.
   - Controls: "Touch · or [controller name] when connected".
+  - Fruit: "Strawberry · `Library ›`". The link dismisses the sheet and pushes that fruit's
+    library (§5) on the Library tab's stack.
 
 ### 3.3 Sort and view (`Launcher-Filter.dc.html`)
 
@@ -222,7 +228,8 @@ never installs or updates anything.
   - Crabapple: `No. 7  NES`, "Crabapple", `built in · core [VERSION]`.
   - The core version is read from a build-time constant baked in by `fbcore`, which records the
     git rev and the crate version of each FFI crate.
-  - Each card shows its game count and pushes that fruit's library (§5).
+  - Each card shows its game count, and tapping it pushes that fruit's library (§5). This is one
+    of the two ways in, along with the Game sheet's "Library ›".
   - **Show in Library** toggle: hides a fruit's chip and games from the Library without deleting
     anything.
 - **"Still growing · N"**: dashed tiles for fruits not in the app yet: Fig (PS1), Starfruit (N64),
@@ -342,13 +349,14 @@ When a `GCController` with an extended gamepad connects (and the Settings toggle
   - Face buttons by position, Nintendo layout: east (`buttonB` on Xbox/PS) → A, south
     (`buttonA`) → B.
   - Left/right shoulder → L/R (GBA).
-  - `buttonOptions` (View / Share / Select) → Start. Left-stick click → Select.
+  - `buttonOptions` (View / Share / Select) → Start. Left-stick click (L3) → Select.
   - `buttonMenu` → **Pause** (opens the Pause screen; it is not Start).
 - Applies to both fruits.
 
 ## 5. Fruit libraries (`Strawberry-Library`, `Crabapple-Library`)
 
-Pushed screens (§2), on the dark shelf.
+Pushed screens on the dark shelf, opened from a fruit's Basket card or from the Game sheet's
+"Library ›" link (§2). Never from the Library chips.
 
 - **Header:** **back button**, then red "01", "Library", "N cartridges · Strawberry/games". Find
   appears when N > 0.
@@ -389,8 +397,13 @@ Documents/
 - Files dropped into the folders directly through the Files app are picked up when the app becomes
   active (a rescan on `scenePhase == .active`).
 - **Saves:** `.sav` beside the ROM. It is written when `sram_dirty` is set (checked once a second
-  while playing), on Pause, on Quit, and when the app goes to the background.
-- **Autosave state** `auto.state` on Quit and on backgrounding. Continue resumes from it.
+  while playing) and on Pause. On Quit and on backgrounding it is written **unconditionally**,
+  dirty or not, at the same moment as `auto.state`. That way a state that later fails to load
+  never costs the battery save.
+- **Autosave state** `auto.state` on Quit and on backgrounding. Continue resumes from it. If it
+  fails to load (`FB_ERR_STATE`, e.g. after an app update changed the core's state version), the
+  app **falls back silently to a cold boot from the `.sav`** and discards the stale `auto.state`.
+  There is no alert.
 
 ## 7. Audio, timing and haptics
 
