@@ -7,7 +7,12 @@ struct PlayScreen: View {
     let session: GameSession
     let quit: () -> Void
 
+    /// Touch-overlay buttons down.
     @State private var held: InputMask = []
+    /// Game-controller buttons down; the core gets touch ∪ controller.
+    @State private var padMask: InputMask = []
+    @State private var controller = ControllerInput()
+    @AppStorage("hideControlsWithController") private var hideControlsWithController = true
     @State private var rewinding = false
     @State private var showingPause = false
     /// Hidden when a controller is in use (UI-SPEC 4.6; wired up with GameController later).
@@ -63,11 +68,17 @@ struct PlayScreen: View {
                         haptics: controlHaptics,
                         onInput: { mask in
                             held = mask
-                            session.setInput(mask)
+                            session.setInput(held.union(padMask))
                         },
                         onAction: handle
                     )
                     .frame(width: full.width, height: full.height)
+                } else {
+                    // UI-SPEC 4.6 footer: Menu pauses; a tap brings the touch controls back.
+                    Text("☰ Pause · tap the screen to show touch controls")
+                        .typeStyle(TypeScale.dataS)
+                        .foregroundStyle(Ink.shelfMuted)
+                        .position(x: full.width / 2, y: full.height - max(safe.bottom, Spacing.s8) - Spacing.s14)
                 }
 
                 toasts(over: region)
@@ -105,6 +116,24 @@ struct PlayScreen: View {
         .onChange(of: showingPause) { _, shown in
             session.paused = shown
             if shown { release() }
+        }
+        .onAppear(perform: startController)
+        .onDisappear { controller.stop() }
+        .onChange(of: controller.connectedName) { _, name in
+            if let name, hideControlsWithController {
+                controlsHidden = true
+                session.notice = "\(name) connected · touch controls hidden"
+            } else if name == nil {
+                controlsHidden = false
+                padMask = []
+                session.setInput(held)
+            }
+        }
+        .onChange(of: controller.activity) { _, _ in
+            // After a tap brought the overlay back, the next controller input hides it again.
+            if controller.connectedName != nil, hideControlsWithController, !controlsHidden {
+                controlsHidden = true
+            }
         }
         .alert("The core stopped", isPresented: .constant(session.error != nil)) {
             Button("Quit", action: quit)
@@ -216,6 +245,16 @@ struct PlayScreen: View {
     /// Lets go of every button (on pause, so nothing stays held across it).
     private func release() {
         held = []
+        padMask = []
         session.setInput([])
+    }
+
+    private func startController() {
+        controller.onMask = { mask in
+            padMask = mask
+            if !showingPause { session.setInput(held.union(mask)) }
+        }
+        controller.onMenu = { showingPause.toggle() }
+        controller.start()
     }
 }
