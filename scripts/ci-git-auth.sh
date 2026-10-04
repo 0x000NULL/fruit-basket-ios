@@ -8,7 +8,10 @@
 # would also catch this repo, which the token cannot read. credential.helper is reset so the
 # macOS keychain (unusable from the runner's launchd context: osxkeychain -25308) is skipped.
 set -euo pipefail
-: "${FB_DEPS_TOKEN:?FB_DEPS_TOKEN is not set (repository secret, see README)}"
+if [[ -z "${FB_DEPS_TOKEN:-}" ]]; then
+    echo "::error::FB_DEPS_TOKEN is not set (repository secret, see README)" >&2
+    exit 1
+fi
 i=0
 for repo in GBA_Emulator crabapple; do
     echo "export GIT_CONFIG_KEY_$i='url.https://x-access-token:${FB_DEPS_TOKEN}@github.com/0x000NULL/${repo}.insteadOf'"
