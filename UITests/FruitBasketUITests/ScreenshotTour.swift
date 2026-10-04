@@ -217,14 +217,24 @@ final class ScreenshotTour: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    // XCTNSPredicateExpectation re-checks on a ~1 s timer, which cost about a second per wait
+    // (~35 waits in testTour). These poll every 0.1 s and return at once if already true.
+
     private func waitForHittable(_ element: XCUIElement, timeout: TimeInterval? = nil) -> Bool {
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: element)
-        return XCTWaiter().wait(for: [hittable], timeout: timeout ?? self.timeout) == .completed
+        poll(timeout ?? self.timeout) { element.exists && element.isHittable }
     }
 
     private func waitForDisappearance(_ element: XCUIElement) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        poll(timeout) { !element.exists }
+    }
+
+    private func poll(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return condition()
     }
 
     private func shot(_ name: String) {
