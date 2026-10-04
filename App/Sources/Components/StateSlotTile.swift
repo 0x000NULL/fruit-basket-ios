@@ -1,0 +1,106 @@
+import SwiftUI
+import UIKit
+
+/// A save-state slot in Pause (UI-SPEC 4.3/4.4): a framebuffer thumbnail at the fruit's slot
+/// aspect (GBA 3:2, NES 16:15, in portrait **and** landscape). A filled slot has a 2 pt border; an
+/// empty one is a dashed 1 pt rule. The selected slot (the Save/Load target) gets the 3 pt outline.
+struct StateSlotTile: View {
+    let number: Int
+    /// Width / height of the native picture (`Fruit.slotAspect`).
+    let aspect: CGFloat
+    var thumbnail: UIImage?
+    var savedAt: String?
+    var selected = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s6) {
+            ZStack {
+                if let thumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .interpolation(.none) // pixel art: never smooth
+                        .aspectRatio(aspect, contentMode: .fill)
+                } else {
+                    Text("Empty")
+                        .typeStyle(TypeScale.fieldLabel)
+                        .foregroundStyle(Ink.shelfMuted)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .aspectRatio(aspect, contentMode: .fit)
+            .clipped()
+            .overlay {
+                if thumbnail != nil {
+                    Rectangle().strokeBorder(Ink.shelfInk, lineWidth: Border.strong)
+                } else {
+                    Rectangle().strokeBorder(Ink.shelfRule, style: StrokeStyle(lineWidth: Border.hairline, dash: [4, 3]))
+                }
+            }
+            .padding(selected ? Border.heavy : 0)
+            .overlay {
+                if selected { Rectangle().strokeBorder(Ink.shelfInk, lineWidth: Border.heavy) }
+            }
+
+            HStack(spacing: Spacing.s6) {
+                Text("State \(number)")
+                    .typeStyle(TypeScale.fieldLabel)
+                    .foregroundStyle(Ink.shelfInk)
+                if let savedAt {
+                    Text(savedAt)
+                        .typeStyle(TypeScale.dataS)
+                        .foregroundStyle(Ink.shelfMuted)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(thumbnail == nil ? "State \(number), empty" : "State \(number), saved \(savedAt ?? "")")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+extension Fruit {
+    /// State-slot thumbnail aspect: the native picture, square pixels (UI-SPEC 4).
+    var slotAspect: CGFloat {
+        switch self {
+        case .strawberry: 240.0 / 160.0 // 3:2
+        case .crabapple: 256.0 / 240.0 // 16:15
+        }
+    }
+}
+
+#Preview("Slots · Paper") {
+    SlotsPreview().preferredColorScheme(.light)
+}
+
+#Preview("Slots · Night") {
+    SlotsPreview().preferredColorScheme(.dark)
+}
+
+private struct SlotsPreview: View {
+    private let sample: UIImage = {
+        let size = CGSize(width: 256, height: 240)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            UIColor(red: 0.27, green: 0.38, blue: 0.31, alpha: 1).setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0.94, green: 0.91, blue: 0.85, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 96, y: 88, width: 64, height: 64))
+        }
+    }()
+
+    var body: some View {
+        VStack(spacing: Spacing.s20) {
+            ForEach([Fruit.strawberry, .crabapple]) { fruit in
+                HStack(spacing: Spacing.s10) {
+                    StateSlotTile(number: 1, aspect: fruit.slotAspect, thumbnail: sample, savedAt: "14:02", selected: true)
+                    StateSlotTile(number: 2, aspect: fruit.slotAspect, thumbnail: sample, savedAt: "Oct 2")
+                    StateSlotTile(number: 3, aspect: fruit.slotAspect)
+                    StateSlotTile(number: 4, aspect: fruit.slotAspect)
+                }
+            }
+        }
+        .padding(Spacing.s16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Ink.shelf)
+    }
+}
