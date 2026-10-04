@@ -6,3 +6,6 @@ DerivedData/
 xcuserdata/
 *.xcframework/
 .DS_Store
+
+# unzipped mockups (source of truth is design/fruit-basket-mobile.zip)
+design/mockups/

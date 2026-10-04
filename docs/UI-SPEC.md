@@ -1,0 +1,422 @@
+# Fruit Basket for iOS — UI spec
+
+The screens the app ships, taken from the mobile mockups in
+[`design/fruit-basket-mobile.zip`](../design/fruit-basket-mobile.zip) and the survey in
+[`exploration/mockups-ui-spec.md`](exploration/mockups-ui-spec.md). Where this spec and a mockup
+disagree, this spec wins. Where this spec says nothing, follow the mockup.
+
+To view the mockups, unzip them into the gitignored `design/mockups/` folder:
+
+    unzip design/fruit-basket-mobile.zip -d design/mockups
+
+The file references below (`Main.dc.html:41`) point into
+`design/mockups/fruit-basket-mobile/source/project/`.
+
+**Scope.** One app with two fruits built in: **Strawberry** (GBA, "No. 2") and **Crabapple** (NES,
+"No. 7"). There is no Pomegranate/PS2 anywhere in the app: not in the filter chips, the Basket,
+the covers or the copy. The `Pomegranate-*` mockups are not used. Apps can't download code on the
+App Store, so nothing is installed or updated from inside the app. The Install, Update all,
+Updating and Download stopped screens are dropped.
+
+## 1. Ground rules
+
+### 1.1 Tokens
+
+`ds/fruit-basket/tokens.json` inside the mockup zip (the **mobile** token set) is the source of
+truth. It is copied into the app as `App/Resources/tokens.json` and turned into a Swift
+`Tokens` namespace (colours per theme, type styles, spacing, radii, borders, control sizes). Do not
+take values from `fruit-basket/basket-ui/tokens.json`. That is the desktop set, and it drifts
+(panel, rule, night muted).
+
+- **Themes.** Paper (default) and Night. The app follows the system appearance, unless Settings
+  overrides it. Both the launcher and the in-game chrome use the theme. The game shelf and the
+  Pause sheet are always panel-night (`#1C1B19`), as in the mockups.
+- **Colours** come from the token names (`bg`, `panel`, `card`, `ink`, `muted`, `rule`, `seed`,
+  `faded`, `scrim`, `on-seed`, `on-cover`, `sprite-*`, `cover-01…12`). Raw hex in a view is a bug.
+  - The Night badge in `Launcher-Night.dc.html:88` uses `#141414` on seed. Use the `on-seed`
+    token (`#F4EFE3`) instead.
+  - `seed` is for points and small type only, never a fill (badges are the one exception, as in
+    the tokens).
+- **Type.** Use the token styles by name.
+  - Display: Archivo 800, width 72%, uppercase.
+  - Labels and buttons: Archivo 700/600.
+  - Reading: Source Serif 4.
+  - Data: IBM Plex Mono.
+  - In-game: Silkscreen, in multiples of 8 pt only, with no smoothing beyond what the font does.
+  - Off-scale sizes used by the comps (44 and 52 pt headings, 9 pt Turbo labels) get named
+    constants beside the tokens (`Tokens.Type.heroL`, `.heroXL`, `.turbo`) rather than literals.
+- **Shape.** Every corner is square (`radius-none`) except the badge (9), pad-key (7) and round
+  (50%). The cartridge clip-path and the L/R asymmetric radii (4/18) are shapes in code, named
+  `CartridgeShape` and `ShoulderShape`.
+- **Touch target.** At least 44 pt (`control-44`) for anything tappable, even when the visible
+  control is smaller (chips are 34–36 pt; pad the hit area).
+
+### 1.2 Fonts
+
+All four families are bundled in the app (`App/Resources/Fonts/`, listed under `UIAppFonts`). None
+load from the network.
+
+| Family | Files | Licence |
+|---|---|---|
+| Archivo | variable font (wght + wdth axes) | OFL 1.1 |
+| Source Serif 4 | variable font | OFL 1.1 |
+| IBM Plex Mono | Regular, Medium | OFL 1.1 |
+| Silkscreen | Regular, Bold | OFL 1.1 |
+
+Each licence file goes beside the fonts and is listed in Settings › About › Licences.
+
+### 1.3 Layout and safe areas
+
+The mockups are drawn at 390×844 / 844×390 (iPhone 14/15). The app lays out against the **actual
+safe area**, not those numbers.
+
+- **Portrait.** The top inset comes from the safe area (the mockups' 52–56 pt). The gutter is 16 pt
+  (`space-16`). There is a 3 pt ink rule (`border-heavy`) under the header. The tab bar is 84 pt
+  including the home-indicator inset. Sheets pad 34 pt at the bottom (the safe-area bottom).
+- **Landscape: inset both sides.** Every landscape screen applies `safeAreaInsets.left` *and*
+  `.right` (plus at least 12 pt of its own) to every edge control. The phone can be rotated either
+  way, so the camera cutout can be on either side. This fixes `Strawberry-Play-Land`, whose d-pad
+  sits 12 pt and FF/R 20 pt from the edge, under the cutout. Concretely:
+  - The d-pad and left-side buttons are placed at `max(safe.left, 12) + offset`; face buttons
+    and right-side buttons mirror that on the right.
+  - The landscape Pause panel keeps its `16 44 16 20` padding, but the trailing 44 becomes
+    `max(safe.right, 20) + 24`.
+  - The game picture is centred in the safe area.
+- Supported orientations: portrait, landscape left and landscape right (no upside-down). The
+  launcher tabs are portrait-first, but they must not break in landscape (they reflow to a wider
+  grid). Play and Pause have dedicated landscape layouts.
+- Dynamic Type: reading text (Source Serif) and `ui` text scale. Display and label styles are
+  capped at 1.3×. In-game Silkscreen does not scale.
+
+### 1.4 Integer scale (device pixels)
+
+The game picture is scaled by a whole number of **device pixels**, not points:
+
+```
+availW, availH = safe-area size of the game region × UIScreen.nativeScale   (device px)
+scale          = max(1, floor(min(availW / nativeW, availH / nativeH)))
+picture        = (nativeW × scale, nativeH × scale) device px
+               = that ÷ nativeScale in points, centred and snapped to whole device pixels
+```
+
+- Native sizes come from `FbInfo` (GBA 240×160, NES 256×240). Pixels are square, with no 8:7 PAR.
+- Expected on @3x (iPhone 14/15): GBA 4× portrait (320×213 pt), GBA 7× landscape (560×373 pt), NES
+  4× in both orientations (5× = 1200 px exceeds the 1170 px landscape height). On @2x devices the
+  factors are smaller. That is correct, not a bug.
+- The "Integer · N×" label in Pause shows the factor actually in use.
+- **Fill** (the other choice under Screen) scales to the largest aspect-correct size that fits,
+  with nearest-neighbour sampling. Both modes use nearest-neighbour; there is no smoothing filter
+  in v1.
+- The game region in portrait is the space between the top bar and the touch controls. In
+  landscape it is the safe area minus the controls, which overlay the margins. If a controller is
+  connected the controls are hidden, and the game region grows to the full safe area.
+
+## 2. Navigation map
+
+```
+Launcher (TabView: Library · Basket · Settings)
+ ├─ Library ──(cover tap)──────────▶ Game sheet ──Continue──▶ Play
+ │    ├─ Continue card ▶ Play (direct)
+ │    ├─ filter chip "Strawberry"/"Crabapple" ▶ Fruit library (push) ──Continue──▶ Play
+ │    ├─ "Recent · Covers" ▶ Sort and view (sheet)
+ │    └─ (no games) ▶ First run ──"Add your games"──▶ Files importer
+ ├─ Basket ──(fruit card)──────────▶ Fruit library (push)
+ └─ Settings
+
+Play ──Pause──▶ Pause (sheet / side panel) ──Quit to library──▶ back to where Play was opened
+```
+
+- **Play is a full-screen cover** (`fullScreenCover`), presented from whichever screen launched it.
+  Quit dismisses it and returns there.
+- **The fruit libraries are pushed** inside the Library or Basket tab's `NavigationStack`, so they
+  get a **back button** (`‹ Library` / `‹ Basket`) in the top-left of their header, next to the red
+  "01". This fixes the mockups, which have no way back. The swipe-back gesture works too.
+
+## 3. Launcher screens
+
+### 3.1 Library (`Main.dc.html`)
+
+- **Header.** The Fruit Basket lockup (`fruit-basket-lockup.svg`, plus the night variant) and a
+  44 pt Find button that expands into a search field (title, fruit, console, extension).
+- **Filter chips** (36 pt): `All N`, `Strawberry N`, `Crabapple N`. A count of 0 still shows.
+  - Tapping **All** filters in place.
+  - Tapping a fruit chip pushes that fruit's library (§5). The chip row is not a filter toggle for
+    fruits; the fruit library is the filtered view.
+- **Continue card** (if anything has been played): panel fill, 2 pt border, 52×64 cover, title
+  (`name-s`), "Strawberry · today", and a 48 pt play button. The play button and the card both
+  **launch the game directly** into Play, resuming from the autosave state if there is one.
+- **"All games · N"** with a `Recent · Covers` link (shows the current sort and view) that opens
+  Sort and view.
+- **Cover grid.** Two columns (wider in landscape), tiles 226 pt tall, a 16 pt column gap and a
+  20 pt row gap.
+  - A cover is box art if the user imported one, or otherwise a placeholder: a `cover-NN`
+    colour chosen by a stable hash of the title, under a 135° hatch, with `GBA`/`NES` in
+    `cover-system` and the title in `cover-title` (both `on-cover`).
+  - The caption is a compatibility mark (`■■■■ Playable`, `■■■□ In-game`, and so on) when the
+    fruit's compat list knows the game, followed by `· last played`.
+  - The selected tile (keyboard or controller focus) gets a 3 pt outline at a 3 pt offset.
+  - A tap opens the Game sheet. A long press shows a context menu: Play, Remove….
+- **Tab bar.** Library · Basket · Settings, 84 pt, with a 3 pt active-tab underline. The Basket tab
+  has **no badge** (nothing to install or update).
+- **Empty** (no games at all): replaced by First run (§3.4).
+
+### 3.2 Game sheet (`Launcher-Game.dc.html`)
+
+A bottom sheet (the large detent, about 690 pt) over `scrim`, with a grabber and a Close link.
+
+- 112×150 cover. Eyebrow `GBA · Strawberry` / `NES · Crabapple`. Title at 40 pt (`title-xl`).
+  Compatibility line "■■■■ Playable — from Strawberry's compatibility list" (omitted if the game
+  is unknown).
+- **Continue** (56 pt, primary): **dismisses the sheet and launches the game in Play**, resuming
+  from the autosave state if there is one, otherwise booting from the battery save. If the game
+  has never been played, the label reads **Play**. This fixes the mockup's dead button.
+- Secondary row: `Saves · N` (lists the four state slots plus the `.sav`; load or delete) and
+  `Settings…` (per-game: Integer/Fill override, Turbo defaults, NES cheats).
+- `Remove`, as a muted link: confirmation, then delete the ROM. A second checkbox, "Also delete
+  saves and states", is off by default.
+- **Facts.**
+  - Last played; Play time.
+  - Dump: "Verified · matches No-Intro", or "Unverified" when the hash isn't in the fruit's dump
+    list. The lists are bundled data.
+  - File: the path relative to the app's Documents folder, e.g.
+    `Strawberry/games/advance-wars.gba`.
+  - Controls: "Touch · or [controller name] when connected".
+
+### 3.3 Sort and view (`Launcher-Filter.dc.html`)
+
+A sheet (medium/large detent, about 640 pt).
+
+- Sort radios: Recent / A–Z / Most played.
+- View segmented control: Covers / List. List rows are 64 pt: cover thumbnail, title, fruit ·
+  last played.
+- Show checkboxes: "Unverified dumps" (on by default) and "Games that only reach menus" (on by
+  default).
+- `Show N games` (52 pt primary) applies and dismisses. The count updates live.
+- The choices persist in `UserDefaults`.
+
+### 3.4 First run (`Launcher-FirstRun.dc.html`)
+
+Shown in the Library tab when no games exist.
+
+- Three dashed placeholder tiles (`rule` colour), as in the mockup.
+- Heading **"Add your games"** at 44 pt.
+- Body (`body`, max 46ch): "Pick Game Boy Advance or NES games from Files. They're copied into
+  Fruit Basket and show up here on their own."
+- Primary button **"Add your games"**, which opens the Files importer (§6).
+- Below it, **"Built in · 2"** lists Strawberry (GBA · `.gba`) and Crabapple (NES · `.nes`) with
+  their 16 px sprites. Each row pushes that fruit's library. There are no sizes and no install
+  buttons.
+- The mockup's "Install a fruit from the basket…" copy, "Open the basket" button and "Ready to
+  install" list are dropped.
+
+### 3.5 Basket (`Launcher-Basket.dc.html`) — catalogue
+
+The Basket is a catalogue of the fruits that ship in the app, plus the ones still growing. It
+never installs or updates anything.
+
+- **Dropped:** the `UPDATE ALL · 1` button and its dot, the Install button, "update ready", and
+  the tab badge.
+- Find field, placeholder "Fruit, console or .ext". It filters both sections.
+- **"Built in · 2"** (was "In the basket · 3 / Installed"). One card per fruit:
+  - Strawberry: `No. 2  GBA`, "Strawberry", `built in · core [VERSION]`.
+  - Crabapple: `No. 7  NES`, "Crabapple", `built in · core [VERSION]`.
+  - The core version is read from a build-time constant baked in by `fbcore`, which records the
+    git rev and the crate version of each FFI crate.
+  - Each card shows its game count and pushes that fruit's library (§5).
+  - **Show in Library** toggle: hides a fruit's chip and games from the Library without deleting
+    anything.
+- **"Still growing · N"**: dashed tiles for fruits not in the app yet: Fig (PS1), Starfruit (N64),
+  Mangosteen (GameCube), Mulberry (SNES), Olive (GB · GBC), Pear (DS · DSi), using their
+  `*-icon-256.png`. They are a static list compiled into the app. A tile tap shows a small
+  "Still growing — it'll arrive in an app update" popover. Pomegranate is not listed.
+- Updates arrive as App Store / TestFlight releases. Nothing in the UI talks about downloading.
+
+### 3.6 Settings (no mockup; built from the token styles)
+
+Grouped list, styled with `eyebrow` group labels and `ui` rows:
+
+- **Appearance:** System / Paper / Night.
+- **Play:** default Screen (Integer / Fill), haptics on touch controls, show FPS in the top bar,
+  touch-control opacity.
+- **Controllers:** connected controller name, and "Hide touch controls when a controller connects"
+  (on).
+- **Storage:** "Open in Files" (shows how to find Fruit Basket in Files), and the space used by
+  games, saves and states.
+- **About:** app version and build, core versions, Licences (fonts and core licences),
+  Acknowledgements.
+
+### 3.7 Night (`Launcher-Night.dc.html`)
+
+Not a separate screen: every launcher screen re-skinned with the night token values. Uses the
+night lockup and night sprites. The badge fix in §1.1 applies.
+
+## 4. Play, Pause and toasts
+
+The two fruits share one Play/Pause implementation, parameterised by the fruit. The table records
+where they differ.
+
+| | Strawberry (GBA) | Crabapple (NES) |
+|---|---|---|
+| Top-bar right toggle | Fast-forward (2×) | Rewind (hold) |
+| FPS label | "59.7 fps" | "60.1 fps" |
+| Shoulders | L, R | none |
+| Face buttons | A, B | B, A, each with a Turbo toggle |
+| State slot aspect | 3:2 | **16:15 in portrait and landscape** |
+| Pause title | `STRAWBERRY` + `No.2` | `CRABAPPLE` + `No.7` |
+
+### 4.1 Play, portrait (`Strawberry-Play`, `Crabapple-Play`)
+
+- **Top bar** (just below the safe-area top): Pause button, then "[game] · 59.7 fps" (FPS only if
+  enabled in Settings), then the FF or Rewind toggle.
+- **Game region** per §1.4. On iPhone 14/15 that gives GBA 320×213 pt and NES 341×320 pt.
+- **Touch controls** (sizes in points, from the mockups; positions are relative to the bottom
+  safe area, not absolute y values):
+
+| | GBA | NES |
+|---|---|---|
+| D-pad | 156, arms 48 wide | 150 |
+| Face | A/B 76 circles in a 170 box, A upper-right | B over A, 72 each, Turbo toggle 28 tall under each |
+| Shoulders | L/R 112×44, `ShoulderShape` | — |
+| Select/Start | 36 tall, gap 24, centred | 36 tall, centred |
+
+  - The d-pad supports diagonals (eight-way, with a 22° dead band between directions) and sliding
+    between directions without lifting.
+  - Multi-touch: any number of buttons can be held together.
+  - Optional haptic (`UIImpactFeedbackGenerator(.light)`) on press.
+- **Toast** at the bottom: "save written · HH:MM" when a battery save is flushed. NES Rewind shows
+  "rewind · last N seconds kept".
+
+### 4.2 Play, landscape (`*-Play-Land`)
+
+The safe-area rule in §1.3 applies to every control.
+
+- **GBA:** game region centred (7× on @3x: 560×373 pt). L/R 104×40 at the top corners, d-pad
+  120, A/B 62 in a 124×136 box. Bottom-left: Pause + Select. Bottom-right: Start + FF.
+- **NES:** game region centred (4×). D-pad 150, B/A on the right. Pause + Rewind at the top-left.
+  Select/Start along the bottom.
+- In landscape the controls overlay the margins outside the picture and never cover the picture
+  at integer scale. In Fill mode they may overlap it at the touch-control opacity from Settings.
+
+### 4.3 Pause, portrait (`Strawberry-Pause`, `Crabapple-Pause`)
+
+Bottom sheet, 520 pt plus the bottom safe area, `#1C1B19` (panel-night) fill, 2 pt top border.
+Emulation is paused and audio muted while it is up.
+
+- Silkscreen fruit name (16 pt) plus "No.N" in seed.
+- **Resume** (52 pt).
+- 2×2 grid of 48 pt buttons: **Save state** (→ Saved toast), **Load state…** (highlights the
+  slots for picking), **Fast forward 2×** / **Rewind**, **Controls…** (Turbo, layout opacity,
+  haptics).
+- **4 state slots.** Each holds a thumbnail of the framebuffer at save time, at the fruit's slot
+  aspect (GBA 3:2, NES 16:15). A filled slot has a 2 pt border; an empty one is dashed. Tap a slot
+  to select it as the target for Save/Load. Long press to delete.
+- **Screen** segmented control (40 pt): `Integer · N×` / `Fill`, with N the live factor.
+- **Quit to library** link, and the status ".sav written" (or "no battery save"). Quit writes the
+  `.sav` if dirty and an autosave state, then dismisses Play.
+
+### 4.4 Pause, landscape (`*-Pause-Land`)
+
+Right-side panel, 460 pt wide plus the trailing safe area (§1.3).
+
+- Button column 176 pt wide: Resume (48), then four buttons (44).
+- States in a 2×2 grid. **Crabapple's slots are 16:15, the same as portrait.** The mockup's
+  8:5 at `Crabapple-Pause-Land.dc.html:49` is a bug.
+- Screen control (36 pt), then Quit.
+
+### 4.5 Saved toast (`Strawberry-Saved`)
+
+Laid over the game region after Save state: 54×36 thumbnail (NES 16:15: 38×36), "State N
+saved", "HH:MM · replaced DATE" (or "new"), and **Undo**. Undo restores the slot's previous
+contents. The toast lasts 4 s.
+
+### 4.6 Controller connected (`Crabapple-Controller`)
+
+When a `GCController` with an extended gamepad connects (and the Settings toggle is on):
+
+- Touch controls hide. The game region grows (§1.4).
+- A centred pill: "[controller name] connected · touch controls hidden", for 3 s.
+- Footer hint: the Menu glyph with "Pause", and "tap the screen to show touch controls". Tapping
+  the screen brings the controls back until the next controller input.
+- Default mapping (`GCExtendedGamepad`), remappable in Controls…:
+  - D-pad and left stick → d-pad.
+  - Face buttons by position, Nintendo layout: east (`buttonB` on Xbox/PS) → A, south
+    (`buttonA`) → B.
+  - Left/right shoulder → L/R (GBA).
+  - `buttonOptions` (View / Share / Select) → Start. Left-stick click → Select.
+  - `buttonMenu` → **Pause** (opens the Pause screen; it is not Start).
+- Applies to both fruits.
+
+## 5. Fruit libraries (`Strawberry-Library`, `Crabapple-Library`)
+
+Pushed screens (§2), on the dark shelf.
+
+- **Header:** **back button**, then red "01", "Library", "N cartridges · Strawberry/games". Find
+  appears when N > 0.
+- **Shelf** (`#1C1B19`): 2-column grid of cartridges 96 pt tall, `CartridgeShape` (the clipped
+  top-right corner). Empty: 6 dashed slots 112 pt tall, the first reading "Empty / add .gba files"
+  (or `.nes`).
+- **In the console** (the selected cartridge): game code (GBA header code; NES CRC32), 44 pt title,
+  then facts: Status (compat), Last played, Saves ("Written beside the game as .sav.").
+- Buttons: **Continue** (launches Play) and **Settings** (per-game settings, as in the Game
+  sheet).
+- `Add games…` opens the Files importer, filtered to that fruit's extensions. The footer reads
+  "strawberry [core version]".
+- **Crabapple, empty** (`Crabapple-Library`): 96 pt sprite, "Crabapple" at 52 pt, "Fruit Basket ·
+  No. 7". Facts:
+  - Games: "Crabapple/games · empty".
+  - System program: "Not needed".
+  - Saves: "Written beside the game as .sav."
+  - Copy: "Add .nes files from Files, or drop them into Fruit Basket › Crabapple › games."
+  - "Add games…" is the primary button.
+- Strawberry's System program fact reads "Not needed — built-in BIOS" (HLE).
+
+## 6. Files and storage
+
+- The Documents folder is visible in the Files app (`UIFileSharingEnabled`,
+  `LSSupportsOpeningDocumentsInPlace`):
+
+```
+Documents/
+  Strawberry/games/   *.gba (+ .sav beside each)
+  Crabapple/games/    *.nes (+ .sav beside each)
+  States/<fruit>/<rom-sha1>/slot1..4.state + .png, auto.state
+```
+
+- **Importer:** `.fileImporter` with `allowsMultipleSelection`, accepting `.gba`, `.nes` and
+  `.zip` (declared as exported/imported UTTypes). Files are **copied** into the fruit's `games/`
+  by extension. A zip is unpacked app-side and its first `.gba`/`.nes` entry taken (the cores take
+  raw bytes; see CORE-ABI). A duplicate name gets " 2", and so on.
+- Files dropped into the folders directly through the Files app are picked up when the app becomes
+  active (a rescan on `scenePhase == .active`).
+- **Saves:** `.sav` beside the ROM. It is written when `sram_dirty` is set (checked once a second
+  while playing), on Pause, on Quit, and when the app goes to the background.
+- **Autosave state** `auto.state` on Quit and on backgrounding. Continue resumes from it.
+
+## 7. Audio, timing and haptics
+
+- `AVAudioSession` category `.ambient` (respects the silent switch) by default; Settings can switch
+  it to `.playback`. Audio is 48 kHz stereo from `audio_read`.
+- Emulation is paced by `CADisplayLink` at the core's `fps_num/fps_den`, falling back to frame
+  skipping or doubling when the display rate differs (120 Hz ProMotion runs one core frame per two
+  display frames).
+- Fast-forward 2× runs two frames per tick and drops the extra audio. Rewind steps back through
+  the app-side state ring (CORE-ABI, v1) while held.
+
+## 8. Not in v1
+
+PS2/Pomegranate; in-app downloads of any kind; Updating and Download stopped screens; box-art
+scraping; NTSC filter; Four Score; link cable; iPad-specific layouts (iPad runs the iPhone layout,
+scaled).
+
+## 9. Fixes over the mockups (checklist)
+
+- [x] Landscape controls and the Pause panel respect `safeAreaInsets` on **both** sides (§1.3).
+- [x] Crabapple landscape state slots are 16:15 (§4.4).
+- [x] The fruit library screens have a back button (§2, §5).
+- [x] Game sheet Continue launches the game (§3.2).
+- [x] Integer scale is computed in device pixels (§1.4).
+- [x] The Night badge uses `on-seed` (§1.1).
+- [x] Silkscreen is bundled with the other fonts; nothing loads from Google Fonts (§1.2).
+- [x] Basket is a catalogue; Install, Update all, Updating and Download stopped are gone (§3.5).
+- [x] First run reads "Add your games" and opens the Files importer (§3.4).
+- [x] All Pomegranate/PS2 content is removed.
