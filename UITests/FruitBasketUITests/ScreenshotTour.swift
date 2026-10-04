@@ -136,9 +136,7 @@ final class ScreenshotTour: XCTestCase {
         tap("overlay.pause", expecting: "pause.quit")
         settle(0.5)
         shot("06c-strawberry-pause-landscape")
-        tap("pause.quit", expecting: "library.cover.hello")
-        XCUIDevice.shared.orientation = .portrait
-        settle(1)
+        quitToLibrary()
         shot("06d-library-with-continue")
 
         // Crabapple playing
@@ -160,9 +158,7 @@ final class ScreenshotTour: XCTestCase {
         tap("overlay.pause", expecting: "pause.resume")
         settle(0.7)
         shot("09b-pause-landscape")
-        tap("pause.quit", expecting: "library.cover.hello")
-        XCUIDevice.shared.orientation = .portrait
-        settle(1)
+        quitToLibrary()
 
         // M4: Basket, a fruit library, Settings
         tap("tab.basket", expecting: "basket.fruit.strawberry")
@@ -194,6 +190,17 @@ final class ScreenshotTour: XCTestCase {
         }
         XCTAssertTrue(result.waitForExistence(timeout: timeout), "\(next) didn't appear after tapping \(identifier)",
                       file: file, line: line)
+    }
+
+    /// Quit from a (landscape) Pause back to the Library, then portrait.
+    /// Expects the tab bar, not a cover: in landscape the Library's cover grid starts below the
+    /// fold, and its lazy cells don't exist until scrolled into view. Never retried, since Quit
+    /// dismisses Play.
+    private func quitToLibrary() {
+        tap("pause.quit", expecting: "tab.library", retry: false)
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "Library is back, in portrait")
     }
 
     /// Settings › Appearance, then back to the Library tab.
