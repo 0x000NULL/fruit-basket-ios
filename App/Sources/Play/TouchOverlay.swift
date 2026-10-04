@@ -1,0 +1,204 @@
+import SwiftUI
+import UIKit
+
+/// The touch controls: a UIKit view tracks every finger (SwiftUI gestures can't follow several
+/// independent touches), and a SwiftUI layer draws the controls from the same `OverlayLayout`.
+struct TouchOverlay: View {
+    let layout: OverlayLayout
+    let pressed: InputMask
+    let turbo: InputMask
+    let fastForward: Bool
+    let rewinding: Bool
+    var opacity: Double = 1
+    let onInput: (InputMask) -> Void
+    let onAction: (OverlayControl, _ began: Bool) -> Void
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(layout.items) { item in
+                OverlayControlView(item: item, active: isActive(item))
+                    .frame(width: item.frame.width, height: item.frame.height)
+                    .position(x: item.frame.midX, y: item.frame.midY)
+            }
+        }
+        .opacity(opacity)
+        .allowsHitTesting(false)
+        .overlay {
+            TouchCaptureView(layout: layout, onInput: onInput, onAction: onAction)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func isActive(_ item: OverlayItem) -> Bool {
+        switch item.control {
+        case .dpad: !pressed.isDisjoint(with: [.up, .down, .left, .right])
+        case .button(let bit): pressed.contains(bit)
+        case .turbo(let bit): turbo.contains(bit)
+        case .fastForward: fastForward
+        case .rewind: rewinding
+        case .pause: false
+        }
+    }
+}
+
+/// Draws one control: a square (or shoulder) key, a round face button, or the d-pad cross, in
+/// shelf ink on the dark Play ground.
+private struct OverlayControlView: View {
+    let item: OverlayItem
+    let active: Bool
+
+    var body: some View {
+        let fill = active ? Ink.shelfInk.opacity(0.45) : Ink.shelfInk.opacity(0.10)
+        switch item.shape {
+        case .circle:
+            Circle().fill(fill)
+                .overlay(Circle().strokeBorder(Ink.shelfInk, lineWidth: Border.strong))
+                .overlay(label(TypeScale.nameM))
+        case .rect:
+            Rectangle().fill(fill)
+                .overlay(Rectangle().strokeBorder(Ink.shelfInk, lineWidth: Border.control))
+                .overlay(label(item.label == "Turbo" ? TypeScale.turbo : TypeScale.buttonS))
+        case .shoulderLeft, .shoulderRight:
+            let shape = ShoulderShape(leftSide: item.shape == .shoulderLeft)
+            shape.fill(fill)
+                .overlay(shape.stroke(Ink.shelfInk, lineWidth: Border.strong))
+                .overlay(label(TypeScale.nameS))
+        case .cross:
+            CrossShape().fill(fill)
+                .overlay(CrossShape().stroke(Ink.shelfInk, lineWidth: Border.strong))
+        }
+    }
+
+    private func label(_ token: TypeToken) -> some View {
+        Text(item.label).typeStyle(token).foregroundStyle(Ink.shelfInk)
+    }
+}
+
+/// D-pad cross; arms are 31% of the size (48 of 156 in the mockup).
+struct CrossShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let arm = rect.width * 48 / 156
+        let x0 = rect.midX - arm / 2
+        let y0 = rect.midY - arm / 2
+        var p = Path()
+        p.addRect(CGRect(x: x0, y: rect.minY, width: arm, height: rect.height))
+        p.addRect(CGRect(x: rect.minX, y: y0, width: rect.width, height: arm))
+        return p.normalized()
+    }
+}
+
+/// L/R shoulder: radius 4 on the inner corners, 18 on the outer top corner (UI-SPEC 1.1).
+struct ShoulderShape: Shape {
+    let leftSide: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let outer: CGFloat = 18
+        let inner: CGFloat = 4
+        return Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(
+            topLeading: leftSide ? outer : inner,
+            bottomLeading: inner,
+            bottomTrailing: inner,
+            topTrailing: leftSide ? inner : outer
+        ))
+    }
+}
+
+// MARK: - Multi-touch capture
+
+private struct TouchCaptureView: UIViewRepresentable {
+    let layout: OverlayLayout
+    let onInput: (InputMask) -> Void
+    let onAction: (OverlayControl, Bool) -> Void
+
+    func makeUIView(context: Context) -> TouchCaptureUIView {
+        let view = TouchCaptureUIView()
+        view.isMultipleTouchEnabled = true
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ view: TouchCaptureUIView, context: Context) {
+        view.layout = layout
+        view.onInput = onInput
+        view.onAction = onAction
+    }
+}
+
+/// Tracks each finger. Buttons and the d-pad feed the input mask on every change; pause, FF and
+/// turbo fire on touch-down; rewind is active while held. The view's coordinates must be the
+/// full-screen space the layout uses (the overlay ignores the safe area).
+final class TouchCaptureUIView: UIView {
+    var layout: OverlayLayout?
+    var onInput: ((InputMask) -> Void)?
+    var onAction: ((OverlayControl, Bool) -> Void)?
+
+    private struct Tracked {
+        var startedOnDpad: Bool
+        var action: OverlayControl?
+    }
+
+    private var tracked: [ObjectIdentifier: Tracked] = [:]
+    private var lastMask: InputMask = []
+    private let haptics = UIImpactFeedbackGenerator(style: .light)
+
+    /// Only touches that land on a control are ours; the rest (e.g. tapping the picture) fall
+    /// through to the views behind.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        layout?.control(at: point) != nil
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let layout else { return }
+        for touch in touches {
+            let control = layout.control(at: touch.location(in: self))
+            var entry = Tracked(startedOnDpad: control == .dpad, action: nil)
+            switch control {
+            case .pause?, .fastForward?, .rewind?, .turbo?:
+                entry.action = control
+                onAction?(control!, true)
+                haptics.impactOccurred()
+            default:
+                break
+            }
+            tracked[ObjectIdentifier(touch)] = entry
+        }
+        publish(event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        publish(event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        finish(touches, event)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        finish(touches, event)
+    }
+
+    private func finish(_ touches: Set<UITouch>, _ event: UIEvent?) {
+        for touch in touches {
+            if let action = tracked[ObjectIdentifier(touch)]?.action {
+                onAction?(action, false)
+            }
+            tracked[ObjectIdentifier(touch)] = nil
+        }
+        publish(event, ending: touches)
+    }
+
+    /// Recomputes the mask from every finger still down.
+    private func publish(_ event: UIEvent?, ending: Set<UITouch> = []) {
+        guard let layout else { return }
+        let live = (event?.allTouches ?? []).subtracting(ending).compactMap { touch -> OverlayTouch? in
+            guard let entry = tracked[ObjectIdentifier(touch)], entry.action == nil else { return nil }
+            return OverlayTouch(point: touch.location(in: self), startedOnDpad: entry.startedOnDpad)
+        }
+        let mask = layout.mask(for: live)
+        if mask != lastMask {
+            if !mask.subtracting(lastMask).isEmpty { haptics.impactOccurred() }
+            lastMask = mask
+            onInput?(mask)
+        }
+    }
+}

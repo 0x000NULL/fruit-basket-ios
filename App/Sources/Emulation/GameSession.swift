@@ -41,6 +41,9 @@ final class GameSession {
         loop.onError = { [weak self] error in
             DispatchQueue.main.async { self?.error = error }
         }
+        // didSet doesn't run during init, so hand the default to the loop directly.
+        turbo = game.fruit == .crabapple ? [.a] : []
+        loop.setTurbo(turbo)
     }
 
     deinit {
@@ -75,6 +78,11 @@ final class GameSession {
 
     func setInput(_ mask: InputMask, port: Int = 0) {
         loop.setInput(mask, port: port)
+    }
+
+    /// NES Turbo toggles (UI-SPEC 4.1). A is on by default, as in the mockup.
+    var turbo: InputMask = [] {
+        didSet { loop.setTurbo(turbo) }
     }
 
     func reportScale(_ scale: Int) {

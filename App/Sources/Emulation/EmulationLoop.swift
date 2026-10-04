@@ -23,6 +23,7 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     private var link: CADisplayLink?
     private var lastTimestamp: CFTimeInterval = 0
     private var owed: Double = 0 // core frames owed
+    private var frameCount: UInt64 = 0 // core frames run (loop thread)
     private let scratch: UnsafeMutablePointer<Int16>
     private static let scratchFrames = 1024
     private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "loop")
@@ -32,6 +33,8 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
 
     private struct Shared {
         var input: [InputMask] = [[], []]
+        /// Port-1 buttons that auto-fire while held (NES Turbo toggles).
+        var turbo: InputMask = []
         var paused = false
         var fastForward = false
         var jobs: [(any FruitCore) -> Void] = []
@@ -52,6 +55,12 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
 
     func setInput(_ mask: InputMask, port: Int = 0) {
         state.withLockUnchecked { if port < $0.input.count { $0.input[port] = mask } }
+    }
+
+    /// Buttons on port 1 that auto-fire while held: pressed for 2 frames, released for 2
+    /// (15 presses a second at 60 Hz).
+    func setTurbo(_ mask: InputMask) {
+        state.withLockUnchecked { $0.turbo = mask }
     }
 
     var paused: Bool {
@@ -137,10 +146,9 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         if shared.fastForward { toRun *= 2 }
         guard toRun > 0 else { return }
 
-        for port in 0..<min(core.info.ports, shared.input.count) {
-            core.setInput(port: port, mask: shared.input[port])
-        }
         for i in 0..<toRun {
+            applyInput(shared)
+            frameCount &+= 1
             do {
                 try core.runFrame()
             } catch let error as CoreError {
@@ -157,6 +165,16 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         frames.publish(core.framebuffer, width: core.info.width, height: core.info.height)
         // Cap latency at ~100 ms if the device fell behind.
         audio.trim(keep: Int(AudioOutput.sampleRate) / 10)
+    }
+
+    /// Sets every port's mask for the next frame, with turbo buttons released on alternate
+    /// frame pairs.
+    private func applyInput(_ shared: Shared) {
+        for port in 0..<min(core.info.ports, shared.input.count) {
+            var mask = shared.input[port]
+            if port == 0, (frameCount / 2) % 2 == 1 { mask.subtract(shared.turbo) }
+            core.setInput(port: port, mask: mask)
+        }
     }
 
     private func drainAudio(keep: Bool) {

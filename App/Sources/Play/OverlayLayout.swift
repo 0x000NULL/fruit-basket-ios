@@ -1,0 +1,197 @@
+import CoreGraphics
+import Foundation
+
+/// What a touch-overlay control does.
+enum OverlayControl: Hashable, Sendable {
+    case dpad
+    case button(InputMask)
+    /// NES Turbo toggle under a face button (tap to flip).
+    case turbo(InputMask)
+    case pause
+    /// GBA fast-forward toggle (landscape overlay; portrait has it in the top bar).
+    case fastForward
+    /// NES rewind, active while held.
+    case rewind
+}
+
+enum OverlayShape: Sendable {
+    case circle
+    case rect
+    case shoulderLeft
+    case shoulderRight
+    case cross
+}
+
+struct OverlayItem: Identifiable, Sendable {
+    let control: OverlayControl
+    /// Full-screen coordinates, points.
+    let frame: CGRect
+    let shape: OverlayShape
+    let label: String
+
+    var id: String { "\(control)-\(label)" }
+}
+
+/// One finger on the overlay. A touch that starts on the d-pad stays bound to it while it slides
+/// (UI-SPEC 4.1: slide between directions without lifting), even past the d-pad's edge.
+struct OverlayTouch: Sendable {
+    var point: CGPoint
+    var startedOnDpad: Bool
+}
+
+/// Touch-control positions for a fruit and orientation (UI-SPEC 4.1/4.2), in full-screen points,
+/// anchored to the safe area: portrait offsets are measured up from the safe-area bottom, and
+/// landscape controls sit inside the symmetric inset (UI-SPEC 1.3). Pure, so tests can cover
+/// placement and hit-testing.
+struct OverlayLayout: Sendable {
+    let items: [OverlayItem]
+    /// Portrait: height above the safe-area bottom that the controls occupy; the game region
+    /// ends there. Landscape: 0 (the controls overlay the margins).
+    let reservedBottom: CGFloat
+
+    /// Extra slop around buttons, so a thumb slightly off the drawing still counts.
+    static let buttonSlop: CGFloat = 8
+    /// Fraction of the d-pad radius with no direction.
+    static let dpadDeadZone: CGFloat = 0.18
+
+    var dpad: OverlayItem? { items.first { $0.control == .dpad } }
+
+    static func make(fruit: Fruit, size: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat)) -> OverlayLayout {
+        let landscape = size.width > size.height
+        switch (fruit, landscape) {
+        case (.strawberry, false): return gbaPortrait(size, safe)
+        case (.strawberry, true): return gbaLandscape(size, safe)
+        case (.crabapple, false): return nesPortrait(size, safe)
+        case (.crabapple, true): return nesLandscape(size, safe)
+        }
+    }
+
+    // MARK: Hit-testing
+
+    /// The input bits for all current touches (d-pad and buttons; toggles and actions excluded).
+    func mask(for touches: [OverlayTouch]) -> InputMask {
+        var mask: InputMask = []
+        for touch in touches {
+            if touch.startedOnDpad, let dpad {
+                mask.formUnion(Self.directions(from: dpad.frame, to: touch.point))
+            } else if case .button(let bit)? = control(at: touch.point) {
+                mask.formUnion(bit)
+            }
+        }
+        return mask
+    }
+
+    /// The control under a point: buttons and toggles by their slop-grown frames (nearest centre
+    /// wins on overlap), the d-pad by its frame.
+    func control(at point: CGPoint) -> OverlayControl? {
+        let hits = items.filter { item in
+            let grow = item.control == .dpad ? Self.buttonSlop / 2 : Self.buttonSlop
+            return item.frame.insetBy(dx: -grow, dy: -grow).contains(point)
+        }
+        return hits.min { distance($0.frame.center, point) < distance($1.frame.center, point) }?.control
+    }
+
+    /// Eight-way d-pad. Each cardinal covers 135 degrees, so the 45-degree wedges between two
+    /// cardinals give the diagonal; a small centre dead zone gives nothing.
+    static func directions(from dpad: CGRect, to point: CGPoint) -> InputMask {
+        let dx = point.x - dpad.midX
+        let dy = dpad.midY - point.y // y up
+        let r = (dx * dx + dy * dy).squareRoot()
+        guard r > dpad.width / 2 * dpadDeadZone else { return [] }
+        let angle = atan2(dy, dx) * 180 / .pi // -180...180, 0 = right
+        var mask: InputMask = []
+        if abs(angle) < 67.5 { mask.insert(.right) }
+        if abs(angle) > 112.5 { mask.insert(.left) }
+        if angle > 22.5, angle < 157.5 { mask.insert(.up) }
+        if angle < -22.5, angle > -157.5 { mask.insert(.down) }
+        return mask
+    }
+
+    // MARK: Layouts (sizes from UI-SPEC 4.1/4.2; mockup offsets re-anchored to the safe area)
+
+    private typealias Safe = (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat)
+
+    private static func gbaPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom // safe-area bottom
+        let l = safe.leading + 20
+        let r = s.width - safe.trailing - 20
+        let face = CGRect(x: r - 170, y: sb - 170 - 170, width: 170, height: 170)
+        let ssY = sb - 114 - 18
+        return OverlayLayout(items: [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: sb - 380 - 44, width: 112, height: 44), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 112, y: sb - 380 - 44, width: 112, height: 44), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: sb - 178 - 156, width: 156, height: 156), shape: .cross, label: ""),
+            OverlayItem(control: .button(.a), frame: CGRect(x: face.maxX - 76, y: face.minY, width: 76, height: 76), shape: .circle, label: "A"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: face.minX, y: face.maxY - 76, width: 76, height: 76), shape: .circle, label: "B"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
+        ], reservedBottom: 380 + 44 + 8)
+    }
+
+    private static func nesPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 22
+        let r = s.width - safe.trailing - 22
+        let dpad = CGRect(x: l, y: sb - 190 - 150, width: 150, height: 150)
+        let faceY = dpad.midY - 36 - 14
+        let a = CGRect(x: r - 72, y: faceY, width: 72, height: 72)
+        let b = CGRect(x: a.minX - 16 - 72, y: faceY, width: 72, height: 72)
+        let ssY = sb - 134 - 18
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .button(.b), frame: b, shape: .circle, label: "B"),
+            OverlayItem(control: .button(.a), frame: a, shape: .circle, label: "A"),
+            OverlayItem(control: .turbo(.b), frame: CGRect(x: b.minX, y: b.maxY + 8, width: 72, height: 28), shape: .rect, label: "Turbo"),
+            OverlayItem(control: .turbo(.a), frame: CGRect(x: a.minX, y: a.maxY + 8, width: 72, height: 28), shape: .rect, label: "Turbo"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
+        ], reservedBottom: 190 + 150 + 12)
+    }
+
+    private static func gbaLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let face = CGRect(x: r - 124, y: 112, width: 124, height: 136)
+        return OverlayLayout(items: [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 14, width: 104, height: 40), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 104, y: 14, width: 104, height: 40), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 120, width: 120, height: 120), shape: .cross, label: ""),
+            OverlayItem(control: .button(.a), frame: CGRect(x: face.maxX - 62, y: face.minY, width: 62, height: 62), shape: .circle, label: "A"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: face.minX, y: face.maxY - 62, width: 62, height: 62), shape: .circle, label: "B"),
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
+        ], reservedBottom: 0)
+    }
+
+    private static func nesLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let a = CGRect(x: r - 72, y: 140, width: 72, height: 72)
+        let b = CGRect(x: a.minX - 12 - 72, y: 160, width: 72, height: 72)
+        return OverlayLayout(items: [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: 14, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .rewind, frame: CGRect(x: l + 44 + 8, y: 14, width: 72, height: 36), shape: .rect, label: "Rewind"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 112, width: 150, height: 150), shape: .cross, label: ""),
+            OverlayItem(control: .button(.b), frame: b, shape: .circle, label: "B"),
+            OverlayItem(control: .button(.a), frame: a, shape: .circle, label: "A"),
+            OverlayItem(control: .turbo(.b), frame: CGRect(x: b.minX, y: b.maxY + 6, width: 72, height: 28), shape: .rect, label: "Turbo"),
+            OverlayItem(control: .turbo(.a), frame: CGRect(x: a.minX, y: a.maxY + 6, width: 72, height: 28), shape: .rect, label: "Turbo"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
+        ], reservedBottom: 0)
+    }
+}
+
+private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+    ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).squareRoot()
+}
+
+extension CGRect {
+    var center: CGPoint { CGPoint(x: midX, y: midY) }
+}

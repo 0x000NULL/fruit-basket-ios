@@ -48,7 +48,7 @@ struct DevLibraryView: View {
             }
         }
         .fullScreenCover(item: $playing) { session in
-            PlayView(session: session) {
+            PlayScreen(session: session) {
                 session.stop()
                 playing = nil
             }
