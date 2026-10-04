@@ -4,6 +4,8 @@
 #   scripts/release.sh                     archive + export + upload
 #   scripts/release.sh --no-upload         archive only (signing may fail if there's no key yet)
 #   scripts/release.sh --marketing 0.2.0   override MARKETING_VERSION for this build
+#   scripts/release.sh --check-only        only verify the API key and the App Store Connect app
+#                                          record (scripts/asc-check.py); builds nothing
 #
 # Environment:
 #   ASC_KEY_ID      App Store Connect API key ID           (required to upload)
@@ -27,6 +29,7 @@ marketing=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --no-upload) upload=0 ;;
+        --check-only) exec python3 "$root/scripts/asc-check.py" ;;
         --marketing) marketing="${2:?--marketing needs a version}"; shift ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;

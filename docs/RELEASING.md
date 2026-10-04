@@ -43,6 +43,14 @@ script.
        export ASC_KEY_ID=<KEYID>
        export ASC_ISSUER_ID=<ISSUER-UUID>
 
+   Then verify the setup without building anything:
+
+       scripts/release.sh --check-only
+
+   It checks that the key file signs, that App Store Connect accepts the key (the IDs match and
+   the key isn't revoked, with the role enough), and that the app record for
+   `net.ethanaldrich.fruitbasket` exists. The API calls are read-only.
+
 5. **Internal testers.** In App Store Connect › the app › TestFlight › Internal Testing, create
    a group (e.g. "Internal") and add yourself. Internal builds need no Beta App Review.
 6. **App Privacy** (App Store Connect › the app › App Privacy): answer per
