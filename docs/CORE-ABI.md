@@ -12,8 +12,17 @@ with the prefix `fb_nes_`. Both function sets have the same shape, so Swift can 
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
   pure-Rust it needs. They must not depend on minifb, cpal, gilrs, `dirs`, zip or clap.
 - **`fruit-basket-ios/rust/fbcore`** is the only `staticlib`. It depends on both FFI crates, pinned
-  by git rev, and re-exports their symbols. cbindgen generates `fbcore.h` from it. Two Rust
-  staticlibs in one app would duplicate std's symbols, which is why there is only one.
+  by git rev, and re-exports their symbols. Two Rust staticlibs in one app would duplicate std's
+  symbols, which is why there is only one.
+- **The header.** cbindgen does not emit functions from dependency crates, so `scripts/gen-header.sh`
+  runs it once per crate (gba-ffi: shared types plus `fb_gba_*`; nes-ffi: `fb_nes_*` with the
+  shared types excluded; fbcore: `fbcore_*`) and stitches `fbcore.h` together. `--check` fails if
+  the committed header is stale.
+- **Shared types are duplicated in Rust and must stay identical.** Both FFI crates define
+  `#[repr(C)] enum FbStatus { Ok = 0, ErrArg, ErrRom, ErrBios, ErrState, ErrSave, ErrPanic }` and
+  `#[repr(C)] struct FbInfo` with the six `u32` fields below, under exactly those Rust names.
+  cbindgen renames the variants to `FB_OK`, `FB_ERR_*`. fbcore const-asserts that the two crates
+  agree, so drift fails to compile.
 - **Targets that must build:** `aarch64-apple-ios` and `aarch64-apple-ios-sim`. Each FFI crate's
   owner checks both on Windows with `cargo build --target ... -p <crate>`.
 
@@ -149,3 +158,7 @@ in v2.
 ## Changes
 
 - v1 (2026-10-04): first version.
+- v1 clarifications (2026-10-04, no ABI change): the header is stitched from per-crate cbindgen
+  runs; the Rust spellings of `FbStatus` and `FbInfo` are fixed; the app calls `audio_read` from
+  the emulation thread after each frame and feeds an SPSC ring that the audio render callback
+  drains (never from the audio thread, since a core is single-threaded).
