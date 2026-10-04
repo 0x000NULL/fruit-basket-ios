@@ -4,32 +4,44 @@
 builds the core, archives Release, checks the archive, then signs and uploads. Signing is
 automatic: Xcode uses an App Store Connect API key to create or reuse the distribution
 certificate and profiles, and the login keychain (available in a GUI session) holds them. The
-script never touches the keychain.
+script never touches the keychain. **The key must have the Admin role** (see setup step 3).
 
 **CI** (`.github/workflows/testflight.yml`) runs the same script. It counts as supported only
 once cloud signing is proven on the runner (see the end of this file). Until then, use the
 script.
 
-- Bundle ID: `net.ethanaldrich.fruitbasket`
-- Team: `BA256NPZGA`
+## The app (as set up for the first TestFlight build, 2026-10-04)
+
+| | |
+|---|---|
+| App Store name | **Fruit Basket Emu** ("Fruit Basket" was taken) |
+| On-device name | **Fruit Basket**: `CFBundleDisplayName` in `project.yml` sets it explicitly |
+| Bundle ID | `net.ethanaldrich.fruitbasket`, an explicit App ID |
+| App Store Connect app ID | `6819084029` |
+| SKU | `fruit-basket` |
+| Team | `BA256NPZGA` |
+| First build | `20261004.2122`, uploaded by `scripts/release.sh` |
+
 - Version: `MARKETING_VERSION` in `project.yml` (0.1.0), or `--marketing X.Y.Z`
 - Build number: the UTC timestamp `YYYYMMDD.HHMM`, so local and CI builds always increase.
   Override it with `BUILD_NUMBER`.
 
-## One-time setup
+## One-time setup (done; kept for a new machine or a new key)
 
-1. **App ID.** In Certificates, Identifiers & Profiles, check that `net.ethanaldrich.fruitbasket`
-   exists as an explicit App ID. Automatic signing creates it on the first archive if not. No
-   capabilities are needed.
-2. **App record.** In App Store Connect › Apps › **+** › New App:
-   - Platform iOS, name **Fruit Basket**, primary language English (U.S.).
-   - Bundle ID `net.ethanaldrich.fruitbasket`, SKU e.g. `fruitbasket-ios`.
-   - User access: Full.
-3. **API key.**
+1. **App ID.** `net.ethanaldrich.fruitbasket` is registered as an explicit App ID; it was only
+   registered on release day. Development archives didn't need it, because they signed with
+   the team's wildcard development profile. App Store distribution requires the explicit App ID.
+   No capabilities are needed.
+2. **App record.** App Store Connect › Apps › **+** › New App: platform iOS, primary language
+   English (U.S.), bundle ID `net.ethanaldrich.fruitbasket`, user access Full. It now exists as
+   above.
+3. **API key, which must have the Admin role.**
    - App Store Connect › Users and Access › Integrations › App Store Connect API › Team Keys
-     › **+**. Name it `fruit-basket-ci`.
-   - Access: **App Manager**. This is the lowest role that can upload builds and let Xcode
-     manage signing.
+     › **+**.
+   - Access: **Admin**. Cloud signing needs it: with `-allowProvisioningUpdates`, an Admin key
+     lets Xcode create the Distribution certificate and the App Store profile automatically.
+   - An **App Manager** key gets through the archive but fails at export with *"You haven't
+     been given access to cloud-managed distribution certificates"*.
    - Download the `.p8`; it can only be downloaded once. Note the **Key ID** and the
      **Issuer ID** shown above the key list.
 4. **Put the key where Xcode and the script look for it** (on the Mac):
@@ -47,9 +59,12 @@ script.
 
        scripts/release.sh --check-only
 
-   It checks that the key file signs, that App Store Connect accepts the key (the IDs match and
-   the key isn't revoked, with the role enough), and that the app record for
-   `net.ethanaldrich.fruitbasket` exists. The API calls are read-only.
+   It checks four things, with read-only API calls:
+   - the key file signs
+   - App Store Connect accepts the key (the IDs match and the key isn't revoked)
+   - the key looks like an Admin key: it can read Users and Access, which App Manager keys
+     can't; this is a warning, not a failure
+   - the app record for `net.ethanaldrich.fruitbasket` exists
 
 5. **Internal testers.** In App Store Connect › the app › TestFlight › Internal Testing, create
    a group (e.g. "Internal") and add yourself. Internal builds need no Beta App Review.
@@ -61,8 +76,10 @@ script.
    Actions):
    - `FB_DEPS_TOKEN` is needed now by CI: a fine-grained PAT, Contents: read on
      `GBA_Emulator` and `crabapple`.
-   - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for the CI workflow. For the
-     last one: `base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8 -R 0x000NULL/fruit-basket-ios`.
+   - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for the CI workflow, and
+     must hold the **Admin** key. For the last one:
+     `base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8 -R 0x000NULL/fruit-basket-ios`.
+     None of the four is set yet (2026-10-04).
 
 ## Cutting a build (supported: local)
 
@@ -105,7 +122,7 @@ Dry run without uploading (it works before the API key exists, but signing may f
 
 `testflight.yml` is manual only and in the `testflight` concurrency group. It decodes
 `ASC_KEY_P8` to a temp file, runs `scripts/release.sh`, keeps the logs, and deletes the key
-file.
+file. The key in the secrets must be the **Admin** key, as for local releases.
 
 **CI never changes keychains.** Several runners share the Mac's user account.
 Default-keychain and search-list settings are user-wide, so
@@ -120,8 +137,13 @@ no local signing identity. To find out, once the key exists, run the workflow on
 
 ## Troubleshooting
 
-- **"No Accounts" / "No signing certificate"**: the API key's role is below App Manager, the
-  key path is wrong, or (in CI) cloud signing isn't enough. Use the local script.
+- **Export fails with "You haven't been given access to cloud-managed distribution
+  certificates"**: the API key isn't **Admin**. Create an Admin key and re-run; Xcode then
+  creates the Distribution certificate and App Store profile itself.
+- **"No Accounts" / "No signing certificate"**: the key path or IDs are wrong, the key isn't
+  Admin, or (in CI) cloud signing isn't enough. Use the local script.
+- **Distribution signing can't find a profile for the bundle ID**: check that the explicit App
+  ID is registered. Development builds hide this, because the wildcard profile covers them.
 - **Upload rejected for a missing icon or privacy manifest**: re-run `scripts/gen-app-icon.py`,
   and check that `App/Resources/PrivacyInfo.xcprivacy` is in the app (the script checks).
 - **"The bundle version must be higher"**: two builds landed in the same minute, so set

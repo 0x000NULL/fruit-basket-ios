@@ -92,7 +92,7 @@ set -e
 grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" build/archive.log | sort -u | tail -40 || true
 if [[ $status -ne 0 ]]; then
     if grep -qiE "signing certificate|provisioning profile|errSecInternalComponent|keychain|No Account" build/archive.log; then
-        fail "archive failed at code signing (full log: build/archive.log). Locally: check the API key has the App Manager role. In CI: cloud signing isn't enough on this runner; release with scripts/release.sh from a logged-in Terminal."
+        fail "archive failed at code signing (full log: build/archive.log). Locally: the API key must have the Admin role (docs/RELEASING.md). In CI: cloud signing isn't enough on this runner; release with scripts/release.sh from a logged-in Terminal."
     fi
     fail "archive failed (full log: build/archive.log)"
 fi
@@ -123,5 +123,10 @@ xcodebuild -exportArchive \
 status=$?
 set -e
 grep -E "error:|Upload|EXPORT (SUCCEEDED|FAILED)" build/export.log | sort -u | tail -40 || true
-[[ $status -eq 0 ]] || fail "export/upload failed (full log: build/export.log)"
+if [[ $status -ne 0 ]]; then
+    if grep -qi "cloud-managed distribution certificates" build/export.log; then
+        fail "export failed: the API key isn't Admin. Cloud signing needs an Admin key (docs/RELEASING.md step 3)."
+    fi
+    fail "export/upload failed (full log: build/export.log)"
+fi
 say "Uploaded build $build. It shows in TestFlight after App Store Connect processing (5-30 min)."

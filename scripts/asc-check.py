@@ -6,7 +6,11 @@
 1. The .p8 exists and openssl can sign with it.
 2. A JWT made from it is accepted by the App Store Connect API (so the key ID and issuer ID
    match and the key isn't revoked).
-3. An app record exists for the bundle ID (default net.ethanaldrich.fruitbasket).
+3. The key looks like an Admin key. Cloud signing needs Admin: an App Manager key archives fine
+   but export fails with "You haven't been given access to cloud-managed distribution
+   certificates". The probe reads Users and Access, which non-Admin keys can't. It warns rather
+   than fails, because the role matrix isn't fully documented.
+4. An app record exists for the bundle ID (default net.ethanaldrich.fruitbasket).
 
 Only the Python standard library and the system openssl are used (ES256 via `openssl dgst`,
 then DER -> raw r||s as JWT wants). Read-only: the API calls are GETs.
@@ -78,6 +82,7 @@ def get(path: str, token: str) -> tuple[int, dict]:
 
 def main() -> int:
     bundle_id = sys.argv[1] if len(sys.argv) > 1 else "net.ethanaldrich.fruitbasket"
+    print("note  cloud signing (release.sh export) needs an API key with the Admin role")
     key_id = os.environ.get("ASC_KEY_ID", "")
     issuer = os.environ.get("ASC_ISSUER_ID", "")
     if not key_id or not issuer:
@@ -100,13 +105,23 @@ def main() -> int:
         print("FAIL  App Store Connect rejected the key: check ASC_KEY_ID / ASC_ISSUER_ID, or the key was revoked")
         return 1
     if status == 403:
-        print("FAIL  the key works but lacks access; give it the App Manager role")
+        print("FAIL  the key works but can't read apps; create an Admin key")
         return 1
     if status != 200:
         errors = "; ".join(e.get("detail", "") for e in body.get("errors", []))
         print(f"FAIL  App Store Connect API returned {status} {errors}")
         return 1
     print(f"ok    API key accepted (key {key_id})")
+
+    # Role probe: Users and Access is readable with an Admin key, not with App Manager.
+    role_status, _ = get("/users?limit=1", token)
+    if role_status == 200:
+        print("ok    key can read Users and Access: Admin-level, enough for cloud signing")
+    elif role_status == 403:
+        print("WARN  key can't read Users and Access: probably not Admin. Export will fail with"
+              " 'cloud-managed distribution certificates'; create an Admin key (docs/RELEASING.md step 3)")
+    else:
+        print(f"WARN  couldn't determine the key's role (Users and Access returned {role_status})")
 
     apps = body.get("data", [])
     if not apps:
