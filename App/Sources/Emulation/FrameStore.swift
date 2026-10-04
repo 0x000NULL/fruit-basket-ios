@@ -16,7 +16,7 @@ final class FrameStore: @unchecked Sendable {
     /// Emulation thread.
     func publish(_ src: UnsafePointer<UInt8>, width: Int, height: Int) {
         let count = width * height * 4
-        lock.withLock {
+        lock.withLockUnchecked {
             if pixels.count != count { pixels = [UInt8](repeating: 0, count: count) }
             pixels.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: src, count: count) }
             self.width = width
@@ -31,7 +31,7 @@ final class FrameStore: @unchecked Sendable {
         since: UInt64,
         _ body: (UnsafePointer<UInt8>, _ width: Int, _ height: Int) -> Void
     ) -> UInt64 {
-        lock.withLock {
+        lock.withLockUnchecked {
             guard generation != since, width > 0 else { return since }
             pixels.withUnsafeBufferPointer { body($0.baseAddress!, width, height) }
             return generation

@@ -14,11 +14,11 @@ final class GameSession {
     var mode: ScaleMode = .integer
     private(set) var error: CoreError?
 
-    @ObservationIgnored let loop: EmulationLoop
-    @ObservationIgnored private let audio = AudioOutput()
-    @ObservationIgnored private let store: GameStore
+    let loop: EmulationLoop
+    private let audio: AudioOutput
+    private let store: GameStore
     @ObservationIgnored private var saveTimer: Timer?
-    @ObservationIgnored private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
+    private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
 
     init(game: Game, store: GameStore) throws {
         self.game = game
@@ -35,6 +35,8 @@ final class GameSession {
             }
         }
         info = core.info
+        let audio = AudioOutput()
+        self.audio = audio
         loop = EmulationLoop(core: core, audio: audio.ring)
         loop.onError = { [weak self] error in
             DispatchQueue.main.async { self?.error = error }

@@ -16,7 +16,8 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     let frames = FrameStore()
     let audio: AudioRing
 
-    private let state = OSAllocatedUnfairLock(initialState: Shared())
+    // Shared holds closures (not Sendable), hence the unchecked lock API throughout.
+    private let state = OSAllocatedUnfairLock(uncheckedState: Shared())
     private var thread: Thread?
     private var runLoop: CFRunLoop?
     private var link: CADisplayLink?
@@ -50,23 +51,23 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     // MARK: Control (any thread)
 
     func setInput(_ mask: InputMask, port: Int = 0) {
-        state.withLock { if port < $0.input.count { $0.input[port] = mask } }
+        state.withLockUnchecked { if port < $0.input.count { $0.input[port] = mask } }
     }
 
     var paused: Bool {
-        get { state.withLock { $0.paused } }
-        set { state.withLock { $0.paused = newValue } }
+        get { state.withLockUnchecked { $0.paused } }
+        set { state.withLockUnchecked { $0.paused = newValue } }
     }
 
     /// 2x: two core frames per owed frame, extra audio dropped.
     var fastForward: Bool {
-        get { state.withLock { $0.fastForward } }
-        set { state.withLock { $0.fastForward = newValue } }
+        get { state.withLockUnchecked { $0.fastForward } }
+        set { state.withLockUnchecked { $0.fastForward = newValue } }
     }
 
     /// Runs `job` on the loop thread before the next frame (save/load state, SRAM, reset...).
     func perform(_ job: @escaping (any FruitCore) -> Void) {
-        state.withLock { $0.jobs.append(job) }
+        state.withLockUnchecked { $0.jobs.append(job) }
     }
 
     func start() {
@@ -87,7 +88,7 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         guard let runLoop else { return }
         CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { [weak self] in
             guard let self else { return }
-            let jobs = state.withLock { s -> [(any FruitCore) -> Void] in
+            let jobs = state.withLockUnchecked { s -> [(any FruitCore) -> Void] in
                 defer { s.jobs.removeAll() }
                 return s.jobs
             }
@@ -115,7 +116,7 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        let shared = state.withLock { s -> Shared in
+        let shared = state.withLockUnchecked { s -> Shared in
             let copy = s
             s.jobs.removeAll()
             return copy
