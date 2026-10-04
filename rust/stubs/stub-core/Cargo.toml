@@ -1,9 +1,0 @@
-[package]
-name = "stub-core"
-description = "Fake emulator core behind the stand-in gba-ffi and nes-ffi crates. Test pattern, silence, no ROM parsing."
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-authors.workspace = true
-publish.workspace = true

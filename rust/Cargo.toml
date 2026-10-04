@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["fbcore", "stubs/stub-core", "stubs/nes-ffi"]
+members = ["fbcore"]
 
 [workspace.package]
 version = "0.1.0"

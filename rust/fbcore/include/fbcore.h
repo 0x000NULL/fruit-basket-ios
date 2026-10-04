@@ -167,17 +167,25 @@ void fb_gba_set_sun_level(struct FbCore *core, uint8_t level);
 
 /* ---- Crabapple (NES), from nes-ffi ---- */
 
+#define ABI_VERSION 1
+
+#define SAMPLE_RATE 48000
+
 /**
- * Lets fbcore tell at compile time that it was linked against a stand-in.
+ * The audio ring keeps at most this many stereo frames (200 ms); older ones are dropped.
  */
-#define STUB true
+#define AUDIO_CAP ((size_t)SAMPLE_RATE / 5)
 
 uint32_t fb_nes_abi_version(void);
 
+/**
+ * Create a core from an iNES / NES 2.0 image. `bios` is ignored. The region comes from the
+ * header (multi-region and unknown are NTSC).
+ */
 FbCore *fb_nes_create(const uint8_t *rom,
                       size_t rom_len,
-                      const uint8_t *bios,
-                      size_t bios_len,
+                      const uint8_t *_bios,
+                      size_t _bios_len,
                       FbStatus *out);
 
 void fb_nes_destroy(FbCore *core);
@@ -188,28 +196,50 @@ FbStatus fb_nes_reset(FbCore *core);
 
 FbStatus fb_nes_run_frame(FbCore *core);
 
+/**
+ * 256x240 RGBA8888, row stride 1024 bytes.
+ */
 const uint8_t *fb_nes_framebuffer(const FbCore *core);
 
 size_t fb_nes_audio_read(FbCore *core, int16_t *out, size_t max_frames);
 
+/**
+ * Ports 0 and 1; other ports are ignored.
+ */
 void fb_nes_set_input(FbCore *core, uint32_t port, uint32_t mask);
 
 size_t fb_nes_sram_size(const FbCore *core);
 
 size_t fb_nes_sram_read(const FbCore *core, uint8_t *out, size_t cap);
 
+/**
+ * `len` must be the cartridge's save size exactly.
+ */
 FbStatus fb_nes_sram_write(FbCore *core, const uint8_t *data, size_t len);
 
 bool fb_nes_sram_dirty(const FbCore *core);
 
+/**
+ * Crabapple's own versioned state (`NESS`, bincode), without the ROM. Free it with
+ * `fb_nes_buffer_free`.
+ */
 FbStatus fb_nes_state_save(FbCore *core, uint8_t **out, size_t *out_len);
 
 FbStatus fb_nes_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_nes_buffer_free(uint8_t *ptr, size_t len);
 
+/**
+ * Zapper on port 2. `x`, `y` in native pixels; -1,-1 (or anything outside 256x240) is
+ * off-screen. `present = false` puts the pad back.
+ */
 void fb_nes_set_zapper(FbCore *core, bool present, int32_t x, int32_t y, bool trigger);
 
+/**
+ * Newline-separated codes, each a Game Genie code, `AAAA:VV`, `AAAA?CC:VV` or a `+` chain of
+ * them. An empty string clears them. Returns the number applied; the number skipped goes to
+ * `*rejected`. NULL `codes_utf8` changes nothing.
+ */
 uint32_t fb_nes_set_cheats(FbCore *core, const char *codes_utf8, uint32_t *rejected);
 
 /* ---- build info, from fbcore ---- */
@@ -220,18 +250,7 @@ uint32_t fb_nes_set_cheats(FbCore *core, const char *codes_utf8, uint32_t *rejec
 uint32_t fbcore_abi_version(void);
 
 /**
- * True when the linked gba-ffi is the in-repo stand-in (test pattern, silence). Tests that
- * need real emulation skip themselves when this is true.
- */
-bool fbcore_gba_is_stub(void);
-
-/**
- * True when the linked nes-ffi is the in-repo stand-in.
- */
-bool fbcore_nes_is_stub(void);
-
-/**
- * The linked gba-ffi version: "1.7.0+9dae5a0" for a git rev, "0.1.0-stub" for the stand-in.
+ * The linked gba-ffi version: "1.7.0+10de245" (crate version + short git rev).
  * A static NUL-terminated string; never free it.
  */
 const char *fbcore_gba_version(void);

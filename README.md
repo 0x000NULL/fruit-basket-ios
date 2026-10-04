@@ -15,9 +15,9 @@ Builds need macOS and Xcode; CI runs on the self-hosted Mac runner.
 ## Rust side
 
 `rust/fbcore` is the app's one staticlib. It links `gba-ffi` and `nes-ffi` (CORE-ABI v1, pinned by
-git rev in `rust/fbcore/Cargo.toml`) and re-exports their `fb_gba_*` / `fb_nes_*` symbols. A
-dependency that hasn't landed yet is replaced by an in-repo stand-in under `rust/stubs/` (test
-pattern, silence) and its `stub-*` feature is on.
+git rev in `rust/fbcore/Cargo.toml`) and re-exports their `fb_gba_*` / `fb_nes_*` symbols. Both
+repos are private: locally git's own credentials fetch them; CI uses the `FB_DEPS_TOKEN` secret.
+Free test ROMs live in `test-roms/`.
 
 - `scripts/gen-header.sh` regenerates `rust/fbcore/include/fbcore.h` with cbindgen (`--check` in CI).
 - `scripts/build-xcframework.sh` (macOS) builds `build/FBCore.xcframework` for

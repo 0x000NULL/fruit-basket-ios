@@ -37,10 +37,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "nes-ffi"
-version = "0.1.0"
+name = "nes-core"
+version = "0.12.0"
+source = "git+https://github.com/0x000NULL/crabapple?rev=5b413f01df6d50db542a941993064c0e1d5eaff1#5b413f01df6d50db542a941993064c0e1d5eaff1"
 dependencies = [
- "stub-core",
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "nes-ffi"
+version = "0.12.0"
+source = "git+https://github.com/0x000NULL/crabapple?rev=5b413f01df6d50db542a941993064c0e1d5eaff1#5b413f01df6d50db542a941993064c0e1d5eaff1"
+dependencies = [
+ "nes-core",
 ]
 
 [[package]]
@@ -90,10 +100,6 @@ dependencies = [
  "quote",
  "syn",
 ]
-
-[[package]]
-name = "stub-core"
-version = "0.1.0"
 
 [[package]]
 name = "syn"

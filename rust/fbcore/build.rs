@@ -22,14 +22,16 @@ fn describe(lock: &str, name: &str) -> String {
             format!("{version}+{}", &sha[..sha.len().min(7)])
         }
         Some(_) => version,
-        None => format!("{version}-stub"),
+        None => format!("{version}-local"),
     }
 }
 
 fn main() {
     let lock_path = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../Cargo.lock");
     println!("cargo:rerun-if-changed={}", lock_path.display());
-    let lock = fs::read_to_string(&lock_path).unwrap_or_default().replace("\r\n", "\n");
+    let lock = fs::read_to_string(&lock_path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("versions.rs");
     fs::write(
         out,
