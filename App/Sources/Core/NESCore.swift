@@ -77,8 +77,7 @@ final class NESCore: FruitCore {
     @discardableResult
     func setCheats(_ codes: [String]) -> (applied: Int, rejected: Int) {
         var rejected: UInt32 = 0
-        let applied = codes.joined(separator: "
-").withCString { fb_nes_set_cheats(handle, $0, &rejected) }
+        let applied = codes.joined(separator: "\n").withCString { fb_nes_set_cheats(handle, $0, &rejected) }
         return (Int(applied), Int(rejected))
     }
 }
