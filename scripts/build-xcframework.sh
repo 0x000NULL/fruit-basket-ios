@@ -14,6 +14,7 @@ out="$root/build"
 profile="${PROFILE:-release}"
 profile_dir="$([[ "$profile" == dev ]] && echo debug || echo "$profile")"
 targets=(aarch64-apple-ios aarch64-apple-ios-sim)
+target_dir="${CARGO_TARGET_DIR:-$rust/target}"
 
 export PATH="$HOME/.cargo/bin:$PATH"
 export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-17.0}"
@@ -25,7 +26,7 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 for t in "${targets[@]}"; do
     echo "==> cargo build --profile $profile --target $t -p fbcore"
     (cd "$rust" && cargo build --locked --profile "$profile" --target "$t" -p fbcore)
-    "$root/scripts/check-symbols.sh" "$rust/target/$t/$profile_dir/libfbcore.a"
+    "$root/scripts/check-symbols.sh" "$target_dir/$t/$profile_dir/libfbcore.a"
 done
 
 headers="$out/fbcore-headers"
@@ -41,7 +42,7 @@ EOF
 
 args=()
 for t in "${targets[@]}"; do
-    args+=(-library "$rust/target/$t/$profile_dir/libfbcore.a" -headers "$headers")
+    args+=(-library "$target_dir/$t/$profile_dir/libfbcore.a" -headers "$headers")
 done
 xcodebuild -create-xcframework "${args[@]}" -output "$out/FBCore.xcframework"
 

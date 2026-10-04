@@ -22,3 +22,20 @@ Free test ROMs live in `test-roms/`.
 - `scripts/gen-header.sh` regenerates `rust/fbcore/include/fbcore.h` with cbindgen (`--check` in CI).
 - `scripts/build-xcframework.sh` (macOS) builds `build/FBCore.xcframework` for
   `aarch64-apple-ios` and `aarch64-apple-ios-sim`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push on the self-hosted Mac (`[self-hosted, macOS,
+ARM64, ios]`):
+- the Rust goldens
+- `scripts/build-xcframework.sh` (header check plus symbol guard)
+- `xcodegen generate`
+- `xcodebuild test` on the newest iPhone 17 simulator
+
+`m0-probe.yml` is a manual runner check.
+
+Repository secret: **`FB_DEPS_TOKEN`**. This is a fine-grained PAT limited to
+`0x000NULL/GBA_Emulator` and `0x000NULL/crabapple`, with *Contents: Read-only*. The runner's
+launchd context can't read the login keychain, so `scripts/ci-git-auth.sh` hands this token to
+git through environment-only config, scoped to those two repos. It is never written to the
+runner's `~/.gitconfig`.
