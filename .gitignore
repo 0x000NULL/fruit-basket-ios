@@ -1,0 +1,8 @@
+target/
+build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcframework/
+.DS_Store
