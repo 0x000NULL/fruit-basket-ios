@@ -72,10 +72,8 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: net.ethanaldrich.fruitbasket.tests
-        # The tests `import FBCore` (and @testable FruitBasket imports it): give them the
-        # xcframework's module map without linking the library a second time.
-        "SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]": $(PROJECT_DIR)/build/FBCore.xcframework/ios-arm64-simulator/Headers
-        "SWIFT_INCLUDE_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/build/FBCore.xcframework/ios-arm64/Headers
+        # FBCore's module map reaches the tests through the FruitBasket dependency
+        # (Build/Products/<config>/include); adding the xcframework Headers again redefines it.
 
 schemes:
   FruitBasket:
