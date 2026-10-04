@@ -8,6 +8,6 @@ Status: planning. See [docs/PLAN.md](docs/PLAN.md) for the architecture, work sp
 milestones, and [docs/exploration/](docs/exploration/) for the read-only survey of the cores, the
 shared crates, the launcher and the mockups it was based on.
 
-Design input: `fruit-basket/fruit-basket-mobile.zip` (26 phone mockups, 390×844 / 844×390).
+Design input: [design/fruit-basket-mobile.zip](design/fruit-basket-mobile.zip) (26 phone mockups, 390×844 / 844×390).
 
 Builds need macOS and Xcode; CI runs on the self-hosted Mac runner.
