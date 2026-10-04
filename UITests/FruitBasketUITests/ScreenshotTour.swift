@@ -19,10 +19,36 @@ final class ScreenshotTour: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    private func launch(seed: Bool) {
+    private func launch(seed: Bool, extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-fb-reset", "-fb-ignore-controllers"] + (seed ? ["-fb-seed-test-roms"] : [])
+        app.launchArguments = ["-fb-reset", "-fb-ignore-controllers"] + (seed ? ["-fb-seed-test-roms"] : []) + extra
         app.launch()
+    }
+
+    /// The largest accessibility text size: Library, Game sheet and Pause must stay usable
+    /// (text grows, nothing clips; the Pause sheet scrolls).
+    func testLargeText() throws {
+        launch(seed: true, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let hello = element("library.cover.hello")
+        XCTAssertTrue(hello.waitForExistence(timeout: 10))
+        settle(0.8)
+        shot("12a-xxxl-library")
+        hello.tap()
+        XCTAssertTrue(element("game.continue").waitForExistence(timeout: 5))
+        settle(0.5)
+        shot("12b-xxxl-game-sheet")
+        element("game.continue").tap()
+        XCTAssertTrue(element("play.pause").waitForExistence(timeout: 10))
+        settle(1)
+        element("play.pause").tap()
+        XCTAssertTrue(element("pause.resume").waitForExistence(timeout: 5))
+        settle(0.7)
+        shot("12c-xxxl-pause")
+        // Quit sits below the fold at this size; it must still be reachable by scrolling.
+        let quit = element("pause.quit")
+        if !quit.isHittable { app.swipeUp() }
+        XCTAssertTrue(quit.isHittable, "Pause scrolls to Quit at XXXL")
+        shot("12d-xxxl-pause-scrolled")
     }
 
     /// First run: no games yet.

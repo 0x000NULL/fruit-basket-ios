@@ -153,6 +153,10 @@ struct LibraryView: View {
                     .frame(height: 226, alignment: .top)
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(game.title), \(game.fruit.name), \(caption(game))")
+                .accessibilityHint("Opens the game's details")
+                .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("library.cover.\(game.title)")
                 .contextMenu { menu(game) }
             }
@@ -176,6 +180,10 @@ struct LibraryView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(game.title), \(game.fruit.name), \(caption(game))")
+                .accessibilityHint("Opens the game's details")
+                .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("library.row.\(game.title)")
                 .contextMenu { menu(game) }
                 Rectangle().fill(Ink.rule).frame(height: Border.hairline)

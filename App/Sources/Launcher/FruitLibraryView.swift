@@ -87,6 +87,10 @@ struct FruitLibraryView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(game.title) cartridge")
+                    .accessibilityHint("Puts it in the console")
+                    .accessibilityAddTraits(game == current ? [.isButton, .isSelected] : .isButton)
                     .accessibilityIdentifier("fruitLibrary.cart.\(game.title)")
                 }
             }

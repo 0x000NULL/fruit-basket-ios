@@ -27,7 +27,15 @@ struct PauseView: View {
 
     // MARK: Layouts
 
+    /// Scrolls when large Dynamic Type sizes outgrow the 520 pt sheet.
     private var portraitBody: some View {
+        ScrollView {
+            portraitContent
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var portraitContent: some View {
         VStack(alignment: .leading, spacing: Spacing.s14) {
             title
             Button("Resume", action: resume)
@@ -44,21 +52,25 @@ struct PauseView: View {
     }
 
     private var landscapeBody: some View {
-        HStack(alignment: .top, spacing: Spacing.s18) {
-            VStack(alignment: .leading, spacing: Spacing.s10) {
-                title
-                Button("Resume", action: resume)
-                    .buttonStyle(PrimaryButtonStyle(height: 48, onShelf: true))
-                    .accessibilityIdentifier("pause.resume")
-                actionButtons(height: Control.c44)
-            }
-            .frame(width: 176)
-            VStack(alignment: .leading, spacing: Spacing.s12) {
-                slotGrid(columns: 2)
-                screenControl(height: Control.c36)
-                footer
+        // Scrolls when large Dynamic Type sizes outgrow the landscape height.
+        ScrollView {
+            HStack(alignment: .top, spacing: Spacing.s18) {
+                VStack(alignment: .leading, spacing: Spacing.s10) {
+                    title
+                    Button("Resume", action: resume)
+                        .buttonStyle(PrimaryButtonStyle(height: 48, onShelf: true))
+                        .accessibilityIdentifier("pause.resume")
+                    actionButtons(height: Control.c44)
+                }
+                .frame(width: 176)
+                VStack(alignment: .leading, spacing: Spacing.s12) {
+                    slotGrid(columns: 2)
+                    screenControl(height: Control.c36)
+                    footer
+                }
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
         // UI-SPEC 4.4: padding 16 44 16 20, the trailing side clearing the cutout.
         .padding(.top, Spacing.s16)
         .padding(.bottom, Spacing.s16)
@@ -128,6 +140,7 @@ struct PauseView: View {
                 )
                 .onTapGesture { tap(slot) }
                 .accessibilityAddTraits(.isButton)
+                .accessibilityHint(picking && info != nil ? "Loads this state" : "Makes this the slot Save and Load use")
                 .accessibilityIdentifier("pause.slot.\(slot)")
                 .contextMenu {
                     if info != nil {
