@@ -53,6 +53,28 @@ enum ControllerMapping {
     }
 }
 
+/// What counts as "a controller is connected" (UI-SPEC 4.6: a connected *controller* hides the
+/// touch controls). Only a real gamepad with the extended profile counts. Keyboards and mice
+/// never do: the Simulator passes the Mac keyboard through as a GCController, and an iPad's
+/// Magic Keyboard or a Bluetooth keyboard must not hide the overlay either.
+enum ConnectionPolicy {
+    static func counts(hasExtendedGamepad: Bool, productCategory: String, vendorName: String?) -> Bool {
+        guard hasExtendedGamepad else { return false }
+        let category = productCategory.lowercased()
+        let name = (vendorName ?? "").lowercased()
+        let excluded = ["keyboard", "mouse", "keyboard & mouse"]
+        if excluded.contains(where: { category.contains($0) }) { return false }
+        if name.contains("keyboard") || name.contains("mouse") { return false }
+        return true
+    }
+
+    static func counts(_ controller: GCController) -> Bool {
+        counts(hasExtendedGamepad: controller.extendedGamepad != nil,
+               productCategory: controller.productCategory,
+               vendorName: controller.vendorName)
+    }
+}
+
 /// Watches for game controllers (UI-SPEC 4.6). The first extended gamepad drives port 1;
 /// its Menu button asks for Pause.
 @Observable
@@ -83,7 +105,7 @@ final class ControllerInput {
     }
 
     private func pickController() {
-        let pad = GCController.controllers().first { $0.extendedGamepad != nil }
+        let pad = GCController.controllers().first(where: ConnectionPolicy.counts)
         guard pad !== active else { return }
         detach()
         active = pad

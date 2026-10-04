@@ -105,10 +105,30 @@ final class ScreenshotTour: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment: XCTAttachment
+        if let upright = Self.upright(screenshot.image, for: XCUIDevice.shared.orientation) {
+            attachment = XCTAttachment(image: upright)
+        } else {
+            attachment = XCTAttachment(screenshot: screenshot)
+        }
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Landscape screenshots come back in the portrait buffer. Bake an upright copy so the
+    /// exported PNGs read correctly. Returns nil when no rotation is needed.
+    private static func upright(_ image: UIImage, for orientation: UIDeviceOrientation) -> UIImage? {
+        guard orientation.isLandscape, let cg = image.cgImage, cg.width < cg.height else { return nil }
+        // Device turned counter-clockwise (landscapeLeft) puts the UI's top on the buffer's
+        // right edge, so turn the buffer counter-clockwise; landscapeRight is the mirror case.
+        let turned = UIImage(cgImage: cg, scale: image.scale, orientation: orientation == .landscapeLeft ? .left : .right)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: turned.size, format: format).image { _ in
+            turned.draw(at: .zero)
+        }
     }
 
     /// Lets animations finish and a few frames render.

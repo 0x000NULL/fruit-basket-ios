@@ -21,6 +21,16 @@ final class ControllerMappingTests: XCTestCase {
         XCTAssertEqual(ControllerMapping.mask(p), [.start, .select, .l, .r])
     }
 
+    /// A keyboard or mouse never counts as a connected controller (it must not hide the overlay).
+    func testOnlyRealGamepadsCountAsConnected() {
+        XCTAssertTrue(ConnectionPolicy.counts(hasExtendedGamepad: true, productCategory: "Xbox One", vendorName: "Xbox Wireless Controller"))
+        XCTAssertTrue(ConnectionPolicy.counts(hasExtendedGamepad: true, productCategory: "DualSense", vendorName: "DualSense Wireless Controller"))
+        XCTAssertFalse(ConnectionPolicy.counts(hasExtendedGamepad: true, productCategory: "Keyboard", vendorName: "Keyboard"))
+        XCTAssertFalse(ConnectionPolicy.counts(hasExtendedGamepad: true, productCategory: "Mouse", vendorName: nil))
+        XCTAssertFalse(ConnectionPolicy.counts(hasExtendedGamepad: true, productCategory: "Generic", vendorName: "Magic Keyboard"))
+        XCTAssertFalse(ConnectionPolicy.counts(hasExtendedGamepad: false, productCategory: "Siri Remote", vendorName: "Remote"))
+    }
+
     func testDpadAndStickWithThreshold() {
         var p = PadSnapshot()
         p.dpadX = 1
