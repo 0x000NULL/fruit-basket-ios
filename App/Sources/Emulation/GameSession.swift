@@ -38,8 +38,28 @@ final class GameSession {
     var notice: String?
     /// The cartridge has battery-backed save memory (a `.sav` is kept).
     let hasBatterySave: Bool
-    /// NES: keep the rewind ring (Pause › Rewind). The ring itself arrives with the rewind chunk.
-    var rewindEnabled = true
+    /// NES: keep the rewind ring (Pause › Rewind), ~32 MB of snapshots every 2 frames.
+    var rewindEnabled = true {
+        didSet { applyRewindRecording() }
+    }
+    static let rewindBudgetBytes = 32 * 1024 * 1024
+
+    /// Rewind held (UI-SPEC 4.1): play steps back through the ring.
+    var rewinding: Bool {
+        get { loop.rewinding }
+        set {
+            loop.rewinding = newValue
+            if newValue {
+                let seconds = Int(loop.rewindSecondsKept.rounded())
+                notice = seconds > 0 ? "rewind · last \(seconds) seconds kept" : "rewind · nothing kept yet"
+            }
+        }
+    }
+
+    private func applyRewindRecording() {
+        let on = rewindEnabled && game.fruit == .crabapple
+        loop.setRewindRecording(budgetBytes: on ? Self.rewindBudgetBytes : nil)
+    }
 
     let loop: EmulationLoop
     let states: StateStore
@@ -76,6 +96,7 @@ final class GameSession {
         turbo = game.fruit == .crabapple ? [.a] : []
         loop.setTurbo(turbo)
         slots = states.allInfo()
+        applyRewindRecording()
     }
 
     deinit {
@@ -183,6 +204,7 @@ final class GameSession {
         loop.perform { [weak self] core in
             do {
                 try core.loadState(data)
+                loop.clearRewindOnLoopThread() // the ring's past belongs to the old timeline
                 core.setInput(port: 0, mask: [])
                 try core.runFrame()
                 loop.frames.publish(core.framebuffer, width: w, height: h)

@@ -24,6 +24,9 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     private var lastTimestamp: CFTimeInterval = 0
     private var owed: Double = 0 // core frames owed
     private var frameCount: UInt64 = 0 // core frames run (loop thread)
+    /// Rewind snapshots, when recording (loop thread only).
+    private var rewind: RewindRing?
+    private static let rewindInterval: UInt64 = 2
     private let scratch: UnsafeMutablePointer<Int16>
     private static let scratchFrames = 1024
     private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "loop")
@@ -37,6 +40,10 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         var turbo: InputMask = []
         var paused = false
         var fastForward = false
+        /// Rewind held: step back through the ring instead of running forward.
+        var rewinding = false
+        /// Emulated frames the rewind ring covers, for "last N seconds kept".
+        var rewindFrames = 0
         var jobs: [(any FruitCore) -> Void] = []
     }
 
@@ -72,6 +79,38 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     var fastForward: Bool {
         get { state.withLockUnchecked { $0.fastForward } }
         set { state.withLockUnchecked { $0.fastForward = newValue } }
+    }
+
+    /// While true, each owed frame steps back one snapshot instead of running forward.
+    var rewinding: Bool {
+        get { state.withLockUnchecked { $0.rewinding } }
+        set { state.withLockUnchecked { $0.rewinding = newValue } }
+    }
+
+    /// Seconds of play the rewind ring currently holds.
+    var rewindSecondsKept: Double {
+        Double(state.withLockUnchecked { $0.rewindFrames }) / core.info.fps
+    }
+
+    /// Starts (with a byte budget) or stops recording rewind snapshots.
+    func setRewindRecording(budgetBytes: Int?) {
+        perform { [weak self] _ in
+            guard let self else { return }
+            rewind = budgetBytes.map { RewindRing(budgetBytes: $0) }
+            publishRewindFrames()
+        }
+    }
+
+    /// Drops every snapshot (after loading a state or a reset, the ring's past is stale).
+    /// Loop thread only: call it from inside a `perform` job.
+    func clearRewindOnLoopThread() {
+        rewind?.clear()
+        publishRewindFrames()
+    }
+
+    private func publishRewindFrames() {
+        let frames = (rewind?.count ?? 0) * Int(Self.rewindInterval)
+        state.withLockUnchecked { $0.rewindFrames = frames }
     }
 
     /// Runs `job` on the loop thread before the next frame (save/load state, SRAM, reset...).
@@ -146,11 +185,21 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         if shared.fastForward { toRun *= 2 }
         guard toRun > 0 else { return }
 
+        if shared.rewinding, let rewind {
+            stepBack(rewind, steps: toRun)
+            return
+        }
+
         for i in 0..<toRun {
             applyInput(shared)
             frameCount &+= 1
             do {
                 try core.runFrame()
+                // A snapshot that fails just leaves a gap; it must not stop the game.
+                if let rewind, frameCount % Self.rewindInterval == 0, let snapshot = try? core.saveState() {
+                    rewind.push(snapshot)
+                    publishRewindFrames()
+                }
             } catch let error as CoreError {
                 log.error("run_frame: \(String(describing: error))")
                 paused = true
@@ -165,6 +214,31 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         frames.publish(core.framebuffer, width: core.info.width, height: core.info.height)
         // Cap latency at ~100 ms if the device fell behind.
         audio.trim(keep: Int(AudioOutput.sampleRate) / 10)
+    }
+
+    /// Rewind: for each owed frame, load the newest snapshot and run one frame (no input) so the
+    /// picture shows it (CORE-ABI: the framebuffer updates on run_frame). Each snapshot is two
+    /// frames apart, so play runs backwards at about normal speed. The audio is discarded.
+    private func stepBack(_ rewind: RewindRing, steps: Int) {
+        var moved = false
+        for _ in 0..<steps {
+            guard let snapshot = rewind.pop() else { break }
+            do {
+                try core.loadState(snapshot)
+                for port in 0..<core.info.ports { core.setInput(port: port, mask: []) }
+                try core.runFrame()
+                moved = true
+            } catch {
+                log.error("rewind step: \(String(describing: error))")
+                rewind.clear()
+                break
+            }
+            drainAudio(keep: false)
+        }
+        publishRewindFrames()
+        if moved {
+            frames.publish(core.framebuffer, width: core.info.width, height: core.info.height)
+        }
     }
 
     /// Sets every port's mask for the next frame, with turbo buttons released on alternate

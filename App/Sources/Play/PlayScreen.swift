@@ -204,7 +204,8 @@ struct PlayScreen: View {
         case .fastForward:
             if began { session.fastForward.toggle() }
         case .rewind:
-            rewinding = began // the rewind ring arrives in a later chunk
+            rewinding = began
+            session.rewinding = began && session.rewindEnabled
         case .turbo(let bit):
             if began { session.turbo.formSymmetricDifference(bit) }
         case .dpad, .button:
