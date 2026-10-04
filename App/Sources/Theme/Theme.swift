@@ -103,8 +103,14 @@ enum Ink {
     /// Placeholder cover colour for a title: stable across launches (FNV-1a of the title, not
     /// `hashValue`, which is seeded per process).
     static func cover(for title: String) -> Color {
+        coverToken(for: title).color
+    }
+
+    /// The cover token behind `cover(for:)` (testable: ThemeColor is Hashable, Color isn't
+    /// reliably comparable once dynamic).
+    static func coverToken(for title: String) -> ThemeColor {
         var h: UInt32 = 0x811C_9DC5
         for b in title.utf8 { h = (h ^ UInt32(b)) &* 0x0100_0193 }
-        return Palette.covers[Int(h % UInt32(Palette.covers.count))].color
+        return Palette.covers[Int(h % UInt32(Palette.covers.count))]
     }
 }

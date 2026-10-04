@@ -34,6 +34,11 @@ final class ThemeTests: XCTestCase {
     }
 
     func testCoverColourIsStablePerTitle() {
-        XCTAssertEqual(Ink.cover(for: "Advance Wars"), Ink.cover(for: "Advance Wars"))
+        let token = Ink.coverToken(for: "Advance Wars")
+        XCTAssertEqual(token, Ink.coverToken(for: "Advance Wars"))
+        XCTAssertTrue(Palette.covers.contains(token))
+        // FNV-1a("hello") = 0x4f9f2cab; 0x4f9f2cab % 12 = 3, so cover-04. A fixed value guards
+        // against the hash drifting between builds.
+        XCTAssertEqual(Ink.coverToken(for: "hello"), Palette.cover04)
     }
 }

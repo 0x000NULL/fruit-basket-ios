@@ -75,7 +75,8 @@ final class StateStoreTests: XCTestCase {
     }
 
     func testThumbnailFromRGBA() {
-        let rgba = Data((0..<(4 * 3 * 2)).map { $0 % 4 == 3 ? 255 : UInt8($0 * 10) })
+        let bytes: [UInt8] = (0..<24).map { i in i % 4 == 3 ? 255 : UInt8(i * 10) }
+        let rgba = Data(bytes)
         let image = Thumbnail.image(rgba: rgba, width: 3, height: 2)
         XCTAssertEqual(image?.size, CGSize(width: 3, height: 2))
         XCTAssertNotNil(Thumbnail.png(rgba: rgba, width: 3, height: 2))
