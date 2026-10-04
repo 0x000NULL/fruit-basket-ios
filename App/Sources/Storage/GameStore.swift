@@ -11,6 +11,16 @@ struct Game: Identifiable, Hashable, Sendable {
     var title: String { url.deletingPathExtension().lastPathComponent }
     /// `.sav` beside the ROM (UI-SPEC §6).
     var saveURL: URL { url.deletingPathExtension().appendingPathExtension("sav") }
+    /// Documents-relative path, shown in the Game sheet and used to key the library index:
+    /// "Strawberry/games/advance-wars.gba".
+    var relativePath: String { "\(fruit.name)/games/\(url.lastPathComponent)" }
+}
+
+/// What an import did, for the toast after Add your games.
+struct ImportResult: Equatable {
+    var imported: [String] = []
+    /// File names that weren't GBA/NES games (or zips without one), or failed to copy.
+    var skipped: [String] = []
 }
 
 /// Documents/<Fruit>/games/ (visible in the Files app), import, and the battery-save files.
@@ -44,30 +54,60 @@ final class GameStore {
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
-    /// Types the importer accepts. Zips are UI-SPEC §6 but come with M4.
+    /// Types the importer accepts: .gba, .nes, .zip (UI-SPEC 6), plus generic data because
+    /// ROM extensions often have no registered UTType.
     static var importTypes: [UTType] {
-        Fruit.allCases.flatMap(\.romExtensions).compactMap { UTType(filenameExtension: $0) } + [.data]
+        Fruit.allCases.flatMap(\.romExtensions).compactMap { UTType(filenameExtension: $0) } + [.zip, .data]
     }
 
-    /// Copies picked files into the matching fruit's games/ folder (by extension). Returns how
-    /// many were imported; files with an unknown extension are skipped.
+    /// Copies picked files into the matching fruit's games/ folder, by extension. A .zip is
+    /// unpacked app-side and its first .gba/.nes entry imported (UI-SPEC 6). A clashing name
+    /// gets " 2", " 3"... Anything else is skipped and reported.
     @discardableResult
-    func importFiles(_ urls: [URL]) -> Int {
-        var imported = 0
+    func importFiles(_ urls: [URL]) -> ImportResult {
+        var result = ImportResult()
         for src in urls {
-            guard let fruit = Fruit.forExtension(src.pathExtension) else { continue }
             let scoped = src.startAccessingSecurityScopedResource()
             defer { if scoped { src.stopAccessingSecurityScopedResource() } }
-            let dest = uniqueDestination(for: src.lastPathComponent, in: gamesFolder(fruit))
             do {
-                try fm.copyItem(at: src, to: dest)
-                imported += 1
+                if src.pathExtension.lowercased() == "zip" {
+                    if let name = try importZip(src) { result.imported.append(name) } else { result.skipped.append(src.lastPathComponent) }
+                } else if let fruit = Fruit.forExtension(src.pathExtension) {
+                    let dest = uniqueDestination(for: src.lastPathComponent, in: gamesFolder(fruit))
+                    try fm.copyItem(at: src, to: dest)
+                    result.imported.append(dest.lastPathComponent)
+                } else {
+                    result.skipped.append(src.lastPathComponent)
+                }
             } catch {
-                continue
+                result.skipped.append(src.lastPathComponent)
             }
         }
         rescan()
-        return imported
+        return result
+    }
+
+    /// The first .gba/.nes entry of a zip (macOS resource forks skipped), written under its own
+    /// file name. Returns nil when the zip holds no game.
+    private func importZip(_ src: URL) throws -> String? {
+        let zip = try ZipReader(data: Data(contentsOf: src, options: .mappedIfSafe))
+        guard let entry = zip.entries.first(where: { entry in
+            !entry.isDirectory && !entry.name.hasPrefix("__MACOSX/") && !entry.fileName.hasPrefix("._")
+                && Fruit.forExtension((entry.fileName as NSString).pathExtension) != nil
+        }), let fruit = Fruit.forExtension((entry.fileName as NSString).pathExtension) else { return nil }
+        let dest = uniqueDestination(for: entry.fileName, in: gamesFolder(fruit))
+        try zip.extract(entry).write(to: dest, options: .atomic)
+        return dest.lastPathComponent
+    }
+
+    /// Deletes a game; with `alsoSaves`, its `.sav` and save states too (UI-SPEC 3.2 Remove).
+    func remove(_ game: Game, alsoSaves: Bool, statesFolder: URL? = nil) {
+        try? fm.removeItem(at: game.url)
+        if alsoSaves {
+            try? fm.removeItem(at: game.saveURL)
+            if let statesFolder { try? fm.removeItem(at: statesFolder) }
+        }
+        rescan()
     }
 
     private func uniqueDestination(for name: String, in folder: URL) -> URL {

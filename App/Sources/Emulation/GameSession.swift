@@ -67,15 +67,30 @@ final class GameSession {
     let states: StateStore
     private let audio: AudioOutput
     private let store: GameStore
+    /// Play time, last played and covers (nil in tests that don't care).
+    private let index: LibraryIndex?
+    let romSHA1: String
     @ObservationIgnored private var saveTimer: Timer?
     @ObservationIgnored private var undoneToast: UUID?
+    @ObservationIgnored private var clock = PlayClock()
+    @ObservationIgnored private var recordedSeconds: TimeInterval = 0
     private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
 
-    init(game: Game, store: GameStore) throws {
+    /// UserDefaults keys for Settings › Play defaults.
+    enum DefaultsKey {
+        static let scaleMode = "defaultScaleMode"
+        static let turboA = "turboDefaultA"
+        static let turboB = "turboDefaultB"
+    }
+
+    init(game: Game, store: GameStore, index: LibraryIndex? = nil) throws {
         self.game = game
         self.store = store
+        self.index = index
         let rom = try Data(contentsOf: game.url)
-        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: StateStore.sha1Hex(rom))
+        let sha1 = StateStore.sha1Hex(rom)
+        romSHA1 = sha1
+        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: sha1)
         self.states = states
         let (core, resumed) = try Self.boot(game: game, rom: rom, store: store, states: states)
         self.resumed = resumed
@@ -87,8 +102,17 @@ final class GameSession {
         loop.onError = { [weak self] error in
             DispatchQueue.main.async { self?.error = error }
         }
-        // didSet doesn't run during init, so hand the default to the loop directly.
-        turbo = game.fruit == .crabapple ? [.a] : []
+        // Settings › Play defaults. didSet doesn't run during init, so hand turbo to the loop.
+        let defaults = UserDefaults.standard
+        mode = ScaleMode(rawValue: defaults.string(forKey: DefaultsKey.scaleMode) ?? "") ?? .integer
+        if game.fruit == .crabapple {
+            var t: InputMask = []
+            if defaults.object(forKey: DefaultsKey.turboA) as? Bool ?? true { t.insert(.a) } // A on, as in the mockup
+            if defaults.bool(forKey: DefaultsKey.turboB) { t.insert(.b) }
+            turbo = t
+        } else {
+            turbo = []
+        }
         loop.setTurbo(turbo)
         slots = states.allInfo()
         applyRewindRecording()
@@ -135,6 +159,9 @@ final class GameSession {
         saveTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             self?.flushSave(onlyIfDirty: true)
         }
+        index?.markStarted(game, sha1: romSHA1)
+        clock.resume()
+        scheduleCoverCapture()
     }
 
     var paused: Bool {
@@ -144,8 +171,36 @@ final class GameSession {
             if newValue {
                 audio.pause()
                 flushSave(onlyIfDirty: true)
+                clock.pause()
+                flushPlayTime()
             } else {
                 audio.resume()
+                clock.resume()
+            }
+        }
+    }
+
+    /// Adds the play time since the last flush to the library index.
+    private func flushPlayTime() {
+        let elapsed = clock.elapsed()
+        index?.addPlayTime(elapsed - recordedSeconds, to: game)
+        recordedSeconds = elapsed
+    }
+
+    /// The first time a game is played, a title frame ~6 s in becomes its cover (UI-SPEC 3.1;
+    /// like the desktop launcher's covers/). Skipped if it's paused at that moment.
+    private func scheduleCoverCapture() {
+        guard let index, !index.hasCover(sha1: romSHA1) else { return }
+        let sha1 = romSHA1
+        let (w, h) = (info.width, info.height)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, !self.paused else { return }
+            self.loop.perform { core in
+                let pixels = core.framebufferData()
+                DispatchQueue.global(qos: .utility).async {
+                    guard let png = Thumbnail.png(rgba: pixels, width: w, height: h) else { return }
+                    DispatchQueue.main.async { index.saveCover(png, sha1: sha1) }
+                }
             }
         }
     }
@@ -174,6 +229,7 @@ final class GameSession {
         saveTimer?.invalidate()
         saveTimer = nil
         savedToast = nil // keeps the new state; drops the Undo copy
+        clock.pause()
         suspend()
         loop.stop()
         audio.stop()
@@ -203,6 +259,7 @@ final class GameSession {
             }
         }
         if !ok { log.error("suspend: the loop thread didn't answer in time") }
+        flushPlayTime()
     }
 
     // MARK: Save states

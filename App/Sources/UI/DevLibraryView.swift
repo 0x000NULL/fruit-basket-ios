@@ -4,6 +4,7 @@ import SwiftUI
 /// The UI-SPEC screens (Library, Game sheet, Basket, Settings) replace it in M4.
 struct DevLibraryView: View {
     @Environment(GameStore.self) private var store
+    @Environment(LibraryIndex.self) private var index
     @State private var importing = false
     @State private var playing: GameSession?
     @State private var failure: String?
@@ -58,7 +59,7 @@ struct DevLibraryView: View {
 
     private func open(_ game: Game) {
         do {
-            let session = try GameSession(game: game, store: store)
+            let session = try GameSession(game: game, store: store, index: index)
             session.start()
             playing = session
         } catch let error as CoreError {

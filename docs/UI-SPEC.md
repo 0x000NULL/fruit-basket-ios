@@ -103,6 +103,8 @@ picture        = (nativeW × scale, nativeH × scale) device px
 - Expected on @3x 6.1" phones (iPhone 14/15): GBA 4× portrait (320×213 pt), GBA 6× landscape
   (480×320 pt), NES 4× in both orientations. On @2x devices the factors are smaller. That is
   correct, not a bug.
+- On 6.3"+ phones (iPhone 17, 402 pt wide = 1206 px) GBA portrait is **5×** (400×267 pt), because
+  1206 px holds five 240 px columns. Landscape stays 6× GBA and 4× NES. Also correct.
 - The mockup's 7× GBA landscape ignored the camera-cutout inset. With the symmetric inset (§1.3)
   the controls take the margins, and the landscape factor is whatever clears them (§4.2).
 - The "Integer · N×" label in Pause shows the factor actually in use.
