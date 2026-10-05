@@ -238,7 +238,21 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ identifier: String, expecting next: String, retry: Bool = true,
                      file: StaticString = #filePath, line: UInt = #line) {
         let target = element(identifier)
-        XCTAssertTrue(waitForHittable(target), "\(identifier) never became hittable", file: file, line: line)
+        if !waitForHittable(target) {
+            // Record the state at the moment of failure; the hierarchy XCTest attaches later is
+            // taken after teardown has turned the device back to portrait.
+            let matches = app.descendants(matching: .any).matching(identifier: identifier)
+            let detail = "orientation \(XCUIDevice.shared.orientation.rawValue), window \(app.windows.firstMatch.frame), "
+                + "matches \(matches.count), exists \(target.exists), frame \(target.exists ? "\(target.frame)" : "-"), "
+                + "alerts \(app.alerts.count), sheets \(app.sheets.count)"
+            let attachment = XCTAttachment(string: detail + "\n\n" + app.debugDescription)
+            attachment.name = "not hittable: \(identifier)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            add(XCTAttachment(screenshot: app.screenshot()))
+            XCTFail("\(identifier) never became hittable (\(detail))", file: file, line: line)
+            return
+        }
         target.tap()
         let result = element(next)
         if retry, !result.waitForExistence(timeout: 2), target.exists, target.isHittable {
