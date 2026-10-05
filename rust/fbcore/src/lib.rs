@@ -131,6 +131,13 @@ mod tests {
             let n = nes_ffi::fb_nes_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(n.is_null());
             assert_eq!(st, nes_ffi::FbStatus::ErrRom);
+
+            // CoreTests.swift uses 4096 zero bytes.
+            let rom = vec![0u8; 4096];
+            let mut st = snes_ffi::FbStatus::Ok;
+            let s = snes_ffi::fb_snes_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(s.is_null());
+            assert_eq!(st, snes_ffi::FbStatus::ErrRom);
         }
     }
 
