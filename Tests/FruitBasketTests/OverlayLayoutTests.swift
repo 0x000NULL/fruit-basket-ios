@@ -65,6 +65,7 @@ final class OverlayLayoutTests: XCTestCase {
         let cases: [(Fruit, CGSize, (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat))] = [
             (.strawberry, portraitSize, portraitSafe), (.crabapple, portraitSize, portraitSafe),
             (.strawberry, landscapeSize, cutoutLeft), (.crabapple, landscapeSize, cutoutRight),
+            (.olive, portraitSize, portraitSafe), (.olive, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
@@ -94,7 +95,12 @@ final class OverlayLayoutTests: XCTestCase {
 
     /// Portrait leaves room above the controls for the picture at 4x on @3x (UI-SPEC 1.4).
     func testPortraitLeavesRoomForTheIntegerPicture() {
-        for (fruit, native) in [(Fruit.strawberry, CGSize(width: 240, height: 160)), (.crabapple, CGSize(width: 256, height: 240))] {
+        let cases: [(Fruit, CGSize)] = [
+            (.strawberry, CGSize(width: 240, height: 160)),
+            (.crabapple, CGSize(width: 256, height: 240)),
+            (.olive, CGSize(width: 160, height: 144)),
+        ]
+        for (fruit, native) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: portraitSize, safe: portraitSafe)
             let regionHeight = portraitSize.height - portraitSafe.bottom - layout.reservedBottom - (portraitSafe.top + 44)
             let fit = PictureLayout.fit(native: (Int(native.width), Int(native.height)),

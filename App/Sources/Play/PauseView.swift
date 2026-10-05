@@ -10,6 +10,8 @@ struct PauseView: View {
     /// "Load state…" puts the slots into pick-to-load mode.
     @State private var picking = false
     @State private var showingControls = false
+    /// Olive: whether a palette pick applies to every Game Boy game (default) or this one.
+    @State private var paletteEveryGame = true
     @Environment(\.symmetricInset) private var symmetricInset
 
     private var fruit: Fruit { session.game.fruit }
@@ -45,6 +47,7 @@ struct PauseView: View {
                 actionButtons(height: 48)
             }
             slotGrid(columns: 4)
+            if session.paletteApplies { paletteRow(swatchHeight: 22) }
             screenControl(height: Control.c40)
             footer
         }
@@ -65,6 +68,7 @@ struct PauseView: View {
                 .frame(width: 176)
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     slotGrid(columns: 2)
+                    if session.paletteApplies { paletteRow(swatchHeight: 16) }
                     screenControl(height: Control.c36)
                     footer
                 }
@@ -111,7 +115,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry:
+        case .strawberry, .olive:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -125,6 +129,44 @@ struct PauseView: View {
         Button("Controls…") { showingControls = true }
             .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true))
             .accessibilityIdentifier("pause.controls")
+    }
+
+    /// Olive-Pause: "Palette · game boy games only", four swatch radios (Pea soup, Pocket,
+    /// Backlight, Paper), and the scope (this game or every Game Boy game).
+    private func paletteRow(swatchHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Palette").typeStyle(TypeScale.eyebrow).foregroundStyle(Ink.shelfMuted)
+                Text("game boy games only").typeStyle(TypeScale.dataS).foregroundStyle(Ink.shelfMuted)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.s8), count: 4), spacing: Spacing.s8) {
+                ForEach(DMGPalette.allCases) { palette in
+                    let selected = session.palette == palette
+                    Button {
+                        session.setPalette(palette, everyGame: paletteEveryGame)
+                    } label: {
+                        VStack(spacing: Spacing.s6) {
+                            PaletteSwatch(palette: palette).frame(height: swatchHeight)
+                            Text(palette.title).typeStyle(TypeScale.buttonS).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(selected ? Ink.shelfInk : Ink.shelfMuted)
+                        .padding(Spacing.s6)
+                        .overlay(Rectangle().strokeBorder(selected ? Ink.shelfInk : Ink.shelfRule,
+                                                          lineWidth: selected ? Border.strong : Border.hairline))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(palette.title)
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("pause.palette.\(palette.rawValue)")
+                }
+            }
+            Toggle("Use for every Game Boy game", isOn: $paletteEveryGame)
+                .typeStyle(TypeScale.ui)
+                .foregroundStyle(Ink.shelfInk)
+                .tint(Ink.shelfInk)
+                .accessibilityIdentifier("pause.palette.everyGame")
+        }
     }
 
     private func slotGrid(columns: Int) -> some View {

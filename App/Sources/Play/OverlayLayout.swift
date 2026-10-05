@@ -116,6 +116,8 @@ struct OverlayLayout: Sendable {
         switch (fruit, landscape) {
         case (.strawberry, false): return gbaPortrait(size, safe)
         case (.strawberry, true): return gbaLandscape(size, safe)
+        case (.olive, false): return gbPortrait(size, safe)
+        case (.olive, true): return gbLandscape(size, safe)
         case (.crabapple, false): return nesPortrait(size, safe)
         case (.crabapple, true): return nesLandscape(size, safe)
         }
@@ -181,6 +183,43 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
             OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
         ], reservedBottom: 380 + 44 + 8)
+    }
+
+    /// Olive-Play: d-pad 156 at left 20, A/B 76 in a 170 box at right 20 (A upper-right),
+    /// Select/Start below. No shoulders. Offsets re-anchored to the safe-area bottom.
+    private static func gbPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 20
+        let r = s.width - safe.trailing - 20
+        let face = CGRect(x: r - 170, y: sb - 146 - 170, width: 170, height: 170)
+        let ssY = sb - 114 - 18
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: sb - 154 - 156, width: 156, height: 156), shape: .cross, label: ""),
+            OverlayItem(control: .button(.a), frame: CGRect(x: face.maxX - 76, y: face.minY, width: 76, height: 76), shape: .circle, label: "A"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: face.minX, y: face.maxY - 76, width: 76, height: 76), shape: .circle, label: "B"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
+        ], reservedBottom: 146 + 170 + 8)
+    }
+
+    /// Olive-Play-Land: d-pad 150, A/B 72 in a 168x160 box, inside the symmetric inset (the
+    /// mock's 30 pt right edge ignored the cutout). Bottom row as on GBA: Pause + Select on the
+    /// left, Start + FF on the right.
+    private static func gbLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let face = CGRect(x: r - 168, y: 112, width: 168, height: 160)
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 112, width: 150, height: 150), shape: .cross, label: ""),
+            OverlayItem(control: .button(.a), frame: CGRect(x: face.maxX - 72, y: face.minY, width: 72, height: 72), shape: .circle, label: "A"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: face.minX, y: face.maxY - 72, width: 72, height: 72), shape: .circle, label: "B"),
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
+        ], reservedBottom: 0)
     }
 
     private static func nesPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {

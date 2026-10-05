@@ -9,6 +9,10 @@ final class CoreTests: XCTestCase {
     static let gbaHelloHash: UInt64 = 0x62b7_6c0e_0223_a81c
     static let nesAccuracyCoinFrames = 120
     static let nesAccuracyCoinHash: UInt64 = 0x16b5_b204_31f5_1a16
+    // Olive: the same values as GB_DMG_ACID2_HASH / GB_CGB_ACID2_HASH in golden.rs.
+    static let gbAcid2Frames = 120
+    static let gbDmgAcid2Hash: UInt64 = 0x1dac_1c5c_9f6a_5e95
+    static let gbCgbAcid2Hash: UInt64 = 0x71a4_a863_fe5b_cde0
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -29,6 +33,9 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fbcore_abi_version(), 1)
         XCTAssertTrue(Fruit.strawberry.coreVersion.contains("+"), Fruit.strawberry.coreVersion)
         XCTAssertTrue(Fruit.crabapple.coreVersion.contains("+"), Fruit.crabapple.coreVersion)
+        XCTAssertEqual(fb_gb_abi_version(), 1)
+        XCTAssertEqual(fb_gb_abi_minor(), 1, "Olive is a CORE-ABI v1.1 core")
+        XCTAssertTrue(Fruit.olive.coreVersion.contains("+"), Fruit.olive.coreVersion)
     }
 
     func testGBAHelloFramebufferHash() throws {
@@ -95,10 +102,49 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try gba.loadState(Data(repeating: 0xA5, count: 64))) { XCTAssertEqual($0 as? CoreError, .state) }
     }
 
+    func testGBDmgAcid2FramebufferHash() throws {
+        let core = try OliveCore(rom: rom("dmg-acid2", "gb"))
+        XCTAssertEqual(core.info.width, 160)
+        XCTAssertEqual(core.info.height, 144)
+        XCTAssertEqual(core.info.fpsNum, 262_144)
+        XCTAssertEqual(core.info.fpsDen, 4389)
+        XCTAssertEqual(core.info.ports, 1)
+        XCTAssertFalse(core.isColor)
+        try run(core, frames: Self.gbAcid2Frames)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.gbDmgAcid2Hash, String(format: "got %016llx", hash(core)))
+    }
+
+    func testGBCgbAcid2FramebufferHash() throws {
+        let core = try OliveCore(rom: rom("cgb-acid2", "gbc"))
+        XCTAssertTrue(core.isColor)
+        try run(core, frames: Self.gbAcid2Frames)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.gbCgbAcid2Hash, String(format: "got %016llx", hash(core)))
+    }
+
+    /// v1.1 fb_gb_set_dmg_palette: Paper repaints a monochrome game in exactly its four shades.
+    func testGBPaletteRepaintsAMonochromeGame() throws {
+        let core = try OliveCore(rom: rom("dmg-acid2", "gb"))
+        try run(core, frames: Self.gbAcid2Frames)
+        let before = hash(core)
+        core.setPalette(.paper)
+        try core.runFrame()
+        XCTAssertNotEqual(hash(core), before)
+        let shades = Set(DMGPalette.paper.shades)
+        let px = UnsafeBufferPointer(start: core.framebuffer, count: core.framebufferByteCount)
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let rgb = UInt32(px[i]) << 16 | UInt32(px[i + 1]) << 8 | UInt32(px[i + 2])
+            XCTAssertTrue(shades.contains(rgb), String(format: "pixel %06x isn't a Paper shade", rgb))
+            if !shades.contains(rgb) { break }
+        }
+    }
+
     func testGarbageROMIsRefused() {
         let garbage = Data(repeating: 0, count: 4096)
         XCTAssertThrowsError(try GBACore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try NESCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        XCTAssertThrowsError(try OliveCore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

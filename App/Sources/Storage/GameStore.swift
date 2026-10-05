@@ -27,6 +27,8 @@ struct ImportResult: Equatable {
 @Observable
 final class GameStore {
     private(set) var games: [Game] = []
+    /// Olive games in CGB mode, from header byte 0x143, read once per scan.
+    private(set) var colorGames: Set<URL> = []
     private let fm = FileManager.default
     let documents: URL
 
@@ -52,9 +54,20 @@ final class GameStore {
                 .map { Game(fruit: fruit, url: $0) }
         }
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        colorGames = Set(games.filter { $0.fruit == .olive && GameBoyHeader.isColor(fileAt: $0.url) }.map(\.url))
     }
 
-    /// Types the importer accepts: .gba, .nes, .zip (UI-SPEC 6), plus generic data because
+    /// Game Boy Color game (Olive only).
+    func isColor(_ game: Game) -> Bool {
+        colorGames.contains(game.url)
+    }
+
+    /// Console label for covers and the Game sheet: "GBA", "NES", "GB" or "GBC".
+    func systemLabel(_ game: Game) -> String {
+        game.fruit == .olive && isColor(game) ? "GBC" : game.fruit.system
+    }
+
+    /// Types the importer accepts: .gba, .nes, .gb, .gbc, .zip (UI-SPEC 6), plus generic data because
     /// ROM extensions often have no registered UTType.
     static var importTypes: [UTType] {
         Fruit.allCases.flatMap(\.romExtensions).compactMap { UTType(filenameExtension: $0) } + [.zip, .data]

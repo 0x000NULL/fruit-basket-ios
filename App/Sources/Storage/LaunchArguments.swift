@@ -4,7 +4,8 @@ import Foundation
 /// passed, and seeding only works in Debug builds, which bundle the free test ROMs.
 ///
 ///     -fb-reset              wipe Documents (games, saves, states) and UserDefaults
-///     -fb-seed-test-roms     copy hello.gba and AccuracyCoin.nes into Documents/<Fruit>/games
+///     -fb-seed-test-roms     copy hello.gba, AccuracyCoin.nes, dmg-acid2.gb and cgb-acid2.gbc
+///                            into Documents/<Fruit>/games
 ///     -fb-ignore-controllers don't watch game controllers, so touch controls always show (the
 ///                            simulator presents the Mac keyboard as a controller, which would
 ///                            hide them in every screenshot)
@@ -34,7 +35,10 @@ enum LaunchArguments {
         if arguments.contains(seedTestROMs) {
             // Debug builds copy test-roms/ into the app as TestROMs/ (project.yml build script).
             guard let bundled = Bundle.main.url(forResource: "TestROMs", withExtension: nil) else { return }
-            let seeds: [(file: String, fruit: Fruit)] = [("hello.gba", .strawberry), ("AccuracyCoin.nes", .crabapple)]
+            let seeds: [(file: String, fruit: Fruit)] = [
+                ("hello.gba", .strawberry), ("AccuracyCoin.nes", .crabapple),
+                ("dmg-acid2.gb", .olive), ("cgb-acid2.gbc", .olive),
+            ]
             for seed in seeds {
                 let folder = documents.appending(path: seed.fruit.name).appending(path: "games")
                 try? fm.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -31,7 +31,9 @@ final class PictureLayoutTests: XCTestCase {
         let size = CGSize(width: 852, height: 393)
         let safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) = (0, 59, 21, 0)
         let safeRect = CGRect(x: 59, y: 0, width: 852 - 118, height: 393 - 21)
-        for (fruit, native, expected) in [(Fruit.strawberry, (240, 160), 6), (.crabapple, (256, 240), 4)] {
+        // Olive: 7x (the mock's 8x ignored the cutout inset, as GBA's 7x did).
+        let cases: [(Fruit, (Int, Int), Int)] = [(.strawberry, (240, 160), 6), (.crabapple, (256, 240), 4), (.olive, (160, 144), 7)]
+        for (fruit, native, expected) in cases {
             let overlay = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
             let region = overlay.clearRegion(in: safeRect, screenWidth: size.width)
             let fit = PictureLayout.fit(native: native, in: CGSize(width: region.width * 3, height: region.height * 3), mode: .integer)

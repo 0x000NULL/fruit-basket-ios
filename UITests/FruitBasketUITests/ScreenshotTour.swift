@@ -64,6 +64,61 @@ final class ScreenshotTour: XCTestCase {
         shot("12d-xxxl-pause-scrolled")
     }
 
+    /// Olive (Game Boy / Color, branch `olive`): play, Pause with the palette row, a palette
+    /// change, landscape, the Color game, and the fruit library with its GB / Color chips.
+    func testOliveTour() throws {
+        launch(seed: true)
+        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "Library is up")
+
+        // Monochrome game: dmg-acid2. The Library is sorted Recent, then A-Z.
+        let dmg = element("library.cover.dmg-acid2")
+        for _ in 0..<3 where !dmg.isHittable { app.swipeUp() }
+        tap("library.cover.dmg-acid2", expecting: "game.continue")
+        settle(0.5)
+        shot("20a-olive-game-sheet")
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: timeout), "touch controls are showing")
+        settle(2)
+        shot("20b-olive-portrait")
+
+        tap("play.pause", expecting: "pause.palette.pocket")
+        settle(0.7)
+        shot("20c-olive-pause-palette")
+        tap("pause.palette.pocket", expecting: "pause.resume", retry: false)
+        settle(0.7)
+        shot("20d-olive-pause-pocket")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("20e-olive-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.7)
+        shot("20f-olive-pause-landscape")
+        quitToLibrary()
+
+        // Color game: cgb-acid2 keeps its own colours (no palette row).
+        let cgb = element("library.cover.cgb-acid2")
+        for _ in 0..<3 where !cgb.isHittable { app.swipeUp() }
+        tap("library.cover.cgb-acid2", expecting: "game.continue")
+        tap("game.continue", expecting: "play.pause")
+        settle(2)
+        shot("20g-olive-color-portrait")
+        tap("play.pause", expecting: "pause.resume")
+        settle(0.7)
+        XCTAssertFalse(element("pause.palette.pocket").exists, "no palette row for a Color game")
+        shot("20h-olive-color-pause")
+        tap("pause.quit", expecting: "tab.library", retry: false)
+        settle(1)
+
+        // Fruit library: Basket › Olive, with the All / Game Boy / Color chips.
+        tap("tab.basket", expecting: "basket.fruit.olive")
+        tap("basket.fruit.olive", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("20i-olive-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)

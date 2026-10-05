@@ -110,7 +110,8 @@ struct PlayScreen: View {
         // Portrait Pause: the bottom sheet (UI-SPEC 4.3).
         .fbSheet(
             isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
-            heights: [520],
+            // Olive-Pause is taller (600 pt) for the palette row; it scrolls if text is large.
+            heights: [session.paletteApplies ? 600 : 520],
             showsClose: false,
             onShelf: true
         ) {
@@ -223,7 +224,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry:
+            case .strawberry, .olive:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

@@ -9,6 +9,10 @@ struct CoverView: View {
     var image: UIImage?
     /// Small covers (Continue card, list rows) drop the text.
     var compact = false
+    /// Console label; Olive games pass "GB" or "GBC" (`GameStore.systemLabel`).
+    var system: String?
+
+    private var systemText: String { system ?? game.fruit.system }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -24,7 +28,7 @@ struct CoverView: View {
                 HatchPattern()
                 if !compact {
                     VStack(alignment: .leading) {
-                        Text(game.fruit.system)
+                        Text(systemText)
                             .typeStyle(TypeScale.coverSystem)
                             .foregroundStyle(Ink.onCover.opacity(0.85))
                         Spacer(minLength: 0)
@@ -40,7 +44,7 @@ struct CoverView: View {
         }
         .clipped()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(game.title), \(game.fruit.system)")
+        .accessibilityLabel("\(game.title), \(systemText)")
     }
 }
 

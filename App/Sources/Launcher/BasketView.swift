@@ -99,7 +99,7 @@ private struct BuiltInCard: View {
                 HStack(spacing: Spacing.s14) {
                     Image(fruit.iconAsset).resizable().interpolation(.none).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("No. \(fruit.number)  \(fruit.system)").typeStyle(TypeScale.cardNumber).foregroundStyle(Ink.seed)
+                        Text("No. \(fruit.number)  \(fruit.consoles)").typeStyle(TypeScale.cardNumber).foregroundStyle(Ink.seed)
                         Text(fruit.name).typeStyle(TypeScale.nameM).foregroundStyle(Ink.ink)
                         Text("built in · core \(fruit.coreVersion)").typeStyle(TypeScale.dataS).foregroundStyle(Ink.muted)
                     }

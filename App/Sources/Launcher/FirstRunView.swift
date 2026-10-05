@@ -39,7 +39,7 @@ struct FirstRunView: View {
                             HStack(spacing: Spacing.s12) {
                                 Image(fruit.spriteAsset).interpolation(.none).resizable().frame(width: 32, height: 32)
                                 Text(fruit.name).typeStyle(TypeScale.nameS).foregroundStyle(Ink.ink)
-                                Text("\(fruit.system) · .\(fruit.romExtensions.joined(separator: ", ."))")
+                                Text("\(fruit.consoles) · .\(fruit.romExtensions.joined(separator: ", ."))")
                                     .typeStyle(TypeScale.dataS).foregroundStyle(Ink.muted)
                                 Spacer()
                                 Image(systemName: "chevron.right").foregroundStyle(Ink.muted)
