@@ -57,7 +57,7 @@ dependencies = [
 [[package]]
 name = "olive-core"
 version = "0.1.0"
-source = "git+https://github.com/0x000NULL/olive?rev=6b09e33fef69a1f394235c03556bba7eeca34586#6b09e33fef69a1f394235c03556bba7eeca34586"
+source = "git+https://github.com/0x000NULL/olive?rev=3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9#3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9"
 dependencies = [
  "bincode",
  "serde",
@@ -66,7 +66,7 @@ dependencies = [
 [[package]]
 name = "olive-ffi"
 version = "0.1.0"
-source = "git+https://github.com/0x000NULL/olive?rev=6b09e33fef69a1f394235c03556bba7eeca34586#6b09e33fef69a1f394235c03556bba7eeca34586"
+source = "git+https://github.com/0x000NULL/olive?rev=3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9#3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9"
 dependencies = [
  "olive-core",
 ]
