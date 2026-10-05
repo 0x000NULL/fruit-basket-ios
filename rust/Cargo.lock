@@ -57,8 +57,8 @@ dependencies = [
 
 [[package]]
 name = "olive-core"
-version = "0.1.0"
-source = "git+https://github.com/0x000NULL/olive?rev=3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9#3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9"
+version = "0.2.0"
+source = "git+https://github.com/0x000NULL/olive?rev=a1906a0d28c29bc08c0ba736b05c971c3216e2e9#a1906a0d28c29bc08c0ba736b05c971c3216e2e9"
 dependencies = [
  "bincode",
  "serde",
@@ -66,8 +66,8 @@ dependencies = [
 
 [[package]]
 name = "olive-ffi"
-version = "0.1.0"
-source = "git+https://github.com/0x000NULL/olive?rev=3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9#3f7a0f2c5a25aa59c3d9e75918b028e87ad79fa9"
+version = "0.2.0"
+source = "git+https://github.com/0x000NULL/olive?rev=a1906a0d28c29bc08c0ba736b05c971c3216e2e9#a1906a0d28c29bc08c0ba736b05c971c3216e2e9"
 dependencies = [
  "olive-core",
 ]
@@ -122,8 +122,8 @@ dependencies = [
 
 [[package]]
 name = "snes-core"
-version = "0.1.0"
-source = "git+https://github.com/0x000NULL/mulberry?rev=44753ef5ed51c3cd0ff315e498b717b92be0dfcf#44753ef5ed51c3cd0ff315e498b717b92be0dfcf"
+version = "0.2.0"
+source = "git+https://github.com/0x000NULL/mulberry?rev=1e24eef0ebd02a804f62d15408a66dfac28c377f#1e24eef0ebd02a804f62d15408a66dfac28c377f"
 dependencies = [
  "bincode",
  "serde",
@@ -131,8 +131,8 @@ dependencies = [
 
 [[package]]
 name = "snes-ffi"
-version = "0.1.0"
-source = "git+https://github.com/0x000NULL/mulberry?rev=44753ef5ed51c3cd0ff315e498b717b92be0dfcf#44753ef5ed51c3cd0ff315e498b717b92be0dfcf"
+version = "0.2.0"
+source = "git+https://github.com/0x000NULL/mulberry?rev=1e24eef0ebd02a804f62d15408a66dfac28c377f#1e24eef0ebd02a804f62d15408a66dfac28c377f"
 dependencies = [
  "snes-core",
 ]
