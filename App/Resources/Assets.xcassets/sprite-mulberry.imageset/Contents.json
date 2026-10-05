@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "filename": "mulberry-sprite-16.png",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "mulberry-sprite-night-16.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

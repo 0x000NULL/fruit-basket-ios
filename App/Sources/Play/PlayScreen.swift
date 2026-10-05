@@ -46,7 +46,12 @@ struct PlayScreen: View {
             ZStack(alignment: .topLeading) {
                 Self.ground
 
-                GameMetalView(frames: session.loop.frames, mode: session.mode) { session.reportScale($0) }
+                GameMetalView(
+                    frames: session.loop.frames,
+                    display: session.display,
+                    mode: session.mode,
+                    par: session.aspect.par(for: session.display)
+                ) { session.reportScale($0) }
                     .frame(width: region.width, height: region.height)
                     .position(x: region.midX, y: region.midY)
                     .accessibilityLabel("\(session.game.title), game screen")
@@ -110,7 +115,8 @@ struct PlayScreen: View {
         // Portrait Pause: the bottom sheet (UI-SPEC 4.3).
         .fbSheet(
             isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
-            heights: [520],
+            // Mulberry-Pause adds the Aspect and Cartridge rows; it scrolls if text is large.
+            heights: [session.game.fruit == .mulberry ? 600 : 520],
             showsClose: false,
             onShelf: true
         ) {
@@ -155,7 +161,7 @@ struct PlayScreen: View {
         .alert("The core stopped", isPresented: .constant(session.error != nil)) {
             Button("Quit", action: quit)
         } message: {
-            Text(session.error.map { "\($0)" } ?? "")
+            Text(verbatim: session.error.map { String(describing: $0) } ?? "")
         }
     }
 
@@ -223,7 +229,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry:
+            case .strawberry, .mulberry:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

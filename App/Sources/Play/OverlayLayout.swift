@@ -8,7 +8,7 @@ enum OverlayControl: Hashable, Sendable {
     /// NES Turbo toggle under a face button (tap to flip).
     case turbo(InputMask)
     case pause
-    /// GBA fast-forward toggle (landscape overlay; portrait has it in the top bar).
+    /// GBA / SNES fast-forward toggle (landscape overlay; portrait has it in the top bar).
     case fastForward
     /// NES rewind, active while held.
     case rewind
@@ -53,6 +53,8 @@ extension InputMask {
         case .down: "down"
         case .r: "r"
         case .l: "l"
+        case .x: "x"
+        case .y: "y"
         default: "mask\(rawValue)"
         }
     }
@@ -118,6 +120,8 @@ struct OverlayLayout: Sendable {
         case (.strawberry, true): return gbaLandscape(size, safe)
         case (.crabapple, false): return nesPortrait(size, safe)
         case (.crabapple, true): return nesLandscape(size, safe)
+        case (.mulberry, false): return snesPortrait(size, safe)
+        case (.mulberry, true): return snesLandscape(size, safe)
         }
     }
 
@@ -220,6 +224,64 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
             OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
         ], reservedBottom: 0)
+    }
+
+    /// Mulberry-Play: L/R 112x44 above the pads, d-pad 156 at left 20, the four faces (60 pt)
+    /// in a 184 diamond at right 16 (X north, A east, B south, Y west), Select/Start centred
+    /// below. Offsets measured up from the mock's safe-area bottom (810 of 844).
+    private static func snesPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 16
+        let r = s.width - safe.trailing - 16
+        let face = CGRect(x: r - 184, y: sb - 302, width: 184, height: 184)
+        let ssY = sb - 86
+        var items: [OverlayItem] = [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: sb - 378, width: 112, height: 44), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 112, y: sb - 378, width: 112, height: 44), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: CGRect(x: safe.leading + 20, y: sb - 288, width: 156, height: 156), shape: .cross, label: ""),
+        ]
+        items += diamond(face, button: 60)
+        items += [
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 80, y: ssY, width: 80, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 80, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 378 + 8)
+    }
+
+    /// Mulberry-Play-Land: Pause + FF top left, L/R 136x44 below them, d-pad 140, the faces
+    /// (52 pt) in a 168 diamond, Select/Start in the bottom corners. Inside the symmetric inset
+    /// (the mock's 52 / 30-44 pt edges ignored the cutout).
+    private static func snesLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let face = CGRect(x: r - 168, y: 130, width: 168, height: 168)
+        var items: [OverlayItem] = [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: 16, width: 44, height: 44), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: l + 44 + 8, y: 16, width: 44, height: 44), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 72, width: 136, height: 44), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 136, y: 72, width: 136, height: 44), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 140, width: 140, height: 140), shape: .cross, label: ""),
+        ]
+        items += diamond(face, button: 52)
+        items += [
+            OverlayItem(control: .button(.select), frame: CGRect(x: l, y: bottomRow, width: 76, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 76, y: bottomRow, width: 76, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// SNES face buttons in a diamond filling `box`: X north, A east, B south, Y west.
+    private static func diamond(_ box: CGRect, button d: CGFloat) -> [OverlayItem] {
+        let midX = box.midX - d / 2
+        let midY = box.midY - d / 2
+        return [
+            OverlayItem(control: .button(.x), frame: CGRect(x: midX, y: box.minY, width: d, height: d), shape: .circle, label: "X"),
+            OverlayItem(control: .button(.a), frame: CGRect(x: box.maxX - d, y: midY, width: d, height: d), shape: .circle, label: "A"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: midX, y: box.maxY - d, width: d, height: d), shape: .circle, label: "B"),
+            OverlayItem(control: .button(.y), frame: CGRect(x: box.minX, y: midY, width: d, height: d), shape: .circle, label: "Y"),
+        ]
     }
 
     private static func nesLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {

@@ -52,6 +52,23 @@ final class OverlayLayoutTests: XCTestCase {
         XCTAssertNil(layout.control(at: CGPoint(x: portraitSize.width / 2, y: 200)), "picture area is not a control")
     }
 
+    /// Mulberry-Play: four faces in a diamond, X north, A east, B south, Y west.
+    func testSNESFaceDiamond() {
+        for (size, safe) in [(portraitSize, portraitSafe), (landscapeSize, cutoutLeft)] {
+            let layout = OverlayLayout.make(fruit: .mulberry, size: size, safe: safe)
+            let x = item(layout, .button(.x)).frame, a = item(layout, .button(.a)).frame
+            let b = item(layout, .button(.b)).frame, y = item(layout, .button(.y)).frame
+            XCTAssertEqual(x.midX, b.midX, accuracy: 0.5)
+            XCTAssertEqual(y.midY, a.midY, accuracy: 0.5)
+            XCTAssertLessThan(x.midY, a.midY)
+            XCTAssertGreaterThan(b.midY, a.midY)
+            XCTAssertLessThan(y.midX, x.midX)
+            XCTAssertGreaterThan(a.midX, x.midX)
+            let mask = layout.mask(for: [x, y, item(layout, .button(.l)).frame].map { OverlayTouch(point: $0.center, startedOnDpad: false) })
+            XCTAssertEqual(mask, [.x, .y, .l])
+        }
+    }
+
     func testTurboTogglesAreNotInputBits() {
         let layout = OverlayLayout.make(fruit: .crabapple, size: portraitSize, safe: portraitSafe)
         let turboA = item(layout, .turbo(.a)).frame.center
@@ -65,6 +82,7 @@ final class OverlayLayoutTests: XCTestCase {
         let cases: [(Fruit, CGSize, (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat))] = [
             (.strawberry, portraitSize, portraitSafe), (.crabapple, portraitSize, portraitSafe),
             (.strawberry, landscapeSize, cutoutLeft), (.crabapple, landscapeSize, cutoutRight),
+            (.mulberry, portraitSize, portraitSafe), (.mulberry, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
@@ -94,7 +112,8 @@ final class OverlayLayoutTests: XCTestCase {
 
     /// Portrait leaves room above the controls for the picture at 4x on @3x (UI-SPEC 1.4).
     func testPortraitLeavesRoomForTheIntegerPicture() {
-        for (fruit, native) in [(Fruit.strawberry, CGSize(width: 240, height: 160)), (.crabapple, CGSize(width: 256, height: 240))] {
+        for (fruit, native) in [(Fruit.strawberry, CGSize(width: 240, height: 160)), (.crabapple, CGSize(width: 256, height: 240)),
+                                (.mulberry, CGSize(width: 256, height: 224))] {
             let layout = OverlayLayout.make(fruit: fruit, size: portraitSize, safe: portraitSafe)
             let regionHeight = portraitSize.height - portraitSafe.bottom - layout.reservedBottom - (portraitSafe.top + 44)
             let fit = PictureLayout.fit(native: (Int(native.width), Int(native.height)),

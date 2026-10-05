@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// A save-state slot in Pause (UI-SPEC 4.3/4.4): a framebuffer thumbnail at the fruit's slot
-/// aspect (GBA 3:2, NES 16:15, in portrait **and** landscape). A filled slot has a 2 pt border; an
+/// aspect (GBA 3:2, NES 16:15, SNES 8:7, in portrait **and** landscape). A filled slot has a 2 pt border; an
 /// empty one is a dashed 1 pt rule. The selected slot (the Save/Load target) gets the 3 pt outline.
 struct StateSlotTile: View {
     let number: Int
@@ -65,6 +65,7 @@ extension Fruit {
         switch self {
         case .strawberry: 240.0 / 160.0 // 3:2
         case .crabapple: 256.0 / 240.0 // 16:15
+        case .mulberry: 256.0 / 224.0 // 8:7, the base size (hi-res frames squeeze into it)
         }
     }
 }

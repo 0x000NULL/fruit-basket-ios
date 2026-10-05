@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("hideControlsWithController") private var hideWithController = true
     @AppStorage(GameSession.DefaultsKey.turboA) private var turboA = true
     @AppStorage(GameSession.DefaultsKey.turboB) private var turboB = false
+    @AppStorage(PixelAspect.defaultsKey) private var snesAspect: PixelAspect = .square
     @Environment(GameStore.self) private var store
     @State private var showingFilesHelp = false
 
@@ -37,6 +38,19 @@ struct SettingsView: View {
                 Toggle("Turbo B on (Crabapple)", isOn: $turboB)
             }
 
+            Section {
+                Picker("Aspect", selection: $snesAspect) {
+                    ForEach(PixelAspect.allCases) { Text($0.settingsTitle).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("settings.aspect")
+            } header: {
+                Text("Super Nintendo aspect (Mulberry)")
+            } footer: {
+                Text("8:7 shows every pixel square. 4:3 · TV stretches the picture by 8/7, the shape it had on a television. Pause changes it too.")
+            }
+
             Section("Controllers") {
                 Toggle("Hide touch controls when a controller connects", isOn: $hideWithController)
             }
@@ -52,6 +66,7 @@ struct SettingsView: View {
                 LabeledContent("Fruit Basket", value: appVersion)
                 LabeledContent("Strawberry core", value: Fruit.strawberry.coreVersion)
                 LabeledContent("Crabapple core", value: Fruit.crabapple.coreVersion)
+                LabeledContent("Mulberry core", value: Fruit.mulberry.coreVersion)
                 NavigationLink("Licences") { LicencesView() }
                     .accessibilityIdentifier("settings.licences")
             }
@@ -67,7 +82,7 @@ struct SettingsView: View {
             }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba or .nes files there and they appear in the Library.")
+            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba, .nes, .sfc or .smc files there and they appear in the Library.")
         }
     }
 
@@ -103,7 +118,8 @@ struct LicencesView: View {
         Item(title: "Silkscreen", detail: "SIL Open Font License 1.1", file: "OFL-Silkscreen"),
         Item(title: "Strawberry (GBA core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Crabapple (NES core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert)", file: nil),
+        Item(title: "Mulberry (SNES core)", detail: "MIT · Ethan Aldrich", file: nil),
+        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · undisbeliever INIDISP tests (MIT, Marcus Rowe)", file: nil),
     ]
 
     var body: some View {

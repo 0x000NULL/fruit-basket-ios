@@ -227,7 +227,7 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
             // In fast-forward only every other frame's audio is kept.
             drainAudio(keep: !shared.fastForward || i % 2 == 0)
         }
-        frames.publish(core.framebuffer, width: core.info.width, height: core.info.height)
+        core.publishFrame(to: frames)
         // Cap latency at ~100 ms if the device fell behind.
         audio.trim(keep: Int(AudioOutput.sampleRate) / 10)
     }
@@ -253,7 +253,7 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
         }
         publishRewindFrames()
         if moved {
-            frames.publish(core.framebuffer, width: core.info.width, height: core.info.height)
+            core.publishFrame(to: frames)
         }
     }
 

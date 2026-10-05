@@ -26,12 +26,13 @@ final class PictureLayoutTests: XCTestCase {
     }
 
     /// UI-SPEC 4.2: in landscape the integer scale is the largest that clears the controls.
-    /// iPhone 15 (852x393 pt @3x, 59 pt cutout inset): GBA 6x, NES 4x.
+    /// iPhone 15 (852x393 pt @3x, 59 pt cutout inset): GBA 6x, NES 4x, SNES 4x (the mock's 5x
+    /// needs 427 pt between the d-pad and the face buttons; they leave 398).
     func testLandscapeIntegerScaleClearsTheControls() {
         let size = CGSize(width: 852, height: 393)
         let safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) = (0, 59, 21, 0)
         let safeRect = CGRect(x: 59, y: 0, width: 852 - 118, height: 393 - 21)
-        for (fruit, native, expected) in [(Fruit.strawberry, (240, 160), 6), (.crabapple, (256, 240), 4)] {
+        for (fruit, native, expected) in [(Fruit.strawberry, (240, 160), 6), (.crabapple, (256, 240), 4), (.mulberry, (256, 224), 4)] {
             let overlay = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
             let region = overlay.clearRegion(in: safeRect, screenWidth: size.width)
             let fit = PictureLayout.fit(native: native, in: CGSize(width: region.width * 3, height: region.height * 3), mode: .integer)

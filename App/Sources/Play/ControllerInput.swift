@@ -10,6 +10,9 @@ struct PadSnapshot: Equatable, Sendable {
     /// Face buttons by position: south = `buttonA` on Xbox/PlayStation-layout pads, east = `buttonB`.
     var south = false
     var east = false
+    /// North = `buttonY` and west = `buttonX` on Xbox-layout pads.
+    var north = false
+    var west = false
     var leftShoulder = false
     var rightShoulder = false
     var options = false
@@ -24,6 +27,8 @@ struct PadSnapshot: Equatable, Sendable {
         stickY = pad.leftThumbstick.yAxis.value
         south = pad.buttonA.isPressed
         east = pad.buttonB.isPressed
+        north = pad.buttonY.isPressed
+        west = pad.buttonX.isPressed
         leftShoulder = pad.leftShoulder.isPressed
         rightShoulder = pad.rightShoulder.isPressed
         options = pad.buttonOptions?.isPressed ?? false
@@ -32,8 +37,9 @@ struct PadSnapshot: Equatable, Sendable {
 }
 
 /// UI-SPEC 4.6 default mapping, Nintendo layout by position:
-/// d-pad and left stick → d-pad; east → A, south → B; shoulders → L/R; Options → Start;
-/// left-stick click (L3) → Select. Menu is Pause and is handled separately.
+/// d-pad and left stick → d-pad; east → A, south → B, north → X, west → Y (X/Y reach SNES
+/// only; the v1.0 cores ignore those bits); shoulders → L/R; Options → Start; left-stick click
+/// (L3) → Select. Menu is Pause and is handled separately.
 enum ControllerMapping {
     static let stickThreshold: Float = 0.5
 
@@ -45,6 +51,8 @@ enum ControllerMapping {
         if p.dpadY < -0.5 || p.stickY < -stickThreshold { m.insert(.down) }
         if p.east { m.insert(.a) }
         if p.south { m.insert(.b) }
+        if p.north { m.insert(.x) }
+        if p.west { m.insert(.y) }
         if p.leftShoulder { m.insert(.l) }
         if p.rightShoulder { m.insert(.r) }
         if p.options { m.insert(.start) }

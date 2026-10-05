@@ -5,6 +5,8 @@ import Foundation
 enum Fruit: String, CaseIterable, Identifiable, Sendable {
     case strawberry
     case crabapple
+    /// Super Nintendo (CORE-ABI v1.1, `fb_snes_*`): variable frame size, 8:7 pixels.
+    case mulberry
 
     var id: String { rawValue }
 
@@ -12,6 +14,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: "Strawberry"
         case .crabapple: "Crabapple"
+        case .mulberry: "Mulberry"
         }
     }
 
@@ -19,6 +22,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: "GBA"
         case .crabapple: "NES"
+        case .mulberry: "SNES"
         }
     }
 
@@ -27,6 +31,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: 2
         case .crabapple: 7
+        case .mulberry: 8
         }
     }
 
@@ -34,6 +39,16 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: ["gba"]
         case .crabapple: ["nes"]
+        case .mulberry: ["sfc", "smc"]
+        }
+    }
+
+    /// The battery save's extension beside the ROM: `.srm` for SNES (what SNES emulators and
+    /// flash carts use), `.sav` otherwise.
+    var saveExtension: String {
+        switch self {
+        case .mulberry: "srm"
+        default: "sav"
         }
     }
 
@@ -42,6 +57,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: String(cString: fbcore_gba_version())
         case .crabapple: String(cString: fbcore_nes_version())
+        case .mulberry: String(cString: fbcore_snes_version())
         }
     }
 
@@ -53,6 +69,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: try GBACore(rom: rom)
         case .crabapple: try NESCore(rom: rom)
+        case .mulberry: try MulberryCore(rom: rom)
         }
     }
 }
@@ -78,7 +95,8 @@ struct CoreInfo: Equatable, Sendable {
     }
 }
 
-/// CORE-ABI's input mask: GBA hardware bit order, one layout for both cores. NES ignores L/R.
+/// CORE-ABI's input mask: GBA hardware bit order, one layout for every core. NES ignores L/R;
+/// X and Y (v1.1, bits 10/11) are SNES only and the v1.0 cores ignore them.
 struct InputMask: OptionSet, Hashable, Sendable {
     let rawValue: UInt32
 
@@ -92,6 +110,56 @@ struct InputMask: OptionSet, Hashable, Sendable {
     static let down = InputMask(rawValue: 1 << 7)
     static let r = InputMask(rawValue: 1 << 8)
     static let l = InputMask(rawValue: 1 << 9)
+    static let x = InputMask(rawValue: 1 << 10)
+    static let y = InputMask(rawValue: 1 << 11)
+}
+
+/// `FbDisplay` (CORE-ABI v1.1), in Swift types. v1.0 cores get one built from `FbInfo`: a fixed
+/// size and square pixels.
+struct CoreDisplay: Equatable, Sendable {
+    /// The picture's size in lo-res pixels: what integer scale is measured against. Hi-res and
+    /// interlaced frames are drawn into the same rectangle.
+    var baseWidth: Int
+    var baseHeight: Int
+    /// The largest frame the core can produce (the framebuffer's capacity).
+    var maxWidth: Int
+    var maxHeight: Int
+    /// Pixel aspect ratio of a base pixel on a TV (SNES: 8/7).
+    var tvParNum: Int
+    var tvParDen: Int
+    /// The frame size can change between frames (`fb_<x>_frame_size`).
+    var variableSize: Bool
+
+    init(_ d: FbDisplay) {
+        baseWidth = Int(d.base_width)
+        baseHeight = Int(d.base_height)
+        maxWidth = Int(d.max_width)
+        maxHeight = Int(d.max_height)
+        tvParNum = Int(max(d.tv_par_num, 1))
+        tvParDen = Int(max(d.tv_par_den, 1))
+        variableSize = d.flags & FB_DISPLAY_VARIABLE_SIZE.rawValue != 0
+    }
+
+    init(fixed info: CoreInfo) {
+        baseWidth = info.width
+        baseHeight = info.height
+        maxWidth = info.width
+        maxHeight = info.height
+        tvParNum = 1
+        tvParDen = 1
+        variableSize = false
+    }
+
+    var tvPar: Double { Double(tvParNum) / Double(tvParDen) }
+
+    /// A frame's size in base pixels: 512-wide hi-res frames count as the base width, and
+    /// interlaced frames (taller than any progressive one) as half their height.
+    func logicalSize(frameWidth w: Int, frameHeight h: Int) -> (width: Int, height: Int) {
+        guard variableSize else { return (max(w, 1), max(h, 1)) }
+        let width = w > baseWidth ? baseWidth : w
+        let height = h > maxHeight / 2 + 1 ? h / 2 : h
+        return (max(width, 1), max(height, 1))
+    }
 }
 
 /// A non-OK `FbStatus`.
@@ -132,8 +200,12 @@ protocol FruitCore: AnyObject {
     func reset() throws
     /// Runs to the next V-Blank.
     func runFrame() throws
-    /// `info.width * info.height` RGBA8888 pixels (R,G,B,A in memory, A = 255), row stride
-    /// `width * 4`. Valid until the next `runFrame`, `loadState`, `reset` or deinit. After
+    /// v1.1 `FbDisplay`; v1.0 cores report their fixed `info` size (the default).
+    var display: CoreDisplay { get }
+    /// The size of the current frame (v1.1 `frame_size`); the fixed `info` size by default.
+    var frameSize: (width: Int, height: Int) { get }
+    /// `frameSize.width * frameSize.height` RGBA8888 pixels (R,G,B,A in memory, A = 255), row
+    /// stride `width * 4`, packed at the frame's width. Valid until the next `runFrame`, `loadState`, `reset` or deinit. After
     /// `reset`/`loadState` it still shows the old picture until the next `runFrame`.
     var framebuffer: UnsafePointer<UInt8> { get }
     /// Up to `maxFrames` stereo frames (interleaved Int16 L,R) at 48 kHz; returns frames written.
@@ -154,7 +226,19 @@ protocol FruitCore: AnyObject {
 }
 
 extension FruitCore {
-    var framebufferByteCount: Int { info.width * info.height * 4 }
+    var display: CoreDisplay { CoreDisplay(fixed: info) }
+    var frameSize: (width: Int, height: Int) { (info.width, info.height) }
+
+    var framebufferByteCount: Int {
+        let size = frameSize
+        return size.width * size.height * 4
+    }
+
+    /// Copies the current frame to `store` at its own size (loop thread).
+    func publishFrame(to store: FrameStore) {
+        let size = frameSize
+        store.publish(framebuffer, width: size.width, height: size.height)
+    }
 
     /// The current picture as bytes (copies; for thumbnails and tests).
     func framebufferData() -> Data {

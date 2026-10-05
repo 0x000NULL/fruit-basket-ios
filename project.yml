@@ -48,7 +48,8 @@ targets:
           if [ "${CONFIGURATION}" != "Debug" ]; then exit 0; fi
           dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TestROMs"
           mkdir -p "$dest"
-          cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" "$dest/"
+          cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" \
+             "${SRCROOT}/test-roms/snes/hdma-2100-glitch-2ch-0a.sfc" "$dest/"
     info:
       path: App/Info.plist
       properties:
@@ -89,6 +90,8 @@ targets:
       - path: test-roms/gba/hello.gba
         buildPhase: resources
       - path: test-roms/nes/AccuracyCoin.nes
+        buildPhase: resources
+      - path: test-roms/snes/hdma-2100-glitch-2ch-0a.sfc
         buildPhase: resources
     dependencies:
       - target: FruitBasket
