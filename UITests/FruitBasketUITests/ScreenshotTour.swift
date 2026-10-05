@@ -319,7 +319,12 @@ final class ScreenshotTour: XCTestCase {
     private func quitToLibrary() {
         tap("pause.quit", expecting: "tab.library", retry: false)
         XCUIDevice.shared.orientation = .portrait
-        settle(1)
+        // Wait for the rotation itself (it lags under load), not just a fixed second.
+        _ = poll(timeout) {
+            let frame = app.windows.firstMatch.frame
+            return frame.height > frame.width
+        }
+        settle(0.5)
         libraryIsUp()
     }
 
@@ -341,8 +346,17 @@ final class ScreenshotTour: XCTestCase {
 
     /// The Library tab is showing (its sort link sits above the cover grid, so it's always on
     /// screen at the top; covers may be below the fold now that five games are seeded).
+    /// The grid keeps its scroll position, so after a tour revealed a cover further down (and
+    /// played it) the sort link can be scrolled off the top: scroll back up before giving up.
     private func libraryIsUp(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(waitForHittable(element("library.sortLink")), "Library is up", file: file, line: line)
+        let sortLink = element("library.sortLink")
+        if !waitForHittable(sortLink, timeout: 3) {
+            for _ in 0..<6 where !sortLink.isHittable {
+                app.swipeDown()
+                _ = poll(0.5) { sortLink.exists && sortLink.isHittable }
+            }
+        }
+        XCTAssertTrue(waitForHittable(sortLink), "Library is up", file: file, line: line)
     }
 
     /// Scrolls the Library until `target` is hittable. Its cover grid is lazy, so a cover below
