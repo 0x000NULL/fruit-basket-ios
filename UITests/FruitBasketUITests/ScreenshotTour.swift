@@ -36,7 +36,7 @@ final class ScreenshotTour: XCTestCase {
     /// (text grows, nothing clips; the sheets scroll).
     func testLargeText() throws {
         launch(seed: true, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        XCTAssertTrue(waitForHittable(element("library.cover.hello")))
+        libraryIsUp()
         settle(0.8)
         shot("12a-xxxl-library")
 
@@ -68,11 +68,9 @@ final class ScreenshotTour: XCTestCase {
     /// change, landscape, the Color game, and the fruit library with its GB / Color chips.
     func testOliveTour() throws {
         launch(seed: true)
-        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "Library is up")
+        libraryIsUp()
 
         // Monochrome game: dmg-acid2. The Library is sorted Recent, then A-Z.
-        let dmg = element("library.cover.dmg-acid2")
-        for _ in 0..<3 where !dmg.isHittable { app.swipeUp() }
         tap("library.cover.dmg-acid2", expecting: "game.continue")
         settle(0.5)
         shot("20a-olive-game-sheet")
@@ -99,8 +97,6 @@ final class ScreenshotTour: XCTestCase {
         quitToLibrary()
 
         // Color game: cgb-acid2 keeps its own colours (no palette row).
-        let cgb = element("library.cover.cgb-acid2")
-        for _ in 0..<3 where !cgb.isHittable { app.swipeUp() }
         tap("library.cover.cgb-acid2", expecting: "game.continue")
         tap("game.continue", expecting: "play.pause")
         settle(2)
@@ -123,10 +119,8 @@ final class ScreenshotTour: XCTestCase {
     /// 4:3 TV aspect, landscape, the fruit library and the Settings aspect.
     func testMulberryTour() throws {
         launch(seed: true)
-        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "Library is up")
+        libraryIsUp()
 
-        let cover = element("library.cover.hdma-2100-glitch-2ch-0a")
-        for _ in 0..<3 where !cover.isHittable { app.swipeUp() }
         tap("library.cover.hdma-2100-glitch-2ch-0a", expecting: "game.continue")
         settle(0.5)
         shot("30a-mulberry-game-sheet")
@@ -189,7 +183,7 @@ final class ScreenshotTour: XCTestCase {
         launch(seed: true)
 
         // M4: Library (Paper, then Night through Settings › Appearance)
-        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "seeded hello.gba is listed")
+        libraryIsUp()
         setAppearance("Paper")
         shot("01a-library-paper")
         setAppearance("Night")
@@ -200,7 +194,7 @@ final class ScreenshotTour: XCTestCase {
         tap("library.sortLink", expecting: "sort.show")
         settle(0.5)
         shot("01c-sort-sheet")
-        tap("sort.show", expecting: "library.cover.hello")
+        tap("sort.show", expecting: "library.sortLink")
         settle(0.5)
 
         // Game sheet
@@ -293,6 +287,7 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ identifier: String, expecting next: String, retry: Bool = true,
                      file: StaticString = #filePath, line: UInt = #line) {
         let target = element(identifier)
+        if identifier.hasPrefix("library.cover.") { reveal(target) }
         if !waitForHittable(target) {
             // Record the state at the moment of failure; the hierarchy XCTest attaches later is
             // taken after teardown has turned the device back to portrait.
@@ -325,7 +320,7 @@ final class ScreenshotTour: XCTestCase {
         tap("pause.quit", expecting: "tab.library", retry: false)
         XCUIDevice.shared.orientation = .portrait
         settle(1)
-        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "Library is back, in portrait")
+        libraryIsUp()
     }
 
     /// Settings › Appearance, then back to the Library tab.
@@ -334,8 +329,29 @@ final class ScreenshotTour: XCTestCase {
         let option = app.buttons[title].firstMatch
         XCTAssertTrue(waitForHittable(option))
         option.tap()
-        tap("tab.library", expecting: "library.cover.hello")
+        tap("tab.library", expecting: "library.sortLink")
         settle(0.8)
+    }
+
+    /// The Library tab is showing (its sort link sits above the cover grid, so it's always on
+    /// screen at the top; covers may be below the fold now that five games are seeded).
+    private func libraryIsUp(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(waitForHittable(element("library.sortLink")), "Library is up", file: file, line: line)
+    }
+
+    /// Scrolls the Library until `target` is hittable. Its cover grid is lazy, so a cover below
+    /// the fold doesn't exist until scrolled to, and the grid keeps its scroll position across
+    /// visits, so the target may also be above.
+    private func reveal(_ target: XCUIElement) {
+        if poll(1, { target.exists && target.isHittable }) { return }
+        for _ in 0..<6 where !target.isHittable {
+            app.swipeUp()
+            _ = poll(0.5) { target.exists && target.isHittable }
+        }
+        for _ in 0..<10 where !target.isHittable {
+            app.swipeDown()
+            _ = poll(0.5) { target.exists && target.isHittable }
+        }
     }
 
     private func element(_ identifier: String) -> XCUIElement {
