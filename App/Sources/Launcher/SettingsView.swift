@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("hideControlsWithController") private var hideWithController = true
     @AppStorage(GameSession.DefaultsKey.turboA) private var turboA = true
     @AppStorage(GameSession.DefaultsKey.turboB) private var turboB = false
+    @AppStorage(DMGPalette.defaultKey) private var dmgPalette: DMGPalette = .peaSoup
     @Environment(GameStore.self) private var store
     @State private var showingFilesHelp = false
 
@@ -37,6 +38,32 @@ struct SettingsView: View {
                 Toggle("Turbo B on (Crabapple)", isOn: $turboB)
             }
 
+            Section {
+                ForEach(DMGPalette.allCases) { palette in
+                    Button { dmgPalette = palette } label: {
+                        HStack(spacing: Spacing.s12) {
+                            PaletteSwatch(palette: palette).frame(width: 64, height: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(palette.title).typeStyle(TypeScale.buttonM).foregroundStyle(Ink.ink)
+                                Text(palette.blurb).typeStyle(TypeScale.dataS).foregroundStyle(Ink.muted)
+                            }
+                            Spacer()
+                            if dmgPalette == palette {
+                                Image(systemName: "checkmark").foregroundStyle(Ink.ink)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(dmgPalette == palette ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("settings.palette.\(palette.rawValue)")
+                }
+            } header: {
+                Text("Game Boy palette (Olive)")
+            } footer: {
+                Text("Four shades for every Game Boy game. Game Boy Color games keep their own colours. A game can have its own palette from Pause.")
+            }
+
             Section("Controllers") {
                 Toggle("Hide touch controls when a controller connects", isOn: $hideWithController)
             }
@@ -52,6 +79,7 @@ struct SettingsView: View {
                 LabeledContent("Fruit Basket", value: appVersion)
                 LabeledContent("Strawberry core", value: Fruit.strawberry.coreVersion)
                 LabeledContent("Crabapple core", value: Fruit.crabapple.coreVersion)
+                LabeledContent("Olive core", value: Fruit.olive.coreVersion)
                 NavigationLink("Licences") { LicencesView() }
                     .accessibilityIdentifier("settings.licences")
             }
@@ -103,7 +131,8 @@ struct LicencesView: View {
         Item(title: "Silkscreen", detail: "SIL Open Font License 1.1", file: "OFL-Silkscreen"),
         Item(title: "Strawberry (GBA core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Crabapple (NES core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert)", file: nil),
+        Item(title: "Olive (Game Boy core)", detail: "MIT · Ethan Aldrich", file: nil),
+        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie)", file: nil),
     ]
 
     var body: some View {

@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{gba_ffi, nes_ffi};
+use fbcore::{gba_ffi, nes_ffi, olive_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -77,5 +77,130 @@ fn nes_accuracycoin_framebuffer_hash() {
         );
         assert!(distinct > 1, "the ROM drew something");
         assert_eq!(hash, NES_ACCURACYCOIN_HASH, "got {hash:#018x}");
+    }
+}
+
+// Olive (Game Boy / Color, CORE-ABI v1.1): Matt Currie's MIT acid2 PPU tests.
+pub const GB_ACID2_FRAMES: usize = 120;
+pub const GB_DMG_ACID2_HASH: u64 = 0x1dac_1c5c_9f6a_5e95;
+pub const GB_CGB_ACID2_HASH: u64 = 0x71a4_a863_fe5b_cde0;
+
+/// Runs a Game Boy ROM through olive-ffi; returns (hash, distinct colours, is_color).
+fn run_gb(file: &str, frames: usize) -> (u64, usize, bool) {
+    let path = format!("{}/../../test-roms/gb/{file}", env!("CARGO_MANIFEST_DIR"));
+    let rom = std::fs::read(&path).unwrap();
+    unsafe {
+        let mut st = olive_ffi::FbStatus::ErrPanic;
+        let core = olive_ffi::fb_gb_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{file}: {st:?}");
+
+        // CORE-ABI v1.1 facts for Game Boy.
+        let info = olive_ffi::fb_gb_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (160, 144, 262_144, 4389, 48_000, 1)
+        );
+        let d = olive_ffi::fb_gb_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (160, 144, 160, 144, 1, 1, 0)
+        );
+
+        for _ in 0..frames {
+            assert_eq!(olive_ffi::fb_gb_run_frame(core), olive_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        olive_ffi::fb_gb_frame_size(core, &mut w, &mut h);
+        assert_eq!((w, h), (160, 144));
+        let px =
+            std::slice::from_raw_parts(olive_ffi::fb_gb_framebuffer(core), (w * h * 4) as usize);
+        let hash = fnv1a64(px);
+        let distinct = px
+            .chunks(4)
+            .map(|p| u32::from_le_bytes(p.try_into().unwrap()))
+            .collect::<std::collections::HashSet<_>>()
+            .len();
+        let color = olive_ffi::fb_gb_is_color(core);
+        olive_ffi::fb_gb_destroy(core);
+        (hash, distinct, color)
+    }
+}
+
+#[test]
+fn gb_dmg_acid2_framebuffer_hash() {
+    let (hash, distinct, color) = run_gb("dmg-acid2.gb", GB_ACID2_FRAMES);
+    eprintln!(
+        "dmg-acid2.gb after {GB_ACID2_FRAMES} frames: {hash:#018x} ({distinct} colours, color={color})"
+    );
+    assert!(!color, "dmg-acid2 is a monochrome game");
+    assert!(
+        distinct > 1 && distinct <= 4,
+        "four DMG shades at most, got {distinct}"
+    );
+    assert_eq!(hash, GB_DMG_ACID2_HASH, "got {hash:#018x}");
+}
+
+#[test]
+fn gb_cgb_acid2_framebuffer_hash() {
+    let (hash, distinct, color) = run_gb("cgb-acid2.gbc", GB_ACID2_FRAMES);
+    eprintln!(
+        "cgb-acid2.gbc after {GB_ACID2_FRAMES} frames: {hash:#018x} ({distinct} colours, color={color})"
+    );
+    assert!(color, "cgb-acid2 runs in CGB mode");
+    assert!(distinct > 1);
+    assert_eq!(hash, GB_CGB_ACID2_HASH, "got {hash:#018x}");
+}
+
+/// The DMG palette is applied (v1.1): another four shades change a monochrome picture, and the
+/// result has only those shades.
+#[test]
+fn gb_dmg_palette_changes_the_picture() {
+    let rom = std::fs::read(format!(
+        "{}/../../test-roms/gb/dmg-acid2.gb",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    let paper: [u8; 12] = [
+        0xF4, 0xEF, 0xE3, 0xB8, 0xB0, 0xA0, 0x5A, 0x54, 0x48, 0x1A, 0x1A, 0x1A,
+    ];
+    unsafe {
+        let mut st = olive_ffi::FbStatus::ErrPanic;
+        let core = olive_ffi::fb_gb_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        for _ in 0..GB_ACID2_FRAMES {
+            olive_ffi::fb_gb_run_frame(core);
+        }
+        let before = fnv1a64(std::slice::from_raw_parts(
+            olive_ffi::fb_gb_framebuffer(core),
+            160 * 144 * 4,
+        ));
+        assert_eq!(
+            olive_ffi::fb_gb_set_dmg_palette(core, paper.as_ptr()),
+            olive_ffi::FbStatus::Ok
+        );
+        olive_ffi::fb_gb_run_frame(core);
+        let px = std::slice::from_raw_parts(olive_ffi::fb_gb_framebuffer(core), 160 * 144 * 4);
+        assert_ne!(fnv1a64(px), before, "the palette changed the picture");
+        for p in px.chunks(4) {
+            assert!(
+                paper.chunks(3).any(|s| s == &p[..3]),
+                "pixel {p:?} isn't one of the four shades"
+            );
+        }
+        olive_ffi::fb_gb_destroy(core);
     }
 }

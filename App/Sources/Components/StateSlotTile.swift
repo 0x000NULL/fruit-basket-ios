@@ -65,6 +65,7 @@ extension Fruit {
         switch self {
         case .strawberry: 240.0 / 160.0 // 3:2
         case .crabapple: 256.0 / 240.0 // 16:15
+        case .olive: 160.0 / 144.0 // 10:9
         }
     }
 }

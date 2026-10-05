@@ -221,6 +221,123 @@ void fb_nes_set_zapper(FbCore *core, bool present, int32_t x, int32_t y, bool tr
  */
 uint32_t fb_nes_set_cheats(FbCore *core, const char *codes_utf8, uint32_t *rejected);
 
+/* ---- v1.1 shared types, from olive-ffi ---- */
+
+/**
+ * CORE-ABI v1.1 `FbDisplayFlags`. cbindgen's ScreamingSnakeCase plus gen-header's `FB_` prefix
+ * spell it `FB_DISPLAY_VARIABLE_SIZE`.
+ */
+typedef enum FbDisplayFlags {
+  /**
+   * The frame size can change between frames (SNES). Never set for Game Boy.
+   */
+  FB_DISPLAY_VARIABLE_SIZE = (1 << 0),
+} FbDisplayFlags;
+
+/**
+ * CORE-ABI v1.1 `FbDisplay`.
+ */
+typedef struct FbDisplay {
+  uint32_t base_width;
+  uint32_t base_height;
+  uint32_t max_width;
+  uint32_t max_height;
+  uint32_t tv_par_num;
+  uint32_t tv_par_den;
+  uint32_t flags;
+} FbDisplay;
+
+/* ---- Olive (Game Boy / Color), from olive-ffi ---- */
+
+uint32_t fb_gb_abi_version(void);
+
+/**
+ * v1.1.
+ */
+uint32_t fb_gb_abi_minor(void);
+
+/**
+ * Create a core from a .gb/.gbc image. `bios` is ignored (no boot ROM is used). Color games
+ * run on a CGB, the rest on a DMG.
+ */
+FbCore *fb_gb_create(const uint8_t *rom,
+                     size_t rom_len,
+                     const uint8_t *_bios,
+                     size_t _bios_len,
+                     FbStatus *out);
+
+void fb_gb_destroy(FbCore *core);
+
+FbInfo fb_gb_info(const FbCore *core);
+
+/**
+ * v1.1. Constant for the core's lifetime: 160x144 base and max, square pixels, fixed size.
+ */
+FbDisplay fb_gb_display(const FbCore *core);
+
+/**
+ * v1.1. Always 160x144. NULL pointers are skipped; a NULL or poisoned core writes 0x0.
+ */
+void fb_gb_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+FbStatus fb_gb_reset(FbCore *core);
+
+FbStatus fb_gb_run_frame(FbCore *core);
+
+/**
+ * 160x144 RGBA8888, row stride 640 bytes, A = 255.
+ */
+const uint8_t *fb_gb_framebuffer(const FbCore *core);
+
+size_t fb_gb_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Port 0 only; other ports are ignored. Bits 8-11 are ignored.
+ */
+void fb_gb_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * The battery save's size: the external RAM, plus the 48-byte clock footer on MBC3 clock carts.
+ */
+size_t fb_gb_sram_size(const FbCore *core);
+
+size_t fb_gb_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * `len` must be the cartridge's save size exactly (`fb_gb_sram_size`).
+ */
+FbStatus fb_gb_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+bool fb_gb_sram_dirty(const FbCore *core);
+
+/**
+ * Olive's own versioned state (`GBCS`, CRC-checked, bincode), without the ROM. Free it with
+ * `fb_gb_buffer_free`.
+ */
+FbStatus fb_gb_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+FbStatus fb_gb_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_gb_buffer_free(uint8_t *ptr, size_t len);
+
+/**
+ * v1.1. The host's local time for the MBC3 clock. Call after create and after every
+ * state_load; the first call after loading a save adds the time since the save was written.
+ * No effect on carts without a clock.
+ */
+void fb_gb_set_rtc(FbCore *core, int64_t local_unix_secs);
+
+/**
+ * v1.1. Four shades for Game Boy (DMG) games, lightest first, 4 x RGB. Applied from the next
+ * run_frame (and to the current frame at once); ignored for Game Boy Color games.
+ */
+FbStatus fb_gb_set_dmg_palette(FbCore *core, const uint8_t *rgb);
+
+/**
+ * v1.1. The cartridge runs with Game Boy Color features (CGB mode).
+ */
+bool fb_gb_is_color(const FbCore *core);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -238,6 +355,11 @@ const char *fbcore_gba_version(void);
  * The linked nes-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_nes_version(void);
+
+/**
+ * The linked olive-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_gb_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

@@ -38,6 +38,12 @@ final class GameSession {
     var notice: String?
     /// The cartridge has battery-backed save memory (a `.sav` is kept).
     let hasBatterySave: Bool
+    /// Olive: the cartridge runs in Game Boy Color mode.
+    let isColor: Bool
+    /// Olive: the DMG palette in use (only meaningful when `paletteApplies`).
+    private(set) var palette: DMGPalette = .peaSoup
+    /// The palette row shows for monochrome Game Boy games only; Color games keep their colours.
+    var paletteApplies: Bool { game.fruit == .olive && !isColor }
     /// Continued from `auto.state` rather than cold-booted.
     let resumed: Bool
     /// NES: keep the rewind ring (Pause › Rewind), ~32 MB of snapshots every 2 frames.
@@ -96,6 +102,7 @@ final class GameSession {
         self.resumed = resumed
         info = core.info
         hasBatterySave = core.sramSize > 0
+        isColor = (core as? OliveCore)?.isColor ?? false
         let audio = AudioOutput()
         self.audio = audio
         loop = EmulationLoop(core: core, audio: audio.ring)
@@ -165,6 +172,27 @@ final class GameSession {
         clock.resume()
         scheduleCoverCapture()
         applyCheats()
+        applyPalette()
+    }
+
+    /// Olive: picks a DMG palette for this game or for every Game Boy game, and repaints now.
+    func setPalette(_ palette: DMGPalette, everyGame: Bool) {
+        DMGPalette.choose(palette, for: game, everyGame: everyGame)
+        applyPalette()
+    }
+
+    /// Hands the current palette choice to the core (loop thread). The core repaints the frame
+    /// at once, so a paused screen shows the new shades straight away.
+    private func applyPalette() {
+        guard paletteApplies else { return }
+        let palette = DMGPalette.current(for: game)
+        self.palette = palette
+        let loop = loop
+        let (w, h) = (info.width, info.height)
+        loop.perform { core in
+            (core as? OliveCore)?.setPalette(palette)
+            loop.frames.publish(core.framebuffer, width: w, height: h)
+        }
     }
 
     /// NES cheat codes from the Game sheet's Settings… (one per line; empty clears).

@@ -476,3 +476,40 @@ in PLAN.md unless marked as a decision.
 
 **Known gaps:** pushed fruit libraries hide the navigation bar, so swipe-back is gone; the
 "‹ Library/Basket" button works.
+
+## 11. Olive (Game Boy / Color), branch `olive`
+
+The phone mocks are the spec: Olive-Play, -Pause, -Library, -Play-Land and -Pause-Land in
+`docs/mocks/mulberry-olive/`. The core is CORE-ABI v1.1. These are the rules that differ from
+or add to the mocks.
+
+- **Scale (2026-10-05):**
+  - Portrait uses the largest integer fit, with no cap: **7×** on an iPhone 15 (373×336 pt),
+    where the mock shows 6×.
+  - Landscape is **7×**, not the mock's 8×. The mock's controls sat 30 pt from the edge,
+    ignoring the cutout inset. With the symmetric inset (§1.3), 8× would put the picture under
+    the A/B box, and Integer mode never lets the controls cover the picture (§4.2, the same
+    ruling as GBA's 6×).
+- **Aspect:** square pixels, a 10:9 picture. There's no TV option. State slots are 10:9.
+- **Controls:**
+  - Portrait has a 156 pt d-pad, A/B 76 pt in a 170 pt box (A upper-right), and Select/Start.
+    No shoulders.
+  - Landscape has a 150 pt d-pad and A/B 72 pt in a 168×160 box, with Pause + Select and
+    Start + FF along the bottom.
+  - Fast-forward 2× is in the top bar and in Pause, as for Strawberry. There's no rewind.
+- **Palette:**
+  - Monochrome games use four shades, lightest first: Pea soup (default) `9BBC0F 8BAC0F 306230
+    0F380F`, Pocket `C4CFA1 8B956D 4D533C 1F1F1F`, Backlight `6FD1B0 3FA588 1E6A5A 0B3B33`,
+    Paper `F0E8D8 B8B0A0 6E685C 181818`.
+  - Pause shows a Palette row ("game boy games only") with "Use for every Game Boy game", and
+    the portrait sheet is 600 pt tall.
+  - Settings picks every game's palette. A game's own choice wins over the every-game one.
+  - Color games keep their own colours: no palette row, and "its own colours" in the facts.
+- **Library:**
+  - Games are labelled GB or GBC from header byte 0x143.
+  - The Olive fruit library has All / Game Boy / Color chips that filter in place, and GB/GBC
+    cartridge labels.
+  - The Olive still-growing tile is gone from the Basket.
+- **Clock:** the cartridge clock (MBC3) follows the device: `set_rtc` runs after create and
+  after every state load.
+- **Audio:** silent until Olive's M5. That's expected.

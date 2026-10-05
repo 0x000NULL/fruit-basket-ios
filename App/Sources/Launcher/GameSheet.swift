@@ -31,10 +31,10 @@ struct GameSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s18) {
                 HStack(alignment: .top, spacing: Spacing.s16) {
-                    CoverView(game: game, image: index.cover(for: game))
+                    CoverView(game: game, image: index.cover(for: game), system: store.systemLabel(game))
                         .frame(width: 112, height: 150)
                     VStack(alignment: .leading, spacing: Spacing.s8) {
-                        Text("\(game.fruit.system) · \(game.fruit.name)")
+                        Text("\(store.systemLabel(game)) · \(game.fruit.name)")
                             .typeStyle(TypeScale.eyebrow)
                             .foregroundStyle(Ink.muted)
                         Text(game.title)
@@ -70,6 +70,18 @@ struct GameSheet: View {
                     FactRow("Play time", RelativeDay.playTime(record.playSeconds))
                     FactRow(label: "File") { Text(breakablePath(game.relativePath)).factData() }
                     FactRow("Controls", "Touch · or a controller when connected")
+                    if game.fruit == .olive {
+                        if store.isColor(game) {
+                            FactRow("Colours", "Game Boy Color · its own colours")
+                        } else {
+                            FactRow(label: "Palette") {
+                                HStack(spacing: Spacing.s8) {
+                                    PaletteSwatch(palette: DMGPalette.current(for: game)).frame(width: 48, height: 14)
+                                    Text(DMGPalette.current(for: game).title).factSentence()
+                                }
+                            }
+                        }
+                    }
                     FactRow(label: "Fruit") {
                         Button {
                             openLibrary(game.fruit)

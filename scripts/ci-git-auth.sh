@@ -4,7 +4,7 @@
 # written to ~/.gitconfig, so the token never persists on the runner.
 #   eval "$(scripts/ci-git-auth.sh)"
 #
-# The rewrite is scoped to the two dependency repos: a blanket github.com/0x000NULL/ rewrite
+# The rewrite is scoped to the core repos: a blanket github.com/0x000NULL/ rewrite
 # would also catch this repo, which the token cannot read. credential.helper is reset so the
 # macOS keychain (unusable from the runner's launchd context: osxkeychain -25308) is skipped.
 set -euo pipefail
@@ -13,7 +13,7 @@ if [[ -z "${FB_DEPS_TOKEN:-}" ]]; then
     exit 1
 fi
 i=0
-for repo in GBA_Emulator crabapple; do
+for repo in GBA_Emulator crabapple olive; do
     echo "export GIT_CONFIG_KEY_$i='url.https://x-access-token:${FB_DEPS_TOKEN}@github.com/0x000NULL/${repo}.insteadOf'"
     echo "export GIT_CONFIG_VALUE_$i='https://github.com/0x000NULL/${repo}'"
     i=$((i + 1))

@@ -5,6 +5,8 @@ import Foundation
 enum Fruit: String, CaseIterable, Identifiable, Sendable {
     case strawberry
     case crabapple
+    /// Game Boy and Game Boy Color (CORE-ABI v1.1, `fb_gb_*`).
+    case olive
 
     var id: String { rawValue }
 
@@ -12,13 +14,24 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: "Strawberry"
         case .crabapple: "Crabapple"
+        case .olive: "Olive"
         }
     }
 
+    /// Console label. Olive games are labelled GB or GBC per game (`Game.systemLabel`).
     var system: String {
         switch self {
         case .strawberry: "GBA"
         case .crabapple: "NES"
+        case .olive: "GB"
+        }
+    }
+
+    /// Every console the fruit plays, for the Basket and First run ("GB · GBC").
+    var consoles: String {
+        switch self {
+        case .olive: "GB · GBC"
+        default: system
         }
     }
 
@@ -27,6 +40,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: 2
         case .crabapple: 7
+        case .olive: 9
         }
     }
 
@@ -34,6 +48,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: ["gba"]
         case .crabapple: ["nes"]
+        case .olive: ["gb", "gbc"]
         }
     }
 
@@ -42,6 +57,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: String(cString: fbcore_gba_version())
         case .crabapple: String(cString: fbcore_nes_version())
+        case .olive: String(cString: fbcore_gb_version())
         }
     }
 
@@ -53,6 +69,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .strawberry: try GBACore(rom: rom)
         case .crabapple: try NESCore(rom: rom)
+        case .olive: try OliveCore(rom: rom)
         }
     }
 }

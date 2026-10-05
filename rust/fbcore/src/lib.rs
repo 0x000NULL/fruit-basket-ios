@@ -1,8 +1,8 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
-//! It depends on the cores' FFI crates (rlibs: `gba-ffi`, `nes-ffi`, and the CORE-ABI v1.1 cores
-//! on their branches) and re-exports them. Their `#[unsafe(no_mangle)] extern "C"` functions
-//! (`fb_<system>_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0) and `olive-ffi` (v1.1) as rlibs and
+//! re-exports them. Their `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`,
+//! `fb_gb_*`) are kept in `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
@@ -11,16 +11,16 @@ use std::ffi::c_char;
 
 pub use gba_ffi;
 pub use nes_ffi;
+pub use olive_ffi;
 
 #[allow(dead_code)] // build.rs writes a version string for every known core, linked or not
 mod versions {
     include!(concat!(env!("OUT_DIR"), "/versions.rs"));
 }
 
-// Every crate defines the shared CORE-ABI types separately; fbcore.h declares them once (the v1.0
-// types from gba-ffi, the v1.1 ones from the first v1.1 core present). These checks make sure
-// all definitions agree, so the single declaration is correct for every set of functions. When
-// pinning a core, add its crate to the lists below.
+// Every crate defines the shared CORE-ABI types separately; fbcore.h declares them once (from
+// gba-ffi for the v1.0 types, from the first v1.1 crate for the v1.1 ones). These checks make
+// sure all definitions agree, so the single declaration is correct for every set of functions.
 macro_rules! assert_v1_types {
     ($($krate:ident),+) => {
         const _: () = {
@@ -41,8 +41,8 @@ macro_rules! assert_v1_types {
     };
 }
 
-/// v1.1 shared types: `FbDisplay` (seven u32) and `FbDisplayFlags`.
-#[allow(unused_macros)] // invoked once a v1.1 core is pinned
+/// v1.1 shared types: `FbDisplay` (seven u32) and `FbDisplayFlags`. Add Mulberry's crate here
+/// when it's pinned; the first crate listed is the one the header takes them from.
 macro_rules! assert_v1_1_types {
     ($($krate:ident),+) => {
         const _: () = {
@@ -56,7 +56,8 @@ macro_rules! assert_v1_1_types {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi);
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi);
+assert_v1_1_types!(olive_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -77,6 +78,12 @@ pub extern "C" fn fbcore_nes_version() -> *const c_char {
     versions::NES_FFI.as_ptr().cast()
 }
 
+/// The linked olive-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_gb_version() -> *const c_char {
+    versions::OLIVE_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,14 +92,15 @@ mod tests {
 
     #[test]
     fn versions_are_c_strings() {
-        let g = unsafe { CStr::from_ptr(fbcore_gba_version()) }
-            .to_str()
-            .unwrap();
-        let n = unsafe { CStr::from_ptr(fbcore_nes_version()) }
-            .to_str()
-            .unwrap();
-        // Both are pinned by git rev, so both carry "+<short sha>".
-        assert!(g.contains('+') && n.contains('+'), "{g} / {n}");
+        for v in [
+            fbcore_gba_version(),
+            fbcore_nes_version(),
+            fbcore_gb_version(),
+        ] {
+            let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
+            // All are pinned by git rev, so all carry "+<short sha>".
+            assert!(s.contains('+'), "{s}");
+        }
     }
 
     #[test]
@@ -101,6 +109,8 @@ mod tests {
         unsafe {
             assert_eq!(gba_ffi::fb_gba_abi_version(), 1);
             assert_eq!(nes_ffi::fb_nes_abi_version(), 1);
+            assert_eq!(olive_ffi::fb_gb_abi_version(), 1);
+            assert_eq!(olive_ffi::fb_gb_abi_minor(), 1);
 
             let mut st = gba_ffi::FbStatus::Ok;
             let g = gba_ffi::fb_gba_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
@@ -124,6 +134,8 @@ mod tests {
             assert!(gba_ffi::fb_gba_framebuffer(ptr::null()).is_null());
             assert_eq!(nes_ffi::fb_nes_sram_size(ptr::null()), 0);
             nes_ffi::fb_nes_destroy(ptr::null_mut());
+            assert!(!olive_ffi::fb_gb_is_color(ptr::null()));
+            olive_ffi::fb_gb_destroy(ptr::null_mut());
         }
     }
 }

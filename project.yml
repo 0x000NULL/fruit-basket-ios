@@ -48,7 +48,8 @@ targets:
           if [ "${CONFIGURATION}" != "Debug" ]; then exit 0; fi
           dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TestROMs"
           mkdir -p "$dest"
-          cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" "$dest/"
+          cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" \
+             "${SRCROOT}/test-roms/gb/dmg-acid2.gb" "${SRCROOT}/test-roms/gb/cgb-acid2.gbc" "$dest/"
     info:
       path: App/Info.plist
       properties:
@@ -89,6 +90,10 @@ targets:
       - path: test-roms/gba/hello.gba
         buildPhase: resources
       - path: test-roms/nes/AccuracyCoin.nes
+        buildPhase: resources
+      - path: test-roms/gb/dmg-acid2.gb
+        buildPhase: resources
+      - path: test-roms/gb/cgb-acid2.gbc
         buildPhase: resources
     dependencies:
       - target: FruitBasket

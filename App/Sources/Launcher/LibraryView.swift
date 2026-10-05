@@ -146,7 +146,7 @@ struct LibraryView: View {
             ForEach(games) { game in
                 Button { sheetGame = game } label: {
                     VStack(alignment: .leading, spacing: Spacing.s8) {
-                        CoverView(game: game, image: index.cover(for: game))
+                        CoverView(game: game, image: index.cover(for: game), system: store.systemLabel(game))
                             .frame(height: 190)
                         Text(game.title)
                             .typeStyle(TypeScale.nameXs)
