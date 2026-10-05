@@ -76,7 +76,7 @@ script.
 8. **Repository secrets** (`0x000NULL/fruit-basket-ios` › Settings › Secrets and variables ›
    Actions):
    - `FB_DEPS_TOKEN` is needed now by CI: a fine-grained PAT, Contents: read on
-     `GBA_Emulator` and `crabapple`.
+     `GBA_Emulator` and `crabapple`, plus `mulberry` once the `mulberry` branch merges.
    - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for the CI workflow, and
      must hold the **Admin** key. For the last one:
      `base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8 -R 0x000NULL/fruit-basket-ios`.
