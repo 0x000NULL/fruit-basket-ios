@@ -2,10 +2,14 @@ import MetalKit
 import SwiftUI
 
 /// The game picture: an MTKView that draws the newest `FrameStore` frame at integer scale
-/// (or Fill), measured in device pixels.
+/// (or Fill), measured in device pixels. The rectangle comes from the display's base size, so
+/// SNES hi-res (512 wide) and interlaced (448 lines) frames fill the same rectangle as 256x224.
 struct GameMetalView: UIViewRepresentable {
     let frames: FrameStore
+    var display: CoreDisplay?
     var mode: ScaleMode = .integer
+    /// Horizontal pixel aspect (Mulberry's 4:3 TV option); 1 is square.
+    var par: Double = 1
     /// Reports the factor actually in use, for "Integer · N×" in Pause.
     var onScale: ((Int) -> Void)?
 
@@ -29,6 +33,8 @@ struct GameMetalView: UIViewRepresentable {
 
     func updateUIView(_ view: MTKView, context: Context) {
         context.coordinator.mode = mode
+        context.coordinator.display = display
+        context.coordinator.par = par
         context.coordinator.onScale = onScale
         context.coordinator.attach(view)
     }
@@ -53,6 +59,8 @@ final class GameRenderer: NSObject, MTKViewDelegate {
     private var lastScale = -1
 
     var mode: ScaleMode = .integer
+    var display: CoreDisplay?
+    var par: Double = 1
     var onScale: ((Int) -> Void)?
 
     init(frames: FrameStore) {
@@ -105,8 +113,11 @@ final class GameRenderer: NSObject, MTKViewDelegate {
         else { return }
 
         if let current {
+            let native = display?.logicalSize(frameWidth: current.width, frameHeight: current.height)
+                ?? (width: current.width, height: current.height)
             let layout = PictureLayout.fit(
-                native: (current.width, current.height),
+                native: native,
+                par: par,
                 in: view.drawableSize,
                 mode: mode
             )

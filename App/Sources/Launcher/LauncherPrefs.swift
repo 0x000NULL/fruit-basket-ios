@@ -42,7 +42,6 @@ struct GrowingFruit: Identifiable, Hashable {
         GrowingFruit(name: "Fig", console: "PS1"),
         GrowingFruit(name: "Starfruit", console: "N64"),
         GrowingFruit(name: "Mangosteen", console: "GameCube"),
-        GrowingFruit(name: "Mulberry", console: "SNES"),
         GrowingFruit(name: "Pear", console: "DS · DSi"),
     ]
 }

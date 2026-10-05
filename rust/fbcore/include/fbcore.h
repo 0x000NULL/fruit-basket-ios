@@ -338,6 +338,95 @@ FbStatus fb_gb_set_dmg_palette(FbCore *core, const uint8_t *rgb);
  */
 bool fb_gb_is_color(const FbCore *core);
 
+/* ---- Mulberry (SNES), from snes-ffi ---- */
+
+uint32_t fb_snes_abi_version(void);
+
+/**
+ * v1.1.
+ */
+uint32_t fb_snes_abi_minor(void);
+
+/**
+ * Create a core from a .sfc/.smc image (a 512-byte copier header is stripped). `bios` is
+ * ignored: no BIOS or firmware is used. The region comes from the header.
+ */
+FbCore *fb_snes_create(const uint8_t *rom,
+                       size_t rom_len,
+                       const uint8_t *_bios,
+                       size_t _bios_len,
+                       FbStatus *out);
+
+void fb_snes_destroy(FbCore *core);
+
+/**
+ * Width and height are the base picture (256x224, 239 for PAL); see `fb_snes_frame_size` for
+ * the frame actually in the buffer.
+ */
+FbInfo fb_snes_info(const FbCore *core);
+
+/**
+ * v1.1. Constant for the core's lifetime: base 256x224 (239 PAL), max 512x478, TV pixel aspect
+ * 8/7, variable size.
+ */
+FbDisplay fb_snes_display(const FbCore *core);
+
+/**
+ * v1.1. The size of the frame `fb_snes_framebuffer` holds: 256 or 512 wide, 224/239 tall,
+ * doubled when interlaced. NULL pointers are skipped; a NULL or poisoned core writes 0x0.
+ */
+void fb_snes_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+FbStatus fb_snes_reset(FbCore *core);
+
+FbStatus fb_snes_run_frame(FbCore *core);
+
+/**
+ * The current frame, RGBA8888, row stride frame width x 4. The pointer is the same for the
+ * core's lifetime (the buffer is 512 x 478 x 4 bytes).
+ */
+const uint8_t *fb_snes_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_snes_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Ports 0 and 1; all twelve bits (X = 10, Y = 11). Other ports are ignored.
+ */
+void fb_snes_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * The battery save's size: the cartridge's SRAM when the header says it has a battery, else 0.
+ */
+size_t fb_snes_sram_size(const FbCore *core);
+
+size_t fb_snes_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * `len` must be the cartridge's save size exactly (`fb_snes_sram_size`).
+ */
+FbStatus fb_snes_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+bool fb_snes_sram_dirty(const FbCore *core);
+
+/**
+ * Mulberry's own versioned state (`SNSS`, CRC-checked, bincode), without the ROM. Free it with
+ * `fb_snes_buffer_free`.
+ */
+FbStatus fb_snes_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+FbStatus fb_snes_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_snes_buffer_free(uint8_t *ptr, size_t len);
+
+/**
+ * v1.1. The cartridge's enhancement chip ("SuperFX", "SA-1", "DSP-1", ...), or "" for none
+ * (and for a NULL or poisoned core). Static; never freed.
+ */
+const char *fb_snes_cart_chip(const FbCore *core);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -360,6 +449,11 @@ const char *fbcore_nes_version(void);
  * The linked olive-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_gb_version(void);
+
+/**
+ * The linked snes-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_snes_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

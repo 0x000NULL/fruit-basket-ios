@@ -8,6 +8,7 @@ Free test ROMs that the Rust and XCTest suites run. No commercial ROMs, ever.
 | `nes/AccuracyCoin.nes` | [100thCoin/AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), commit 673ef55 | MIT (`nes/LICENSE-AccuracyCoin`) |
 | `gb/dmg-acid2.gb` | [mattcurrie/dmg-acid2](https://github.com/mattcurrie/dmg-acid2) v1.0 (source at 8a98ce7) | MIT, © 2020 Matt Currie (`gb/LICENSE-acid2`) |
 | `gb/cgb-acid2.gbc` | [mattcurrie/cgb-acid2](https://github.com/mattcurrie/cgb-acid2) v1.1 (source at 04c6ca4) | MIT, © 2020 Matt Currie (`gb/LICENSE-acid2`) |
+| `snes/hdma-2100-glitch-2ch-0a.sfc` | [undisbeliever/snes-test-roms](https://github.com/undisbeliever/snes-test-roms) INIDISP tests, via the [higan/snes-test-roms](https://gitlab.com/higan/snes-test-roms) mirror (`undisbeliever-inidisp/`, commit 26e8aa9). One of the variants that does not glitch on hardware, so the picture is fixed: "OBJ" over a brick BG | MIT, © 2019 Marcus Rowe (`snes/LICENSE-undisbeliever`) |
 
 The golden framebuffer hashes (FNV-1a 64 over the RGBA8888 bytes after N frames) live in
 `rust/fbcore/tests/golden.rs` and `Tests/FruitBasketTests/CoreTests.swift`, and the two must

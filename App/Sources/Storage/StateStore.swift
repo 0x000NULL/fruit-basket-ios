@@ -145,6 +145,21 @@ enum Thumbnail {
         image(rgba: rgba, width: width, height: height)?.pngData()
     }
 
+    /// Like `png(rgba:width:height:)`, resampled (nearest neighbour) to `size` when it differs.
+    static func png(rgba: Data, width: Int, height: Int, scaledTo size: (width: Int, height: Int)) -> Data? {
+        guard let image = image(rgba: rgba, width: width, height: height) else { return nil }
+        guard size.width != width || size.height != height, let cg = image.cgImage else { return image.pngData() }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size.width, height: size.height), format: format)
+        return renderer.pngData { context in
+            context.cgContext.interpolationQuality = .none
+            context.cgContext.translateBy(x: 0, y: CGFloat(size.height))
+            context.cgContext.scaleBy(x: 1, y: -1)
+            context.cgContext.draw(cg, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        }
+    }
+
     static func image(rgba: Data, width: Int, height: Int) -> UIImage? {
         guard rgba.count >= width * height * 4,
               let provider = CGDataProvider(data: rgba as CFData),

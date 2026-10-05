@@ -18,6 +18,7 @@ dependencies = [
  "gba-ffi",
  "nes-ffi",
  "olive-ffi",
+ "snes-ffi",
 ]
 
 [[package]]
@@ -117,6 +118,23 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "snes-core"
+version = "0.1.0"
+source = "git+https://github.com/0x000NULL/mulberry?rev=44753ef5ed51c3cd0ff315e498b717b92be0dfcf#44753ef5ed51c3cd0ff315e498b717b92be0dfcf"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "snes-ffi"
+version = "0.1.0"
+source = "git+https://github.com/0x000NULL/mulberry?rev=44753ef5ed51c3cd0ff315e498b717b92be0dfcf#44753ef5ed51c3cd0ff315e498b717b92be0dfcf"
+dependencies = [
+ "snes-core",
 ]
 
 [[package]]

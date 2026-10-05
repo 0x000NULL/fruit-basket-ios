@@ -36,7 +36,7 @@ final class GameSession {
     }
     /// A one-line notice over the game ("State 2 couldn't be loaded").
     var notice: String?
-    /// The cartridge has battery-backed save memory (a `.sav` is kept).
+    /// The cartridge has battery-backed save memory (a `.sav` / `.srm` is kept).
     let hasBatterySave: Bool
     /// Olive: the cartridge runs in Game Boy Color mode.
     let isColor: Bool
@@ -44,6 +44,24 @@ final class GameSession {
     private(set) var palette: DMGPalette = .peaSoup
     /// The palette row shows for monochrome Game Boy games only; Color games keep their colours.
     var paletteApplies: Bool { game.fruit == .olive && !isColor }
+    /// Mulberry: the cartridge's enhancement chip ("SuperFX", "SA-1", ...), "" for none.
+    let cartChip: String
+    /// The core's picture geometry (fixed for v1.0 cores).
+    let display: CoreDisplay
+    /// Mulberry: 8:7 square pixels or 4:3 TV (Settings default, changeable in Pause).
+    var aspect: PixelAspect = .square {
+        didSet { UserDefaults.standard.set(aspect.rawValue, forKey: PixelAspect.defaultsKey) }
+    }
+    /// The Aspect control shows for cores whose pixels aren't square on a TV.
+    var aspectApplies: Bool { display.tvParNum != display.tvParDen }
+    /// Pause's `[CHIP] · battery save` line (Mulberry-Desk-Pause), "no battery save" when
+    /// there's neither.
+    var cartridgeLine: String { Self.cartridgeLine(chip: cartChip, batterySave: hasBatterySave) }
+
+    static func cartridgeLine(chip: String, batterySave: Bool) -> String {
+        let parts = [chip.isEmpty ? nil : chip, batterySave ? "battery save" : nil].compactMap { $0 }
+        return parts.isEmpty ? "no battery save" : parts.joined(separator: " · ")
+    }
     /// Continued from `auto.state` rather than cold-booted.
     let resumed: Bool
     /// NES: keep the rewind ring (Pause › Rewind), ~32 MB of snapshots every 2 frames.
@@ -103,6 +121,8 @@ final class GameSession {
         info = core.info
         hasBatterySave = core.sramSize > 0
         isColor = (core as? OliveCore)?.isColor ?? false
+        cartChip = (core as? MulberryCore)?.cartChip ?? ""
+        display = core.display
         let audio = AudioOutput()
         self.audio = audio
         loop = EmulationLoop(core: core, audio: audio.ring)
@@ -114,6 +134,7 @@ final class GameSession {
         mode = ScaleMode(rawValue: defaults.string(forKey: LauncherPrefs.scaleModeKey(game)) ?? "")
             ?? ScaleMode(rawValue: defaults.string(forKey: DefaultsKey.scaleMode) ?? "")
             ?? .integer
+        aspect = PixelAspect.current(defaults: defaults)
         if game.fruit == .crabapple {
             var t: InputMask = []
             if defaults.object(forKey: DefaultsKey.turboA) as? Bool ?? true { t.insert(.a) } // A on, as in the mockup
@@ -188,10 +209,9 @@ final class GameSession {
         let palette = DMGPalette.current(for: game)
         self.palette = palette
         let loop = loop
-        let (w, h) = (info.width, info.height)
         loop.perform { core in
             (core as? OliveCore)?.setPalette(palette)
-            loop.frames.publish(core.framebuffer, width: w, height: h)
+            core.publishFrame(to: loop.frames)
         }
     }
 
@@ -231,13 +251,16 @@ final class GameSession {
     private func scheduleCoverCapture() {
         guard let index, !index.hasCover(sha1: romSHA1) else { return }
         let sha1 = romSHA1
-        let (w, h) = (info.width, info.height)
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             guard let self, !self.paused else { return }
             self.loop.perform { core in
+                let (w, h) = core.frameSize
+                // Hi-res / interlaced SNES frames are stored at their base shape, so a cover
+                // isn't a squashed or cropped strip.
+                let logical = core.display.logicalSize(frameWidth: w, frameHeight: h)
                 let pixels = core.framebufferData()
                 DispatchQueue.global(qos: .utility).async {
-                    guard let png = Thumbnail.png(rgba: pixels, width: w, height: h) else { return }
+                    guard let png = Thumbnail.png(rgba: pixels, width: w, height: h, scaledTo: logical) else { return }
                     DispatchQueue.main.async { index.saveCover(png, sha1: sha1) }
                 }
             }
@@ -307,10 +330,10 @@ final class GameSession {
     /// files are kept until the toast goes away, so Undo can put them back.
     func saveState(slot: Int) {
         let states = states
-        let (w, h) = (info.width, info.height)
         loop.perform { [weak self] core in
             do {
                 let state = try core.saveState()
+                let (w, h) = core.frameSize
                 let pixels = core.framebufferData()
                 DispatchQueue.global(qos: .userInitiated).async {
                     let image = Thumbnail.image(rgba: pixels, width: w, height: h)
@@ -348,14 +371,13 @@ final class GameSession {
             return
         }
         let loop = loop
-        let (w, h) = (info.width, info.height)
         loop.perform { [weak self] core in
             do {
                 try core.loadState(data)
                 loop.clearRewindOnLoopThread() // the ring's past belongs to the old timeline
                 core.setInput(port: 0, mask: [])
                 try core.runFrame()
-                loop.frames.publish(core.framebuffer, width: w, height: h)
+                core.publishFrame(to: loop.frames)
             } catch {
                 DispatchQueue.main.async { self?.notice = "State \(slot) couldn't be loaded" }
             }

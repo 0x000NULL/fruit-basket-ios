@@ -64,7 +64,7 @@ final class ScreenshotTour: XCTestCase {
         shot("12d-xxxl-pause-scrolled")
     }
 
-    /// Olive (Game Boy / Color, branch `olive`): play, Pause with the palette row, a palette
+    /// Olive (Game Boy / Color): play, Pause with the palette row, a palette
     /// change, landscape, the Color game, and the fruit library with its GB / Color chips.
     func testOliveTour() throws {
         launch(seed: true)
@@ -117,6 +117,62 @@ final class ScreenshotTour: XCTestCase {
         tap("basket.fruit.olive", expecting: "fruitLibrary.back")
         settle(0.5)
         shot("20i-olive-library")
+    }
+
+    /// Mulberry (SNES): play, Pause with Aspect and the cartridge line, the
+    /// 4:3 TV aspect, landscape, the fruit library and the Settings aspect.
+    func testMulberryTour() throws {
+        launch(seed: true)
+        XCTAssertTrue(waitForHittable(element("library.cover.hello")), "Library is up")
+
+        let cover = element("library.cover.hdma-2100-glitch-2ch-0a")
+        for _ in 0..<3 where !cover.isHittable { app.swipeUp() }
+        tap("library.cover.hdma-2100-glitch-2ch-0a", expecting: "game.continue")
+        settle(0.5)
+        shot("30a-mulberry-game-sheet")
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.x").waitForExistence(timeout: timeout), "X is on the overlay")
+        XCTAssertTrue(element("overlay.y").exists, "Y is on the overlay")
+        settle(2)
+        shot("30b-mulberry-portrait")
+
+        tap("play.pause", expecting: "pause.cartridge")
+        settle(0.7)
+        shot("30c-mulberry-pause")
+        let tv = app.buttons["4:3 · TV"].firstMatch
+        XCTAssertTrue(waitForHittable(tv), "Aspect › 4:3 · TV")
+        tv.tap()
+        settle(0.5)
+        tap("pause.resume", expecting: "play.pause")
+        settle(1.5)
+        shot("30d-mulberry-portrait-tv")
+
+        tap("play.pause", expecting: "pause.resume")
+        let square = app.buttons["8:7"].firstMatch
+        XCTAssertTrue(waitForHittable(square), "Aspect › 8:7")
+        square.tap()
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("30e-mulberry-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.7)
+        shot("30f-mulberry-pause-landscape")
+        quitToLibrary()
+
+        tap("tab.basket", expecting: "basket.fruit.mulberry")
+        tap("basket.fruit.mulberry", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("30g-mulberry-library")
+        tap("fruitLibrary.back", expecting: "tab.settings")
+
+        tap("tab.settings", expecting: "settings.appearance")
+        let aspect = app.buttons["4:3 · TV"].firstMatch
+        for _ in 0..<3 where !aspect.isHittable { app.swipeUp() }
+        settle(0.5)
+        shot("30h-mulberry-settings-aspect")
     }
 
     /// First run: no games yet.
@@ -237,7 +293,21 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ identifier: String, expecting next: String, retry: Bool = true,
                      file: StaticString = #filePath, line: UInt = #line) {
         let target = element(identifier)
-        XCTAssertTrue(waitForHittable(target), "\(identifier) never became hittable", file: file, line: line)
+        if !waitForHittable(target) {
+            // Record the state at the moment of failure; the hierarchy XCTest attaches later is
+            // taken after teardown has turned the device back to portrait.
+            let matches = app.descendants(matching: .any).matching(identifier: identifier)
+            let detail = "orientation \(XCUIDevice.shared.orientation.rawValue), window \(app.windows.firstMatch.frame), "
+                + "matches \(matches.count), exists \(target.exists), frame \(target.exists ? "\(target.frame)" : "-"), "
+                + "alerts \(app.alerts.count), sheets \(app.sheets.count)"
+            let attachment = XCTAttachment(string: detail + "\n\n" + app.debugDescription)
+            attachment.name = "not hittable: \(identifier)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            add(XCTAttachment(screenshot: app.screenshot()))
+            XCTFail("\(identifier) never became hittable (\(detail))", file: file, line: line)
+            return
+        }
         target.tap()
         let result = element(next)
         if retry, !result.waitForExistence(timeout: 2), target.exists, target.isHittable {

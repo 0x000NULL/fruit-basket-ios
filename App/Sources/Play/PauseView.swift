@@ -49,6 +49,8 @@ struct PauseView: View {
             slotGrid(columns: 4)
             if session.paletteApplies { paletteRow(swatchHeight: 22) }
             screenControl(height: Control.c40)
+            if session.aspectApplies { aspectControl(height: Control.c40) }
+            if fruit == .mulberry { cartridgeRow }
             footer
         }
         .padding(.horizontal, Spacing.s16)
@@ -70,6 +72,8 @@ struct PauseView: View {
                     slotGrid(columns: 2)
                     if session.paletteApplies { paletteRow(swatchHeight: 16) }
                     screenControl(height: Control.c36)
+                    if session.aspectApplies { aspectControl(height: Control.c36) }
+                    if fruit == .mulberry { cartridgeRow }
                     footer
                 }
             }
@@ -115,7 +119,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive:
+        case .strawberry, .olive, .mulberry:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -206,15 +210,40 @@ struct PauseView: View {
         .accessibilityIdentifier("pause.screen")
     }
 
+    /// Mulberry-Pause: Aspect, 8:7 (square pixels) or 4:3 · TV. Changes the Settings default too.
+    private func aspectControl(height: CGFloat) -> some View {
+        SegmentedControl(
+            options: PixelAspect.allCases.map { (value: $0, title: $0.title) },
+            selection: Binding(get: { session.aspect }, set: { session.aspect = $0 }),
+            height: height,
+            onShelf: true
+        )
+        .accessibilityIdentifier("pause.aspect")
+    }
+
+    /// Mulberry-Desk-Pause: "Cartridge  [CHIP] · battery save".
+    private var cartridgeRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Cartridge").typeStyle(TypeScale.eyebrow).foregroundStyle(Ink.shelfMuted)
+            Spacer()
+            Text(session.cartridgeLine).typeStyle(TypeScale.dataS).foregroundStyle(Ink.shelfInk)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pause.cartridge")
+    }
+
     private var footer: some View {
         HStack {
             Button("Quit to library", action: quit)
                 .buttonStyle(LinkButtonStyle(onShelf: true))
                 .accessibilityIdentifier("pause.quit")
             Spacer()
-            Text(session.info.width > 0 && session.hasBatterySave ? ".sav written" : "no battery save")
-                .typeStyle(TypeScale.dataS)
-                .foregroundStyle(Ink.shelfMuted)
+            // Mulberry's Cartridge row already says "no battery save"; don't repeat it here.
+            if session.hasBatterySave || fruit != .mulberry {
+                Text(session.info.width > 0 && session.hasBatterySave ? ".\(fruit.saveExtension) written" : "no battery save")
+                    .typeStyle(TypeScale.dataS)
+                    .foregroundStyle(Ink.shelfMuted)
+            }
         }
     }
 

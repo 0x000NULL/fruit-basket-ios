@@ -9,8 +9,8 @@ struct Game: Identifiable, Hashable, Sendable {
 
     var id: URL { url }
     var title: String { url.deletingPathExtension().lastPathComponent }
-    /// `.sav` beside the ROM (UI-SPEC §6).
-    var saveURL: URL { url.deletingPathExtension().appendingPathExtension("sav") }
+    /// The battery save beside the ROM (UI-SPEC §6): `.sav`, or `.srm` for Mulberry.
+    var saveURL: URL { url.deletingPathExtension().appendingPathExtension(fruit.saveExtension) }
     /// Documents-relative path, shown in the Game sheet and used to key the library index:
     /// "Strawberry/games/advance-wars.gba".
     var relativePath: String { "\(fruit.name)/games/\(url.lastPathComponent)" }
@@ -74,7 +74,7 @@ final class GameStore {
     }
 
     /// Copies picked files into the matching fruit's games/ folder, by extension. A .zip is
-    /// unpacked app-side and its first .gba/.nes entry imported (UI-SPEC 6). A clashing name
+    /// unpacked app-side and its first ROM entry (.gba/.nes/.sfc/.smc) imported (UI-SPEC 6). A clashing name
     /// gets " 2", " 3"... Anything else is skipped and reported.
     @discardableResult
     func importFiles(_ urls: [URL]) -> ImportResult {
@@ -100,7 +100,7 @@ final class GameStore {
         return result
     }
 
-    /// The first .gba/.nes entry of a zip (macOS resource forks skipped), written under its own
+    /// The first ROM entry of a zip (macOS resource forks skipped), written under its own
     /// file name. Returns nil when the zip holds no game.
     private func importZip(_ src: URL) throws -> String? {
         let zip = try ZipReader(data: Data(contentsOf: src, options: .mappedIfSafe))

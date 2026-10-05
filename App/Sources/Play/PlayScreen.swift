@@ -46,7 +46,12 @@ struct PlayScreen: View {
             ZStack(alignment: .topLeading) {
                 Self.ground
 
-                GameMetalView(frames: session.loop.frames, mode: session.mode) { session.reportScale($0) }
+                GameMetalView(
+                    frames: session.loop.frames,
+                    display: session.display,
+                    mode: session.mode,
+                    par: session.aspect.par(for: session.display)
+                ) { session.reportScale($0) }
                     .frame(width: region.width, height: region.height)
                     .position(x: region.midX, y: region.midY)
                     .accessibilityLabel("\(session.game.title), game screen")
@@ -110,8 +115,9 @@ struct PlayScreen: View {
         // Portrait Pause: the bottom sheet (UI-SPEC 4.3).
         .fbSheet(
             isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
-            // Olive-Pause is taller (600 pt) for the palette row; it scrolls if text is large.
-            heights: [session.paletteApplies ? 600 : 520],
+            // Olive-Pause (palette row) and Mulberry-Pause (Aspect and Cartridge rows) are
+            // taller, 600 pt; they scroll if text is large.
+            heights: [session.paletteApplies || session.game.fruit == .mulberry ? 600 : 520],
             showsClose: false,
             onShelf: true
         ) {
@@ -224,7 +230,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive:
+            case .strawberry, .olive, .mulberry:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

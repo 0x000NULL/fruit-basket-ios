@@ -477,7 +477,7 @@ in PLAN.md unless marked as a decision.
 **Known gaps:** pushed fruit libraries hide the navigation bar, so swipe-back is gone; the
 "‹ Library/Basket" button works.
 
-## 11. Olive (Game Boy / Color), branch `olive`
+## 11. Olive (Game Boy / Color)
 
 The phone mocks are the spec: Olive-Play, -Pause, -Library, -Play-Land and -Pause-Land in
 `docs/mocks/mulberry-olive/`. The core is CORE-ABI v1.1. These are the rules that differ from
@@ -513,3 +513,45 @@ or add to the mocks.
 - **Clock:** the cartridge clock (MBC3) follows the device: `set_rtc` runs after create and
   after every state load.
 - **Audio:** silent until Olive's M5. That's expected.
+
+## 12. Mulberry (Super Nintendo)
+
+The phone mocks are the spec: Mulberry-Play, -Pause, -Library, -Play-Land and -Pause-Land in
+`docs/mocks/mulberry-olive/`, plus Mulberry-Desk-Pause for the cartridge line. The core is
+CORE-ABI v1.1 with a variable frame size. These are the rules that differ from or add to the
+mocks.
+
+- **Picture:**
+  - The rectangle comes from the base size, 256×224 (239 with overscan). Hi-res (512 wide)
+    and interlaced (448/478 lines) frames are drawn into the same rectangle, so a game that
+    switches modes doesn't jump or rescale. The core packs each frame at its own width in one
+    stable 512×478 buffer.
+  - Covers taken from a hi-res frame are resampled to the base shape. State thumbnails are
+    shown at 8:7 whatever the frame size.
+- **Scale:** largest integer fit, uncapped, and Integer mode never lets the controls cover
+  the picture (§4.2). On an iPhone 15:
+  - Portrait is **4×**, as the mock shows.
+  - Landscape is **4×**, not the mock's 5×. 5× is 1280 px (427 pt) wide, and the face
+    diamond inside the symmetric inset (§1.3) leaves 398 pt between it and the d-pad; the
+    height (372 pt above the home indicator) is also a few points short of 5×'s 373.
+    A Pro Max gets more height, but the width limit is the same.
+- **Aspect:** "8:7" (square pixels) is the default. "4:3 · TV" stretches the width by the
+  core's `tv_par` (8/7) and keeps a whole-number vertical scale; the width is rounded to whole
+  device pixels (4× is 1170×896 px). The result is 64:49 (≈1.31), not exactly 4:3: "4:3" is
+  the nominal TV shape, and 224 visible lines are less than the full raster. Pause has the mock's Aspect row; Settings › Super Nintendo
+  aspect sets the same preference.
+- **Controls:**
+  - Portrait has L/R 112×44 above the pads, a 156 pt d-pad, and the four faces at 60 pt in a
+    184 pt diamond: X north, A east, B south, Y west. Select/Start are centred below.
+  - Landscape has Pause + FF top left, L/R 136×44 below them, a 140 pt d-pad, the faces at
+    52 pt in a 168 pt diamond, and Select/Start in the bottom corners, all inside the
+    symmetric inset (the mock's 30–52 pt edges ignored the cutout).
+  - Fast-forward 2× is in the top bar and in Pause, as for Strawberry. There's no rewind.
+  - Controllers map by position, Nintendo layout: north → X, west → Y (CORE-ABI v1.1 bits
+    10/11). v1.0 cores ignore those bits.
+- **Cartridge line:** Pause shows "Cartridge" with `[CHIP] · battery save` from `cart_chip`
+  ("SuperFX", "SA-1", "DSP-1", …), just the chip, just "battery save", or "no battery save".
+  The portrait Pause sheet is 600 pt tall for the Aspect and Cartridge rows.
+- **Files:** `.sfc` and `.smc`, loose or inside a zip. Copier headers are stripped by the core.
+  Battery saves sit beside the game as `.srm` (named app-side); other fruits keep `.sav`.
+- **Library:** No. 8, "SNES". The Mulberry still-growing tile is gone from the Basket.

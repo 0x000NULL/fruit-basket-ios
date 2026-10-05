@@ -2,7 +2,7 @@ import FBCore
 import XCTest
 @testable import FruitBasket
 
-/// Both cores through the Swift `FruitCore` layer, on the simulator, against the free ROMs in
+/// Every core through the Swift `FruitCore` layer, on the simulator, against the free ROMs in
 /// test-roms/. The golden hashes must equal those in rust/fbcore/tests/golden.rs.
 final class CoreTests: XCTestCase {
     static let gbaHelloFrames = 120
@@ -13,6 +13,8 @@ final class CoreTests: XCTestCase {
     static let gbAcid2Frames = 120
     static let gbDmgAcid2Hash: UInt64 = 0x1dac_1c5c_9f6a_5e95
     static let gbCgbAcid2Hash: UInt64 = 0x71a4_a863_fe5b_cde0
+    static let snesInidispFrames = 120
+    static let snesInidispHash: UInt64 = 0xdea0_5beb_39c0_2aa9
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -36,6 +38,9 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_gb_abi_version(), 1)
         XCTAssertEqual(fb_gb_abi_minor(), 1, "Olive is a CORE-ABI v1.1 core")
         XCTAssertTrue(Fruit.olive.coreVersion.contains("+"), Fruit.olive.coreVersion)
+        XCTAssertEqual(fb_snes_abi_version(), 1)
+        XCTAssertEqual(fb_snes_abi_minor(), 1)
+        XCTAssertTrue(Fruit.mulberry.coreVersion.contains("+"), Fruit.mulberry.coreVersion)
     }
 
     func testGBAHelloFramebufferHash() throws {
@@ -58,19 +63,48 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(hash(core), Self.nesAccuracyCoinHash, String(format: "got %016llx", hash(core)))
     }
 
-    /// CORE-ABI test 3: about 48000 frames of audio per emulated second (±2%).
+    /// Mulberry: the INIDISP test's fixed picture, at the base size, packed at 256 wide.
+    func testSNESInidispFramebufferHash() throws {
+        let core = try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc"))
+        XCTAssertEqual(core.info.width, 256)
+        XCTAssertEqual(core.info.height, 224)
+        XCTAssertEqual(core.info.fpsNum, 39_375_000)
+        XCTAssertEqual(core.info.fpsDen, 655_171)
+        XCTAssertEqual(core.info.sampleRate, 48_000)
+        XCTAssertEqual(core.info.ports, 2)
+        XCTAssertEqual(core.display.baseWidth, 256)
+        XCTAssertEqual(core.display.baseHeight, 224)
+        XCTAssertEqual(core.display.maxWidth, 512)
+        XCTAssertEqual(core.display.maxHeight, 478)
+        XCTAssertEqual(core.display.tvParNum, 8)
+        XCTAssertEqual(core.display.tvParDen, 7)
+        XCTAssertTrue(core.display.variableSize)
+        XCTAssertEqual(core.cartChip, "")
+        try run(core, frames: Self.snesInidispFrames)
+        XCTAssertEqual(core.frameSize.width, 256)
+        XCTAssertEqual(core.frameSize.height, 224)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.snesInidispHash, String(format: "got %016llx", hash(core)))
+    }
+
+    /// CORE-ABI test 3: about 48000 frames of audio per emulated second (±2%), measured after a
+    /// warm-up: on the INIDISP ROM Mulberry emits ~1200 frames per frame for its first four
+    /// frames after boot (steady state ~799; the burst depends on the ROM), which alone puts a
+    /// 60-frame window 3% high.
     func testAudioIs48kPerEmulatedSecond() throws {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
-                     try NESCore(rom: rom("AccuracyCoin", "nes"))] {
-            let frames = 60
+                     try NESCore(rom: rom("AccuracyCoin", "nes")),
+                     try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc"))] {
+            let warmUp = 10
+            let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
             defer { buffer.deallocate() }
             var total = 0
-            for _ in 0..<frames {
+            for i in 0..<(warmUp + frames) {
                 try core.runFrame()
                 while true {
                     let n = core.readAudio(into: buffer, maxFrames: 1024)
-                    total += n
+                    if i >= warmUp { total += n }
                     if n < 1024 { break }
                 }
             }
@@ -82,7 +116,8 @@ final class CoreTests: XCTestCase {
     /// CORE-ABI test 4, through Swift: save, run, hash; load, run, same hash.
     func testStateRoundTrip() throws {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
-                     try NESCore(rom: rom("AccuracyCoin", "nes"))] {
+                     try NESCore(rom: rom("AccuracyCoin", "nes")),
+                     try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -145,12 +180,13 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try GBACore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try NESCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try OliveCore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
+        XCTAssertThrowsError(try MulberryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 
     private func assertOpaque(_ core: any FruitCore, file: StaticString = #filePath, line: UInt = #line) {
         let px = UnsafeBufferPointer(start: core.framebuffer, count: core.framebufferByteCount)
-        XCTAssertEqual(px.count, core.info.width * core.info.height * 4, file: file, line: line)
+        XCTAssertEqual(px.count, core.frameSize.width * core.frameSize.height * 4, file: file, line: line)
         XCTAssertTrue(stride(from: 3, to: px.count, by: 4).allSatisfy { px[$0] == 255 }, "alpha", file: file, line: line)
     }
 }

@@ -136,7 +136,7 @@ struct FruitLibraryView: View {
             if fruit == .olive {
                 FactRow("Palette", store.isColor(game) ? "Color game · its own colours" : DMGPalette.current(for: game).title, onShelf: true)
             }
-            FactRow("Saves", "Written beside the game as .sav.", onShelf: true)
+            FactRow("Saves", "Battery saves sit beside the game as .\(fruit.saveExtension).", onShelf: true)
             HStack(spacing: Spacing.s10) {
                 Button(record.lastPlayed == nil ? "Play" : "Continue") { launcher.play(game) }
                     .buttonStyle(PrimaryButtonStyle(onShelf: true))
@@ -156,8 +156,8 @@ struct FruitLibraryView: View {
             }
             FactRow("Games", "\(fruit.name)/games · empty", onShelf: true)
             FactRow("System program", fruit == .strawberry ? "Not needed — built-in BIOS" : "Not needed", onShelf: true)
-            FactRow("Saves", "Written beside the game as .sav.", onShelf: true)
-            Text("Add .\(fruit.romExtensions[0]) files from Files, or drop them into Fruit Basket › \(fruit.name) › games.")
+            FactRow("Saves", "Battery saves sit beside the game as .\(fruit.saveExtension).", onShelf: true)
+            Text("Add .\(fruit.romExtensions.joined(separator: " or .")) files from Files, or drop them into Fruit Basket › \(fruit.name) › games.")
                 .typeStyle(TypeScale.bodyS).foregroundStyle(Ink.shelfMuted)
         }
     }
