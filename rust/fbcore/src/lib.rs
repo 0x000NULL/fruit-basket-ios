@@ -11,6 +11,7 @@ use std::ffi::c_char;
 
 pub use gba_ffi;
 pub use nes_ffi;
+pub use snes_ffi;
 
 #[allow(dead_code)] // build.rs writes a version string for every known core, linked or not
 mod versions {
@@ -42,7 +43,7 @@ macro_rules! assert_v1_types {
 }
 
 /// v1.1 shared types: `FbDisplay` (seven u32) and `FbDisplayFlags`.
-#[allow(unused_macros)] // invoked once a v1.1 core is pinned
+#[allow(unused_macros)] // unused on branches without a v1.1 core
 macro_rules! assert_v1_1_types {
     ($($krate:ident),+) => {
         const _: () = {
@@ -56,7 +57,8 @@ macro_rules! assert_v1_1_types {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi);
+assert_v1_types!(gba_ffi, nes_ffi, snes_ffi);
+assert_v1_1_types!(snes_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -77,6 +79,12 @@ pub extern "C" fn fbcore_nes_version() -> *const c_char {
     versions::NES_FFI.as_ptr().cast()
 }
 
+/// The linked snes-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_snes_version() -> *const c_char {
+    versions::SNES_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,8 +99,20 @@ mod tests {
         let n = unsafe { CStr::from_ptr(fbcore_nes_version()) }
             .to_str()
             .unwrap();
-        // Both are pinned by git rev, so both carry "+<short sha>".
-        assert!(g.contains('+') && n.contains('+'), "{g} / {n}");
+        let s = unsafe { CStr::from_ptr(fbcore_snes_version()) }
+            .to_str()
+            .unwrap();
+        // All are pinned by git rev, so all carry "+<short sha>".
+        assert!(
+            g.contains('+') && n.contains('+') && s.contains('+'),
+            "{g} / {n} / {s}"
+        );
+    }
+
+    #[test]
+    fn snes_is_v1_1() {
+        assert_eq!(snes_ffi::fb_snes_abi_version(), 1);
+        assert_eq!(snes_ffi::fb_snes_abi_minor(), 1);
     }
 
     #[test]
@@ -124,6 +144,15 @@ mod tests {
             assert!(gba_ffi::fb_gba_framebuffer(ptr::null()).is_null());
             assert_eq!(nes_ffi::fb_nes_sram_size(ptr::null()), 0);
             nes_ffi::fb_nes_destroy(ptr::null_mut());
+            assert!(
+                CStr::from_ptr(snes_ffi::fb_snes_cart_chip(ptr::null()))
+                    .to_bytes()
+                    .is_empty()
+            );
+            let (mut w, mut h) = (1, 1);
+            snes_ffi::fb_snes_frame_size(ptr::null(), &mut w, &mut h);
+            assert_eq!((w, h), (0, 0));
+            snes_ffi::fb_snes_destroy(ptr::null_mut());
         }
     }
 }

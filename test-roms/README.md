@@ -6,6 +6,7 @@ Free test ROMs that the Rust and XCTest suites run. No commercial ROMs, ever.
 |---|---|---|
 | `gba/hello.gba` (+ `hello.asm`) | [jsmolka/gba-tests](https://github.com/jsmolka/gba-tests) `ppu/hello`, commit a7113b6 | MIT (`gba/LICENSE-gba-tests`) |
 | `nes/AccuracyCoin.nes` | [100thCoin/AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), commit 673ef55 | MIT (`nes/LICENSE-AccuracyCoin`) |
+| `snes/hdma-2100-glitch-2ch-0a.sfc` | [undisbeliever/snes-test-roms](https://github.com/undisbeliever/snes-test-roms) INIDISP tests, via the [higan/snes-test-roms](https://gitlab.com/higan/snes-test-roms) mirror (`undisbeliever-inidisp/`, commit 26e8aa9). One of the variants that does not glitch on hardware, so the picture is fixed: "OBJ" over a brick BG | MIT, © 2019 Marcus Rowe (`snes/LICENSE-undisbeliever`) |
 
 The golden framebuffer hashes (FNV-1a 64 over the RGBA8888 bytes after N frames) live in
 `rust/fbcore/tests/golden.rs` and `Tests/FruitBasketTests/CoreTests.swift`, and the two must

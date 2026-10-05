@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{gba_ffi, nes_ffi};
+use fbcore::{gba_ffi, nes_ffi, snes_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -77,5 +77,46 @@ fn nes_accuracycoin_framebuffer_hash() {
         );
         assert!(distinct > 1, "the ROM drew something");
         assert_eq!(hash, NES_ACCURACYCOIN_HASH, "got {hash:#018x}");
+    }
+}
+
+pub const SNES_INIDISP_FRAMES: usize = 120;
+pub const SNES_INIDISP_HASH: u64 = 0xdea0_5beb_39c0_2aa9;
+
+/// SNES frames are packed at `fb_snes_frame_size` (here the base 256x224), not the 512x478
+/// buffer, so the hash covers exactly the frame the app draws.
+#[test]
+fn snes_inidisp_framebuffer_hash() {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/snes/hdma-2100-glitch-2ch-0a.sfc"
+    ))
+    .unwrap();
+    unsafe {
+        let mut st = snes_ffi::FbStatus::ErrPanic;
+        let core = snes_ffi::fb_snes_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        for _ in 0..SNES_INIDISP_FRAMES {
+            assert_eq!(snes_ffi::fb_snes_run_frame(core), snes_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0, 0);
+        snes_ffi::fb_snes_frame_size(core, &mut w, &mut h);
+        assert_eq!((w, h), (256, 224));
+        let len = (w * h * 4) as usize;
+        let px = std::slice::from_raw_parts(snes_ffi::fb_snes_framebuffer(core), len);
+        let hash = fnv1a64(px);
+        let distinct = px
+            .chunks(4)
+            .map(|p| u32::from_le_bytes(p.try_into().unwrap()))
+            .collect::<std::collections::HashSet<_>>()
+            .len();
+        let chip = std::ffi::CStr::from_ptr(snes_ffi::fb_snes_cart_chip(core)).to_owned();
+        snes_ffi::fb_snes_destroy(core);
+        eprintln!(
+            "hdma-2100-glitch-2ch-0a.sfc after {SNES_INIDISP_FRAMES} frames: {hash:#018x} ({distinct} colours)"
+        );
+        assert!(distinct > 1, "the ROM drew something");
+        assert!(chip.is_empty(), "no coprocessor: {chip:?}");
+        assert_eq!(hash, SNES_INIDISP_HASH, "got {hash:#018x}");
     }
 }
