@@ -500,7 +500,8 @@ mocks. (Numbered 12 so it doesn't collide with Olive's 11 when both branches lan
     A Pro Max gets more height, but the width limit is the same.
 - **Aspect:** "8:7" (square pixels) is the default. "4:3 · TV" stretches the width by the
   core's `tv_par` (8/7) and keeps a whole-number vertical scale; the width is rounded to whole
-  device pixels (4× is 1170×896 px). Pause has the mock's Aspect row; Settings › Super Nintendo
+  device pixels (4× is 1170×896 px). The result is 64:49 (≈1.31), not exactly 4:3: "4:3" is
+  the nominal TV shape, and 224 visible lines are less than the full raster. Pause has the mock's Aspect row; Settings › Super Nintendo
   aspect sets the same preference.
 - **Controls:**
   - Portrait has L/R 112×44 above the pads, a 156 pt d-pad, and the four faces at 60 pt in a

@@ -104,9 +104,10 @@ final class MulberryTests: XCTestCase {
         XCTAssertEqual(tv.scale, 4)
         XCTAssertEqual(tv.rect.size, CGSize(width: 1170, height: 896))
         XCTAssertEqual(tv.rect.minX, ((1179 - 1170) / 2.0).rounded(.down))
-        // Fill keeps the TV shape too.
+        // Fill keeps the TV shape too: 256 x 8/7 by 224 is 64:49 (~1.306). "4:3" is the nominal
+        // TV shape; the 224 visible lines are less than the full raster, so it's not exact.
         let fill = PictureLayout.fit(native: (256, 224), par: 8.0 / 7.0, in: CGSize(width: 1179, height: 2000), mode: .fill)
-        XCTAssertEqual(fill.rect.width / fill.rect.height, 4.0 / 3.0, accuracy: 0.01)
+        XCTAssertEqual(fill.rect.width / fill.rect.height, 64.0 / 49.0, accuracy: 0.005)
     }
 
     func testAspectDefaultsToSquareAndPersists() throws {
