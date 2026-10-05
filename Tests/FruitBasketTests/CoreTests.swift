@@ -81,8 +81,9 @@ final class CoreTests: XCTestCase {
     }
 
     /// CORE-ABI test 3: about 48000 frames of audio per emulated second (±2%), measured after a
-    /// warm-up: Mulberry emits ~1200 frames per frame for its first four frames after boot
-    /// (steady state ~799), which alone puts a 60-frame window 3% high.
+    /// warm-up: on the INIDISP ROM Mulberry emits ~1200 frames per frame for its first four
+    /// frames after boot (steady state ~799; the burst depends on the ROM), which alone puts a
+    /// 60-frame window 3% high.
     func testAudioIs48kPerEmulatedSecond() throws {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
