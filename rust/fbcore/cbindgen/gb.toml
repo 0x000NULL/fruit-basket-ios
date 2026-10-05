@@ -1,6 +1,5 @@
-# Fragment 3 of fbcore.h: fb_gb_* (Olive, CORE-ABI v1.1), plus the v1.1 shared types
-# (FbDisplay, FbDisplayFlags), which the header takes from the first v1.1 crate. The v1.0 shared
-# types come from fragment 1 (fbcore const-asserts that every crate agrees on all of them).
+# Olive (Game Boy / Color), CORE-ABI v1.1: fb_gb_* only. The v1.0 and v1.1 shared types come from
+# their own fragments (gba.toml, v11-types.toml); fbcore const-asserts that every crate agrees.
 language = "C"
 no_includes = true
 style = "both"
@@ -8,16 +7,10 @@ usize_is_size_t = true
 documentation = true
 
 [export]
-include = ["FbDisplay", "FbDisplayFlags"]
-exclude = ["FbCore", "FbStatus", "FbInfo"]
-# No constants: olive-ffi's pub consts (ABI_VERSION, AUDIO_CAP, PEA_SOUP...) are Rust-side only,
-# and as C macros their generic names would clash (AUDIO_CAP even refers to SAMPLE_RATE).
-item_types = ["functions", "enums", "structs", "typedefs", "opaque"]
-
-[enum]
-# Rust spells the flag DisplayVariableSize; this gives DISPLAY_VARIABLE_SIZE and gen-header.sh
-# adds CORE-ABI's FB_ prefix (FB_DISPLAY_VARIABLE_SIZE).
-rename_variants = "ScreamingSnakeCase"
+exclude = ["FbCore", "FbStatus", "FbInfo", "FbDisplay", "FbDisplayFlags"]
+# Functions only: no types (they come from the shared fragments) and no constants (the crate's
+# pub consts would become clashing C macros).
+item_types = ["functions"]
 
 [fn]
 sort_by = "None"

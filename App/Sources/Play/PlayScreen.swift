@@ -156,7 +156,7 @@ struct PlayScreen: View {
         .alert("The core stopped", isPresented: .constant(session.error != nil)) {
             Button("Quit", action: quit)
         } message: {
-            Text(session.error.map { "\($0)" } ?? "")
+            Text(verbatim: session.error.map { String(describing: $0) } ?? "")
         }
     }
 

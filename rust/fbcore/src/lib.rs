@@ -13,6 +13,7 @@ pub use gba_ffi;
 pub use nes_ffi;
 pub use olive_ffi;
 
+#[allow(dead_code)] // build.rs writes a version string for every known core, linked or not
 mod versions {
     include!(concat!(env!("OUT_DIR"), "/versions.rs"));
 }

@@ -5,12 +5,15 @@
 #
 # cbindgen only emits the functions of the crate it is pointed at (functions in dependencies are
 # skipped even with parse_deps), so it runs once per crate and the fragments are stitched into
-# one header:
-#   1. gba-ffi:   the v1.0 shared types (FbCore, FbStatus, FbInfo) + fb_gba_*
-#   2. nes-ffi:   fb_nes_* (shared types excluded; fbcore asserts every crate agrees on them)
-#   3. olive-ffi: the v1.1 shared types (FbDisplay, FbDisplayFlags; it is the first v1.1 crate)
-#                 + fb_gb_*
-#   4. fbcore:    fbcore_*
+# one header. Every core is optional except gba-ffi, which supplies the v1.0 shared types; a core
+# not in fbcore's dependencies is simply skipped, so any combination of branches builds.
+#   gba-ffi            v1.0 shared types (FbCore, FbStatus, FbInfo) + fb_gba_*
+#   nes-ffi            fb_nes_*
+#   <first v1.1 core>  v1.1 shared types (FbDisplay, FbDisplayFlags), types only (v11-types.toml)
+#   olive-ffi          fb_gb_*
+#   snes-ffi           fb_snes_*
+#   fbcore             fbcore_*
+# Shared types are excluded from every other fragment; fbcore const-asserts that all crates agree.
 # The crate sources are found through `cargo metadata` (git checkouts of the pinned revs).
 set -euo pipefail
 
@@ -33,15 +36,14 @@ for c in python3 python; do
 done
 [[ -n "$py" ]] || { echo "python3 not found" >&2; exit 1; }
 
-# Directory of a package's Cargo.toml, as cargo resolved it (path dep or git checkout).
-crate_dir() {
-    (cd "$rust" && cargo metadata --format-version 1 --locked) | "$py" -c '
+# package name -> directory of its Cargo.toml, for every package cargo resolved.
+(cd "$rust" && cargo metadata --format-version 1 --locked) | "$py" -c '
 import json, os, sys
-meta = json.load(sys.stdin)
-pkg = next(p for p in meta["packages"] if p["name"] == sys.argv[1])
-print(os.path.dirname(pkg["manifest_path"]))
-' "$1"
-}
+for p in json.load(sys.stdin)["packages"]:
+    print(p["name"] + "\t" + os.path.dirname(p["manifest_path"]))
+' > "$work/packages.tsv"
+
+crate_dir() { awk -F'\t' -v n="$1" '$1 == n { print $2; exit }' "$work/packages.tsv"; }
 
 frag() { # <crate-name> <config> <out>
     local dir
@@ -50,30 +52,49 @@ frag() { # <crate-name> <config> <out>
     tr -d '\r' < "$3" > "$3.lf" && mv "$3.lf" "$3"
 }
 
-frag gba-ffi "$cfg/gba.toml" "$work/gba.h"
-# CORE-ABI spells the status values FB_OK, FB_ERR_*; cbindgen produced OK, ERR_* (gba.toml).
-awk '/^typedef enum FbStatus/ { in_enum = 1 }
-     in_enum && /^  [A-Z_]+ = / { sub(/^  /, "  FB_") }
-     /^} FbStatus;/ { in_enum = 0 }
-     { print }' "$work/gba.h" > "$work/gba.h.fb" && mv "$work/gba.h.fb" "$work/gba.h"
+# CORE-ABI spells enum values with an FB_ prefix; cbindgen produced the ScreamingSnakeCase name.
+prefix_fb() { # <enum-name> <file>
+    awk -v e="$1" '$0 ~ "^typedef enum " e { in_enum = 1 }
+         in_enum && /^  [A-Z_]+ = / { sub(/^  /, "  FB_") }
+         $0 ~ "^} " e ";" { in_enum = 0 }
+         { print }' "$2" > "$2.fb" && mv "$2.fb" "$2"
+}
+
+# Each fragment: crate, config, section title.
+sections=()
+add_section() { # <crate> <config> <title> <outfile>
+    frag "$1" "$2" "$4"
+    sections+=("$3|$4")
+}
+
+[[ -n "$(crate_dir gba-ffi)" ]] || { echo "gba-ffi is missing: it supplies the v1.0 shared types" >&2; exit 1; }
+add_section gba-ffi "$cfg/gba.toml" "v1.0 shared types + Strawberry (GBA), from gba-ffi" "$work/gba.h"
+prefix_fb FbStatus "$work/gba.h"
 for v in FB_OK FB_ERR_ARG FB_ERR_ROM FB_ERR_BIOS FB_ERR_STATE FB_ERR_SAVE FB_ERR_PANIC; do
     grep -q "^  $v = " "$work/gba.h" || { echo "fbcore.h: FbStatus has no $v" >&2; exit 1; }
 done
-frag nes-ffi "$cfg/nes.toml" "$work/nes.h"
-frag olive-ffi "$cfg/gb.toml" "$work/gb.h"
-# The same FB_ prefix for the v1.1 flags: DISPLAY_VARIABLE_SIZE -> FB_DISPLAY_VARIABLE_SIZE.
-awk '/^typedef enum FbDisplayFlags/ { in_enum = 1 }
-     in_enum && /^  [A-Z_]+ = / { sub(/^  /, "  FB_") }
-     /^} FbDisplayFlags;/ { in_enum = 0 }
-     { print }' "$work/gb.h" > "$work/gb.h.fb" && mv "$work/gb.h.fb" "$work/gb.h"
-grep -q "^  FB_DISPLAY_VARIABLE_SIZE = " "$work/gb.h" || { echo "fbcore.h: FbDisplayFlags has no FB_DISPLAY_VARIABLE_SIZE" >&2; exit 1; }
-grep -q "^typedef struct FbDisplay {" "$work/gb.h" || { echo "fbcore.h: FbDisplay missing from the olive-ffi fragment" >&2; exit 1; }
-frag fbcore "$cfg/fbcore.toml" "$work/fbcore.h"
+
+[[ -z "$(crate_dir nes-ffi)" ]] || add_section nes-ffi "$cfg/nes.toml" "Crabapple (NES), from nes-ffi" "$work/nes.h"
+
+# v1.1 shared types from the first v1.1 core present.
+for v11 in olive-ffi snes-ffi; do
+    if [[ -n "$(crate_dir "$v11")" ]]; then
+        add_section "$v11" "$cfg/v11-types.toml" "v1.1 shared types, from $v11" "$work/v11.h"
+        prefix_fb FbDisplayFlags "$work/v11.h"
+        grep -q "^  FB_DISPLAY_VARIABLE_SIZE = " "$work/v11.h" || { echo "fbcore.h: FbDisplayFlags has no FB_DISPLAY_VARIABLE_SIZE" >&2; exit 1; }
+        grep -q "^typedef struct FbDisplay {" "$work/v11.h" || { echo "fbcore.h: FbDisplay missing" >&2; exit 1; }
+        break
+    fi
+done
+
+[[ -z "$(crate_dir olive-ffi)" ]] || add_section olive-ffi "$cfg/gb.toml" "Olive (Game Boy / Color), from olive-ffi" "$work/gb.h"
+[[ -z "$(crate_dir snes-ffi)" ]] || add_section snes-ffi "$cfg/snes.toml" "Mulberry (SNES), from snes-ffi" "$work/snes.h"
+add_section fbcore "$cfg/fbcore.toml" "build info, from fbcore" "$work/fbcore.h"
 
 {
     cat <<'EOF'
-/* fbcore.h: the C ABI of FBCore.xcframework (docs/CORE-ABI.md, v1.1).
- * Generated by scripts/gen-header.sh from gba-ffi, nes-ffi, olive-ffi and fbcore with cbindgen.
+/* fbcore.h: the C ABI of FBCore.xcframework (docs/CORE-ABI.md).
+ * Generated by scripts/gen-header.sh from the linked cores and fbcore with cbindgen.
  * Do not edit. */
 
 #ifndef FBCORE_H
@@ -86,17 +107,11 @@ frag fbcore "$cfg/fbcore.toml" "$work/fbcore.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/* ---- shared types + Strawberry (GBA), from gba-ffi ---- */
-
 EOF
-    cat "$work/gba.h"
-    printf '\n/* ---- Crabapple (NES), from nes-ffi ---- */\n\n'
-    cat "$work/nes.h"
-    printf '\n/* ---- v1.1 shared types + Olive (Game Boy / Color), from olive-ffi ---- */\n\n'
-    cat "$work/gb.h"
-    printf '\n/* ---- build info, from fbcore ---- */\n\n'
-    cat "$work/fbcore.h"
+    for s in "${sections[@]}"; do
+        printf '\n/* ---- %s ---- */\n\n' "${s%%|*}"
+        cat "${s#*|}"
+    done
     cat <<'EOF'
 
 #ifdef __cplusplus
