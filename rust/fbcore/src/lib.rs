@@ -1,9 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
-//! It depends on `gba-ffi` and `nes-ffi` (rlibs, CORE-ABI v1) and re-exports them. Their
-//! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`) are kept in
-//! `libfbcore.a` because the crates are linked here. cbindgen parses both crates and writes
-//! `include/fbcore.h` (see `cbindgen.toml` and `scripts/gen-header.sh`).
+//! It depends on the cores' FFI crates (rlibs: `gba-ffi`, `nes-ffi`, and the CORE-ABI v1.1 cores
+//! on their branches) and re-exports them. Their `#[unsafe(no_mangle)] extern "C"` functions
+//! (`fb_<system>_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
 
@@ -12,27 +12,51 @@ use std::ffi::c_char;
 pub use gba_ffi;
 pub use nes_ffi;
 
+#[allow(dead_code)] // build.rs writes a version string for every known core, linked or not
 mod versions {
     include!(concat!(env!("OUT_DIR"), "/versions.rs"));
 }
 
-// Both crates define the shared CORE-ABI types separately; fbcore.h declares them once. These
-// checks make sure both definitions agree, so the single declaration in the header is correct
-// for both sets of functions.
-const _: () = {
-    use std::mem::{align_of, size_of};
-    assert!(size_of::<gba_ffi::FbInfo>() == size_of::<nes_ffi::FbInfo>());
-    assert!(align_of::<gba_ffi::FbInfo>() == align_of::<nes_ffi::FbInfo>());
-    assert!(size_of::<gba_ffi::FbInfo>() == 6 * 4);
-    assert!(size_of::<gba_ffi::FbStatus>() == size_of::<nes_ffi::FbStatus>());
-    assert!(gba_ffi::FbStatus::Ok as u32 == 0 && nes_ffi::FbStatus::Ok as u32 == 0);
-    assert!(gba_ffi::FbStatus::ErrArg as u32 == 1 && nes_ffi::FbStatus::ErrArg as u32 == 1);
-    assert!(gba_ffi::FbStatus::ErrRom as u32 == 2 && nes_ffi::FbStatus::ErrRom as u32 == 2);
-    assert!(gba_ffi::FbStatus::ErrBios as u32 == 3 && nes_ffi::FbStatus::ErrBios as u32 == 3);
-    assert!(gba_ffi::FbStatus::ErrState as u32 == 4 && nes_ffi::FbStatus::ErrState as u32 == 4);
-    assert!(gba_ffi::FbStatus::ErrSave as u32 == 5 && nes_ffi::FbStatus::ErrSave as u32 == 5);
-    assert!(gba_ffi::FbStatus::ErrPanic as u32 == 6 && nes_ffi::FbStatus::ErrPanic as u32 == 6);
-};
+// Every crate defines the shared CORE-ABI types separately; fbcore.h declares them once (the v1.0
+// types from gba-ffi, the v1.1 ones from the first v1.1 core present). These checks make sure
+// all definitions agree, so the single declaration is correct for every set of functions. When
+// pinning a core, add its crate to the lists below.
+macro_rules! assert_v1_types {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::mem::{align_of, size_of};
+            $(
+                assert!(size_of::<$krate::FbInfo>() == 6 * 4);
+                assert!(align_of::<$krate::FbInfo>() == align_of::<u32>());
+                assert!(size_of::<$krate::FbStatus>() == size_of::<gba_ffi::FbStatus>());
+                assert!($krate::FbStatus::Ok as u32 == 0);
+                assert!($krate::FbStatus::ErrArg as u32 == 1);
+                assert!($krate::FbStatus::ErrRom as u32 == 2);
+                assert!($krate::FbStatus::ErrBios as u32 == 3);
+                assert!($krate::FbStatus::ErrState as u32 == 4);
+                assert!($krate::FbStatus::ErrSave as u32 == 5);
+                assert!($krate::FbStatus::ErrPanic as u32 == 6);
+            )+
+        };
+    };
+}
+
+/// v1.1 shared types: `FbDisplay` (seven u32) and `FbDisplayFlags`.
+#[allow(unused_macros)] // invoked once a v1.1 core is pinned
+macro_rules! assert_v1_1_types {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::mem::{align_of, size_of};
+            $(
+                assert!(size_of::<$krate::FbDisplay>() == 7 * 4);
+                assert!(align_of::<$krate::FbDisplay>() == align_of::<u32>());
+                assert!($krate::FbDisplayFlags::DisplayVariableSize as u32 == 1);
+            )+
+        };
+    };
+}
+
+assert_v1_types!(gba_ffi, nes_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]

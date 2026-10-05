@@ -18,10 +18,11 @@ else
     nm_cmd=("$nm_bin")
 fi
 
-want="$(grep -oE '\b(fb_gba|fb_nes|fbcore)_[a-z0-9_]+\(' "$header" | tr -d '(' | sort -u)"
+# Every core's prefix (fb_gba_, fb_nes_, fb_gb_, later fb_snes_...) plus fbcore_.
+want="$(grep -oE '\b(fb_[a-z]+|fbcore)_[a-z0-9_]+\(' "$header" | tr -d '(' | sort -u)"
 have="$("${nm_cmd[@]}" -gU "$lib" 2>/dev/null \
     | awk '$1 ~ /^[0-9a-fA-F]+$/ && $2 == "T" { print $3 }' \
-    | sed 's/^_//' | grep -E '^(fb_gba|fb_nes|fbcore)_' | sort -u || true)"
+    | sed 's/^_//' | grep -E '^(fb_[a-z]+|fbcore)_' | sort -u || true)"
 
 missing="$(comm -23 <(echo "$want") <(echo "$have"))"
 extra="$(comm -13 <(echo "$want") <(echo "$have"))"

@@ -8,6 +8,8 @@ documentation = true
 
 [export]
 exclude = ["FbCore", "FbStatus", "FbInfo"]
+# No constants (see gba.toml).
+item_types = ["functions", "enums", "structs", "typedefs", "opaque"]
 
 [fn]
 sort_by = "None"
