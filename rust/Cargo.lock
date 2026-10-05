@@ -17,6 +17,7 @@ version = "0.1.0"
 dependencies = [
  "gba-ffi",
  "nes-ffi",
+ "olive-ffi",
 ]
 
 [[package]]
@@ -51,6 +52,23 @@ version = "0.12.0"
 source = "git+https://github.com/0x000NULL/crabapple?rev=5b413f01df6d50db542a941993064c0e1d5eaff1#5b413f01df6d50db542a941993064c0e1d5eaff1"
 dependencies = [
  "nes-core",
+]
+
+[[package]]
+name = "olive-core"
+version = "0.1.0"
+source = "git+https://github.com/0x000NULL/olive?rev=6b09e33fef69a1f394235c03556bba7eeca34586#6b09e33fef69a1f394235c03556bba7eeca34586"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "olive-ffi"
+version = "0.1.0"
+source = "git+https://github.com/0x000NULL/olive?rev=6b09e33fef69a1f394235c03556bba7eeca34586#6b09e33fef69a1f394235c03556bba7eeca34586"
+dependencies = [
+ "olive-core",
 ]
 
 [[package]]

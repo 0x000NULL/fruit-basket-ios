@@ -1,9 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
-//! It depends on `gba-ffi` and `nes-ffi` (rlibs, CORE-ABI v1) and re-exports them. Their
-//! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`) are kept in
-//! `libfbcore.a` because the crates are linked here. cbindgen parses both crates and writes
-//! `include/fbcore.h` (see `cbindgen.toml` and `scripts/gen-header.sh`).
+//! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0) and `olive-ffi` (v1.1) as rlibs and
+//! re-exports them. Their `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`,
+//! `fb_gb_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
 
@@ -11,28 +11,52 @@ use std::ffi::c_char;
 
 pub use gba_ffi;
 pub use nes_ffi;
+pub use olive_ffi;
 
 mod versions {
     include!(concat!(env!("OUT_DIR"), "/versions.rs"));
 }
 
-// Both crates define the shared CORE-ABI types separately; fbcore.h declares them once. These
-// checks make sure both definitions agree, so the single declaration in the header is correct
-// for both sets of functions.
-const _: () = {
-    use std::mem::{align_of, size_of};
-    assert!(size_of::<gba_ffi::FbInfo>() == size_of::<nes_ffi::FbInfo>());
-    assert!(align_of::<gba_ffi::FbInfo>() == align_of::<nes_ffi::FbInfo>());
-    assert!(size_of::<gba_ffi::FbInfo>() == 6 * 4);
-    assert!(size_of::<gba_ffi::FbStatus>() == size_of::<nes_ffi::FbStatus>());
-    assert!(gba_ffi::FbStatus::Ok as u32 == 0 && nes_ffi::FbStatus::Ok as u32 == 0);
-    assert!(gba_ffi::FbStatus::ErrArg as u32 == 1 && nes_ffi::FbStatus::ErrArg as u32 == 1);
-    assert!(gba_ffi::FbStatus::ErrRom as u32 == 2 && nes_ffi::FbStatus::ErrRom as u32 == 2);
-    assert!(gba_ffi::FbStatus::ErrBios as u32 == 3 && nes_ffi::FbStatus::ErrBios as u32 == 3);
-    assert!(gba_ffi::FbStatus::ErrState as u32 == 4 && nes_ffi::FbStatus::ErrState as u32 == 4);
-    assert!(gba_ffi::FbStatus::ErrSave as u32 == 5 && nes_ffi::FbStatus::ErrSave as u32 == 5);
-    assert!(gba_ffi::FbStatus::ErrPanic as u32 == 6 && nes_ffi::FbStatus::ErrPanic as u32 == 6);
-};
+// Every crate defines the shared CORE-ABI types separately; fbcore.h declares them once (from
+// gba-ffi for the v1.0 types, from the first v1.1 crate for the v1.1 ones). These checks make
+// sure all definitions agree, so the single declaration is correct for every set of functions.
+macro_rules! assert_v1_types {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::mem::{align_of, size_of};
+            $(
+                assert!(size_of::<$krate::FbInfo>() == 6 * 4);
+                assert!(align_of::<$krate::FbInfo>() == align_of::<u32>());
+                assert!(size_of::<$krate::FbStatus>() == size_of::<gba_ffi::FbStatus>());
+                assert!($krate::FbStatus::Ok as u32 == 0);
+                assert!($krate::FbStatus::ErrArg as u32 == 1);
+                assert!($krate::FbStatus::ErrRom as u32 == 2);
+                assert!($krate::FbStatus::ErrBios as u32 == 3);
+                assert!($krate::FbStatus::ErrState as u32 == 4);
+                assert!($krate::FbStatus::ErrSave as u32 == 5);
+                assert!($krate::FbStatus::ErrPanic as u32 == 6);
+            )+
+        };
+    };
+}
+
+/// v1.1 shared types: `FbDisplay` (seven u32) and `FbDisplayFlags`. Add Mulberry's crate here
+/// when it's pinned; the first crate listed is the one the header takes them from.
+macro_rules! assert_v1_1_types {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::mem::{align_of, size_of};
+            $(
+                assert!(size_of::<$krate::FbDisplay>() == 7 * 4);
+                assert!(align_of::<$krate::FbDisplay>() == align_of::<u32>());
+                assert!($krate::FbDisplayFlags::DisplayVariableSize as u32 == 1);
+            )+
+        };
+    };
+}
+
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi);
+assert_v1_1_types!(olive_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -53,6 +77,12 @@ pub extern "C" fn fbcore_nes_version() -> *const c_char {
     versions::NES_FFI.as_ptr().cast()
 }
 
+/// The linked olive-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_gb_version() -> *const c_char {
+    versions::OLIVE_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,14 +91,15 @@ mod tests {
 
     #[test]
     fn versions_are_c_strings() {
-        let g = unsafe { CStr::from_ptr(fbcore_gba_version()) }
-            .to_str()
-            .unwrap();
-        let n = unsafe { CStr::from_ptr(fbcore_nes_version()) }
-            .to_str()
-            .unwrap();
-        // Both are pinned by git rev, so both carry "+<short sha>".
-        assert!(g.contains('+') && n.contains('+'), "{g} / {n}");
+        for v in [
+            fbcore_gba_version(),
+            fbcore_nes_version(),
+            fbcore_gb_version(),
+        ] {
+            let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
+            // All are pinned by git rev, so all carry "+<short sha>".
+            assert!(s.contains('+'), "{s}");
+        }
     }
 
     #[test]
@@ -77,6 +108,8 @@ mod tests {
         unsafe {
             assert_eq!(gba_ffi::fb_gba_abi_version(), 1);
             assert_eq!(nes_ffi::fb_nes_abi_version(), 1);
+            assert_eq!(olive_ffi::fb_gb_abi_version(), 1);
+            assert_eq!(olive_ffi::fb_gb_abi_minor(), 1);
 
             let mut st = gba_ffi::FbStatus::Ok;
             let g = gba_ffi::fb_gba_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
@@ -100,6 +133,8 @@ mod tests {
             assert!(gba_ffi::fb_gba_framebuffer(ptr::null()).is_null());
             assert_eq!(nes_ffi::fb_nes_sram_size(ptr::null()), 0);
             nes_ffi::fb_nes_destroy(ptr::null_mut());
+            assert!(!olive_ffi::fb_gb_is_color(ptr::null()));
+            olive_ffi::fb_gb_destroy(ptr::null_mut());
         }
     }
 }

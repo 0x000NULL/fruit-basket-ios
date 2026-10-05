@@ -17,3 +17,5 @@ crate-type = ["staticlib", "rlib"]
 # CARGO_NET_GIT_FETCH_WITH_CLI=true). Tags replace revs once the ABI settles.
 gba-ffi = { git = "https://github.com/0x000NULL/strawberry", rev = "62d08f21c03cb41fb464146698c984bb1ddd6ae8" }
 nes-ffi = { git = "https://github.com/0x000NULL/crabapple", rev = "5b413f01df6d50db542a941993064c0e1d5eaff1" }
+# Olive (Game Boy / Color), CORE-ABI v1.1 (prefix fb_gb_). Branch `olive` only until Olive's M7.
+olive-ffi = { git = "https://github.com/0x000NULL/olive", rev = "6b09e33fef69a1f394235c03556bba7eeca34586" }

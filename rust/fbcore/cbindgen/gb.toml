@@ -1,0 +1,23 @@
+# Fragment 3 of fbcore.h: fb_gb_* (Olive, CORE-ABI v1.1), plus the v1.1 shared types
+# (FbDisplay, FbDisplayFlags), which the header takes from the first v1.1 crate. The v1.0 shared
+# types come from fragment 1 (fbcore const-asserts that every crate agrees on all of them).
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[export]
+include = ["FbDisplay", "FbDisplayFlags"]
+exclude = ["FbCore", "FbStatus", "FbInfo"]
+# No constants: olive-ffi's pub consts (ABI_VERSION, AUDIO_CAP, PEA_SOUP...) are Rust-side only,
+# and as C macros their generic names would clash (AUDIO_CAP even refers to SAMPLE_RATE).
+item_types = ["functions", "enums", "structs", "typedefs", "opaque"]
+
+[enum]
+# Rust spells the flag DisplayVariableSize; this gives DISPLAY_VARIABLE_SIZE and gen-header.sh
+# adds CORE-ABI's FB_ prefix (FB_DISPLAY_VARIABLE_SIZE).
+rename_variants = "ScreamingSnakeCase"
+
+[fn]
+sort_by = "None"

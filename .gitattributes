@@ -5,3 +5,5 @@
 *.otf binary
 *.gba binary
 *.nes binary
+*.gb binary
+*.gbc binary

@@ -9,6 +9,9 @@ documentation = true
 
 [export]
 include = ["FbStatus", "FbInfo"]
+# No constants: the crates' pub consts are Rust-side only, and as C macros their generic names
+# (ABI_VERSION, SAMPLE_RATE, ...) would clash between cores.
+item_types = ["functions", "enums", "structs", "typedefs", "opaque"]
 
 [enum]
 # Rust spells the variants Ok, ErrArg, ...; this gives OK, ERR_ARG, ... and gen-header.sh adds
