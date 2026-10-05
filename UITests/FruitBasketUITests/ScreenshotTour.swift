@@ -326,8 +326,14 @@ final class ScreenshotTour: XCTestCase {
     /// Settings › Appearance, then back to the Library tab.
     private func setAppearance(_ title: String) {
         tap("tab.settings", expecting: "settings.appearance")
-        let option = app.buttons[title].firstMatch
-        XCTAssertTrue(waitForHittable(option))
+        // Scoped to the Appearance control: Olive's palette list has a "Paper" button too, further
+        // down the Form, and app.buttons["Paper"] can resolve to that one (not hittable there).
+        let control = app.segmentedControls["settings.appearance"]
+        var option = control.buttons[title]
+        if !control.exists {
+            option = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'settings.palette.')", title)).firstMatch
+        }
+        XCTAssertTrue(waitForHittable(option), "Appearance › \(title)")
         option.tap()
         tap("tab.library", expecting: "library.sortLink")
         settle(0.8)
