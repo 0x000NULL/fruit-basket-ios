@@ -163,6 +163,157 @@ UI for them. `fb_nes_set_cheats` is used, through the Game sheet's per-game Sett
 7. `cargo build --target aarch64-apple-ios -p <crate>` and `--target aarch64-apple-ios-sim` both
    succeed.
 
+## v1.1: PROPOSED, NOT APPROVED
+
+> **Status:** draft for approval, written for **Mulberry** (SNES, No. 8)
+> and **Olive** (Game Boy / Game Boy Color, No. 9). No FFI crate
+> or Swift code may be built against anything in this section until it is approved and moved
+> into the main text. Phone mocks: `docs/mocks/mulberry-olive/` (README lists the decisions).
+
+### Compatibility rule
+
+v1.1 is **additive**. Nothing in v1.0 changes: no signature, no struct layout, no meaning.
+- **Shipped cores stay as they are.** Strawberry and Crabapple keep `fb_<x>_abi_version()
+  == 1` and need no change to keep working.
+- **New cores implement all of v1.0, plus the v1.1 functions marked for them.** "Optional" is per
+  core, decided at build time: fbcore links every core statically, and the stitched `fbcore.h`
+  declares only what each crate exports. Swift calls a v1.1 function only on the cores whose
+  wrapper declares it. There are no weak symbols and no runtime lookup.
+- **Versioning.** `fb_<x>_abi_version()` stays the major version (1). v1.1 cores also export
+  `uint32_t fb_<x>_abi_minor(void)`, which returns 1. A core without `abi_minor` is v1.0.
+- **`FbInfo` is not extended.** It's returned by value, so adding fields would break v1.0
+  callers. New per-core facts go in a separate struct and call (`FbDisplay`, below).
+
+### 1. Input: X and Y (SNES)
+
+Append two bits to the mask. v1.0 cores already ignore unknown bits (NES ignores 8–9, and GBA
+masks with 0x3FF), so nothing breaks.
+
+| bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | **10** | **11** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| button | A | B | Select | Start | Right | Left | Up | Down | R | L | **X** | **Y** |
+
+- SNES uses all twelve bits. The layout matches SNES face positions: A east, B south, X north,
+  Y west.
+- Game Boy (Olive) uses bits 0–7 and ignores 8–11.
+- The app's controller mapping for Mulberry maps gamepad buttons by position (Nintendo layout),
+  as UI-SPEC §4.6 does for A/B.
+- `FbInfo.ports` is 2 for SNES (two pads; no multitap in v1.1).
+
+### 2. Variable picture size (SNES)
+
+SNES output changes size at runtime, sometimes mid-game: 256 or 512 wide (hi-res), 224 or 239
+tall, doubled to 448/478 when interlaced. v1.0 assumes a fixed `width × height`.
+
+Proposal:
+
+```c
+typedef enum FbDisplayFlags {
+    FB_DISPLAY_VARIABLE_SIZE = 1 << 0,  // frame size can change between frames (SNES)
+} FbDisplayFlags;
+
+typedef struct FbDisplay {
+    uint32_t base_width, base_height;   // the nominal picture the app scales: SNES 256x224 (239 PAL), GB 160x144
+    uint32_t max_width,  max_height;    // the largest frame the core can produce: SNES 512x478, GB 160x144
+    uint32_t tv_par_num, tv_par_den;    // pixel aspect for a "TV" display option: SNES 8/7, GB 1/1
+    uint32_t flags;                     // FbDisplayFlags
+} FbDisplay;
+
+FbDisplay fb_<x>_display(const FbCore* core);                 // v1.1; constant for the core's lifetime
+
+// v1.1. Size of the frame fb_<x>_framebuffer currently holds. Changes only on run_frame,
+// load_state or reset. For fixed-size cores it always equals FbInfo.width x height.
+void      fb_<x>_frame_size(const FbCore* core, uint32_t* width, uint32_t* height);
+```
+
+Rules for variable-size cores:
+- `FbInfo.width/height` report the **base** size (SNES 256×224), so v1.0-style code still gets
+  sensible numbers.
+- `fb_<x>_framebuffer` points at the current frame: `frame_width × frame_height` RGBA8888
+  pixels, row stride `frame_width × 4`, tightly packed. The pointer stays valid for the core's
+  lifetime; the buffer is allocated at `max_width × max_height`. The contents are valid until
+  the next `run_frame`, `load_state`, `reset` or `destroy`, as in v1.0.
+- The app always scales from the **base** size. A hi-res frame (512 wide) or interlaced frame
+  (448 tall) is drawn into the same rectangle as a base frame, so the picture doesn't jump when
+  a game switches modes. Integer scale is computed on the base size (UI-SPEC §1.4). An even
+  factor maps hi-res pixels exactly; an odd factor samples them nearest-neighbour.
+- The app reads `frame_size` after every `run_frame` and re-sizes its texture when it changes.
+  This is cheap: one call per frame.
+
+Why not change `fb_<x>_framebuffer`'s signature to return the size: that would break v1.0.
+A separate call keeps v1.0 untouched, and fixed-size cores can implement it trivially.
+
+### 3. Aspect ratio (display, not emulation)
+
+Both are app-side display choices. The core only reports `tv_par` in `FbDisplay`.
+- **Olive:** 160×144 square pixels, a **10:9** picture. No TV option. Mock decisions (phone, @3x):
+  6× portrait, 8× landscape.
+- **Mulberry:** 256×224 shown with **square pixels by default, an 8:7 picture**. There's a **4:3
+  TV option** that stretches width by `tv_par` = 8/7 (256 × 8/7 ≈ 292.6 : 224 ≈ 4:3). In the TV
+  option, the integer scale applies to height and width follows the aspect, so the horizontal
+  scaling isn't integral (nearest-neighbour). Mock decisions (phone, @3x): 4× portrait, 5×
+  landscape.
+- The UI-SPEC rule that controls never cover the picture in Integer mode (§4.2) applies to both.
+
+### 4. Game Boy extras (Olive)
+
+```c
+// v1.1, optional for gb. MBC3 cartridge clock; the app passes local time (same contract as
+// fb_gba_set_rtc). Call after create and after every state_load. The clock's state travels in
+// the bytes sram_read returns, so persist them exactly (as with GBA clock carts).
+void      fb_gb_set_rtc(FbCore* core, int64_t local_unix_secs);
+
+// v1.1, gb. The four shades for monochrome (DMG) games, lightest first, as 4 x RGB (12 bytes).
+// Applied from the next run_frame. Ignored for Game Boy Color games, which keep their own
+// colours. The app owns the palette choices ("Pea soup" default, "Pocket", "Backlight",
+// "Paper") and whether they apply per game or to every Game Boy game.
+FbStatus  fb_gb_set_dmg_palette(FbCore* core, const uint8_t rgb[12]);
+
+// v1.1, gb. True if the running cartridge uses Game Boy Color features (CGB mode).
+bool      fb_gb_is_color(const FbCore* core);
+```
+
+The palette is in the ABI because v1.0 does the colour conversion inside the FFI: the
+framebuffer is already RGBA. Library sorting into Game Boy and Color doesn't need a core: the
+app reads the CGB flag (header byte 0x143) from the ROM file itself.
+
+### 5. SNES extras (Mulberry)
+
+```c
+// v1.1, optional for snes. The cartridge's enhancement chip for the "[CHIP] · battery save" line:
+// a static NUL-terminated string such as "SuperFX", "SA-1", "DSP-1", "S-DD1", or "" for none.
+// Never freed.
+const char* fb_snes_cart_chip(const FbCore* core);
+```
+
+Saves: the app names SNES battery saves `.srm` (mock decision). That's app-side; the ABI
+contract (`sram_size/read/write/dirty`) is unchanged.
+
+### 6. Tests a v1.1 core adds (to the v1.0 list)
+
+1. `abi_version() == 1` and `abi_minor() == 1`.
+2. `display()` reports the documented base, max, tv_par and flags. `frame_size()` equals
+   `FbInfo.width × height` for fixed-size cores.
+3. SNES: a free test ROM that switches to hi-res or interlace changes `frame_size()`
+   accordingly, without the framebuffer pointer changing. If no free ROM does this, test the
+   state with a constructed mode switch.
+4. Input: setting bits 10/11 has an effect on SNES and none on GB.
+5. GB: `set_dmg_palette` changes a DMG picture's colours on the next frame and leaves a CGB
+   picture unchanged; `is_color` matches the test ROM. With an MBC3 test ROM, `set_rtc` and the
+   persisted bytes round-trip.
+
+### Open questions
+
+- **Bit order for X/Y.** Bits 10 and 11 keep v1.0 compatible. A cleaner "SNES order" layout
+  would break the shipped cores, so this proposal doesn't take it.
+- **`tv_par` in the ABI or the app.** It's a fixed fact per system, so it could live in Swift.
+  It's in `FbDisplay` so a core with a mode-dependent aspect could report it. Drop it if
+  you prefer app-side.
+- **Frame-size API shape.** A separate `frame_size` call (proposed) versus a v1.1
+  `framebuffer2(core, &w, &h)`. Both are additive.
+- **Palette format.** 4 × RGB bytes (proposed) versus an enum of built-in palettes. RGB keeps
+  the palette list in the app.
+
 ## Changes
 
 - v1 (2026-10-04): first version.
