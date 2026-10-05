@@ -1,9 +1,13 @@
-# Core ABI (v1)
+# Core ABI (v1.1)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
 `GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
-with the prefix `fb_nes_`. Both function sets have the same shape, so Swift can wrap them in one
+with the prefix `fb_nes_`. All function sets have the same shape, so Swift can wrap them in one
 `FruitCore` protocol.
+
+**v1.1** (approved 2026-10-04) adds functions for Mulberry (SNES, `fb_snes_`) and Olive (Game
+Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
+Crabapple) don't change. See [v1.1 additions](#v11-additions).
 
 ## Crate layout
 
@@ -41,8 +45,9 @@ with the prefix `fb_nes_`. Both function sets have the same shape, so Swift can 
 - **Allocation.** The core never takes ownership of a caller buffer. Buffers the core allocates
   (save states) go back through `fb_<x>_buffer_free`.
 - **Strings.** UTF-8, NUL-terminated, borrowed only for the duration of the call.
-- **Version.** `fb_<x>_abi_version()` returns `1`. Bump it on any signature or semantic change and
-  record the change below.
+- **Version.** `fb_<x>_abi_version()` returns the major version, `1`. Bump it only on a breaking
+  signature or semantic change, and record the change below. Additive revisions raise the minor:
+  v1.1 cores also export `fb_<x>_abi_minor()` returning `1`. A core without it is v1.0.
 
 ## Types (shared, defined once in fbcore.h)
 
@@ -67,15 +72,20 @@ typedef struct FbInfo {
 } FbInfo;
 ```
 
-### Input mask (one layout for both cores, per port)
+### Input mask (one layout for every core, per port)
 
-| bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| button | A | B | Select | Start | Right | Left | Up | Down | R | L |
+| bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| button | A | B | Select | Start | Right | Left | Up | Down | R | L | X (v1.1) | Y (v1.1) |
 
-This is the GBA hardware bit order. The NES FFI remaps it to `nes_core::Buttons`, and NES ignores
-bits 8 and 9. A bit set to 1 means pressed. Turbo, fast-forward and rewind are app-side behaviour,
-not input bits.
+Bits 0–9 are the GBA hardware bit order.
+- NES remaps them to `nes_core::Buttons` and ignores bits 8–11.
+- GBA masks with 0x3FF, so it ignores 10–11.
+- Game Boy uses 0–7.
+- SNES uses all twelve. Face positions: A east, B south, X north, Y west.
+
+A bit set to 1 means pressed. Turbo, fast-forward and rewind are app-side behaviour, not input
+bits.
 
 ## Functions
 
@@ -163,12 +173,11 @@ UI for them. `fb_nes_set_cheats` is used, through the Game sheet's per-game Sett
 7. `cargo build --target aarch64-apple-ios -p <crate>` and `--target aarch64-apple-ios-sim` both
    succeed.
 
-## v1.1: PROPOSED, NOT APPROVED
+## v1.1 additions
 
-> **Status:** draft for approval, written for **Mulberry** (SNES, No. 8)
-> and **Olive** (Game Boy / Game Boy Color, No. 9). No FFI crate
-> or Swift code may be built against anything in this section until it is approved and moved
-> into the main text. Phone mocks: `docs/mocks/mulberry-olive/` (README lists the decisions).
+Approved on 2026-10-04 for **Mulberry** (SNES, No. 8, `fb_snes_`) and **Olive** (Game
+Boy / Game Boy Color, No. 9, `fb_gb_`). Phone mocks: `docs/mocks/mulberry-olive/` (README lists
+the decisions).
 
 ### Compatibility rule
 
@@ -186,8 +195,8 @@ v1.1 is **additive**. Nothing in v1.0 changes: no signature, no struct layout, n
 
 ### 1. Input: X and Y (SNES)
 
-Append two bits to the mask. v1.0 cores already ignore unknown bits (NES ignores 8–9, and GBA
-masks with 0x3FF), so nothing breaks.
+Two bits appended to the mask (the table under Types shows the full layout). v1.0 cores already
+ignore unknown bits (NES ignores 8–9, and GBA masks with 0x3FF), so nothing breaks.
 
 | bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | **10** | **11** |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -205,7 +214,7 @@ masks with 0x3FF), so nothing breaks.
 SNES output changes size at runtime, sometimes mid-game: 256 or 512 wide (hi-res), 224 or 239
 tall, doubled to 448/478 when interlaced. v1.0 assumes a fixed `width × height`.
 
-Proposal:
+The additions:
 
 ```c
 typedef enum FbDisplayFlags {
@@ -242,6 +251,12 @@ Rules for variable-size cores:
 
 Why not change `fb_<x>_framebuffer`'s signature to return the size: that would break v1.0.
 A separate call keeps v1.0 untouched, and fixed-size cores can implement it trivially.
+
+**Shared v1.1 types follow the v1.0 rule.** Every v1.1 crate defines `#[repr(C)] struct
+FbDisplay`, with the seven `u32` fields above under exactly those names, and the
+`FbDisplayFlags` values. `gen-header.sh` takes them from the first v1.1 crate and excludes them
+from the others. fbcore const-asserts that the crates agree, as it does for `FbStatus` and
+`FbInfo`.
 
 ### 3. Aspect ratio (display, not emulation)
 
@@ -302,17 +317,16 @@ contract (`sram_size/read/write/dirty`) is unchanged.
    picture unchanged; `is_color` matches the test ROM. With an MBC3 test ROM, `set_rtc` and the
    persisted bytes round-trip.
 
-### Open questions
+### Decisions (2026-10-04)
 
-- **Bit order for X/Y.** Bits 10 and 11 keep v1.0 compatible. A cleaner "SNES order" layout
-  would break the shipped cores, so this proposal doesn't take it.
-- **`tv_par` in the ABI or the app.** It's a fixed fact per system, so it could live in Swift.
-  It's in `FbDisplay` so a core with a mode-dependent aspect could report it. Drop it if
-  you prefer app-side.
-- **Frame-size API shape.** A separate `frame_size` call (proposed) versus a v1.1
-  `framebuffer2(core, &w, &h)`. Both are additive.
-- **Palette format.** 4 × RGB bytes (proposed) versus an enum of built-in palettes. RGB keeps
-  the palette list in the app.
+- **X/Y on bits 10 and 11.** This keeps v1.0 cores compatible; a reordered "SNES layout" would
+  have broken them.
+- **`tv_par` stays in the ABI** (`FbDisplay`), so a core can report a mode-dependent aspect
+  rather than Swift hard-coding it.
+- **A separate `fb_<x>_frame_size` call**, not a `framebuffer2(core, &w, &h)` variant.
+  `fb_<x>_framebuffer` is unchanged.
+- **The DMG palette is 12 RGB bytes** (four shades, lightest first), not an enum. The palette
+  list ("Pea soup", "Pocket", "Backlight", "Paper") lives in the app.
 
 ## Changes
 
@@ -323,3 +337,11 @@ contract (`sram_size/read/write/dirty`) is unchanged.
   drains (never from the audio thread, since a core is single-threaded).
 - Shipped (2026-10-04, TestFlight build 20261004.2122): gba-ffi at GBA_Emulator `10de245`,
   nes-ffi at crabapple `6f71cbb`, both ABI version 1. fbcore builds with `lto = false`.
+- **v1.1** (2026-10-04, approved; additive, no change for v1.0 cores):
+  - `fb_<x>_abi_minor()` returns 1.
+  - Input bits 10 = X and 11 = Y.
+  - `FbDisplay` / `fb_<x>_display()` (base and max size, `tv_par`, `FB_DISPLAY_VARIABLE_SIZE`)
+    and `fb_<x>_frame_size()` for SNES variable picture size.
+  - Game Boy: `fb_gb_set_rtc`, `fb_gb_set_dmg_palette` (12 RGB bytes) and `fb_gb_is_color`.
+  - SNES: `fb_snes_cart_chip`.
+  - New cores (Mulberry, Olive) implement v1.0 plus these. Strawberry and Crabapple stay v1.0.
