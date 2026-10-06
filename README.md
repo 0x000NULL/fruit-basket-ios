@@ -1,53 +1,67 @@
 # Fruit Basket for iOS
 
-One iOS app with two Fruit Basket emulators built in: **Strawberry** (Game Boy Advance) and
-**Crabapple** (NES / Famicom). The Rust cores are linked in-process behind a C ABI; the app is
+One iOS app with four Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
+**Crabapple** (NES / Famicom, No. 7), **Mulberry** (Super Nintendo, No. 8) and **Olive** (Game
+Boy / Game Boy Color, No. 9). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
-**Status:** on TestFlight as **build 20261004.2122** (App Store name "Fruit Basket Emu"),
-installed and play-tested on a real device, one GBA and one NES game, with picture and
-sound as expected. Milestones M0–M5 are done; see [docs/PLAN.md](docs/PLAN.md) for the history,
-the deviations from the plan, and open items.
+**Status (2026-10-06):** on TestFlight as **0.3.0, build 20261006.0219** (App Store name "Fruit
+Basket Emu"), from main `60a8783`, with all four fruits: Olive v0.2.0 and Mulberry v0.3.0 join
+Strawberry and Crabapple. Earlier builds were 0.1.0 (`20261004.2122`, GBA + NES, play-tested on
+a device) and 0.2.0 (`20261005.2308`, Olive and Mulberry added). See
+the git history for the earlier milestones.
 
 ## What it does
 
-- **Library:** your games as covers or a list. Filter chips (All / Strawberry / Crabapple), Find,
+- **Library:** your games as covers or a list. Filter chips (All and one per fruit), Find,
   sort by Recent, A–Z or Most played, and a Continue card. Covers are captured title frames,
   or a hatched placeholder. Play time and last played are kept per game.
-- **Add your games:** the Files importer takes `.gba`, `.nes` or a `.zip` holding one, and sorts
-  each into the right fruit. Files dropped into the app's folder in Files appear too.
+- **Add your games:** the Files importer takes `.gba`, `.nes`, `.gb`, `.gbc`, `.sfc`, `.smc`
+  or a `.zip` holding one, and sorts each into the right fruit. Files dropped into the app's
+  folder in Files appear too.
 - **Play:**
   - Integer scale in device pixels. The landscape picture never sits under the controls (UI-SPEC
     §1.4/§4.2). Fill is optional.
-  - Multi-touch overlay with d-pad diagonals, NES Turbo and GBA fast-forward.
+  - A multi-touch overlay with d-pad diagonals, laid out per fruit: NES Turbo, GBA/GB/SNES
+    fast-forward, SNES L/R and the X/Y/A/B diamond.
   - NES rewind: hold to step back.
-  - Game controllers: Menu pauses, and the overlay hides. Keyboards don't count as controllers.
+  - Game controllers, mapped by button position (north → X, west → Y on SNES): Menu pauses, and
+    the overlay hides. Keyboards don't count as controllers.
+- **Per fruit:**
+  - **Olive:** four shades for Game Boy games (Pea soup, Pocket, Backlight, Paper), per game or
+    for every game. Color games keep their own colours. The cartridge clock follows the device.
+  - **Mulberry:** the picture is laid out from the 256×224 base, so hi-res and interlaced
+    frames fill the same rectangle. 8:7 square pixels or 4:3 TV. Pause shows the cartridge's
+    enhancement chip. Battery saves are `.srm`.
 - **Pause:**
   - Four save-state slots with thumbnails, and a Saved toast with Undo.
   - Integer/Fill, controls, Quit.
-  - The `.sav` and an auto-save state are written on quit and backgrounding. Continue resumes,
-    and falls back to the `.sav` if the state no longer loads.
+  - The battery save (`.sav`, or `.srm` for SNES) and an auto-save state are written on quit
+    and backgrounding. Continue resumes, and falls back to the battery save if the state no
+    longer loads.
 - **Basket and Settings:**
-  - Basket is a catalogue of the built-in fruits, plus "still growing" ones.
-  - Settings covers appearance (Paper / Night / System), play defaults, controllers, storage and
-    licences.
+  - Basket is a catalogue of the four built-in fruits, plus "still growing" ones.
+  - Settings covers appearance (Paper / Night / System), play defaults, the Game Boy palette,
+    the SNES aspect, controllers, storage, core versions and licences.
 
 ## Layout
 
 ```
-rust/fbcore/        the app's one Rust staticlib: links gba-ffi + nes-ffi (CORE-ABI v1), fbcore.h
+rust/fbcore/        the app's one Rust staticlib: links gba-ffi, nes-ffi (CORE-ABI v1.0) and
+                    olive-ffi, snes-ffi (v1.1); generated fbcore.h
 App/Sources/        SwiftUI app: Core (FruitCore over fbcore.h), Emulation (loop, audio, saves),
                     Render (Metal), Play, Launcher, Library, Theme, Components, Storage
 App/Resources/      fonts (OFL), asset catalog, tokens.json, PrivacyInfo.xcprivacy
 Tests/              unit tests (FruitBasket scheme)
 UITests/            screenshot tour (FruitBasketScreenshots scheme)
-test-roms/          the two free (MIT) test ROMs the tests use
-scripts/            header, xcframework, symbol guard, theme and icon generators, release
-docs/               plan, ABI, UI spec, releasing, review notes, working notes
+test-roms/          the five free (MIT) test ROMs the tests use, one or two per system
+scripts/            header, xcframework, symbol guard, theme and icon generators, CI git auth, release
+docs/               plan, ABI, UI spec, releasing, Mac setup, review notes, working notes
 ```
 
-The emulator cores live in their own (private) repos, `GBA_Emulator` (gba-ffi) and `crabapple`
-(nes-ffi), and are pinned by git rev in `rust/fbcore/Cargo.toml`.
+The emulator cores live in their own private repos, `GBA_Emulator` (gba-ffi), `crabapple`
+(nes-ffi), `olive` (olive-ffi) and `mulberry` (snes-ffi). They're pinned by git rev (release tags
+for Olive and Mulberry) in `rust/fbcore/Cargo.toml`.
 
 ## Build and test (macOS with Xcode only)
 
@@ -60,31 +74,37 @@ MetalToolchain`), Rust stable with `aarch64-apple-ios` and `aarch64-apple-ios-si
     xcodebuild test -project FruitBasket.xcodeproj -scheme FruitBasket \
       -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 
-- **FruitBasket** scheme: 71 unit tests, including golden framebuffer hashes for both cores
+- **FruitBasket** scheme: 91 unit tests, including golden framebuffer hashes for every core
   (they match the Rust goldens in `rust/fbcore/tests/golden.rs`).
-- **FruitBasketScreenshots** scheme: the UI tour (first run, the full flow, largest text). Then
-  `scripts/export-screenshots.sh <xcresult> <outdir>` writes the named PNGs.
-- Rust only (works on Windows too): `cd rust && cargo test -p fbcore`.
+- **FruitBasketScreenshots** scheme: the 5-test UI tour (first run, largest text, the full flow,
+  and the Olive and Mulberry tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
+  writes the named PNGs. Run it on a freshly erased simulator with nothing else building; see
+  the flake history in [docs/WORKING-NOTES.md](docs/WORKING-NOTES.md).
+- Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (11 tests, six goldens).
 
-CI (`.github/workflows/ci.yml`) runs all of this on the self-hosted Mac runner. It stays red until
-the `FB_DEPS_TOKEN` secret exists.
+CI (`.github/workflows/ci.yml`) runs all of it except the tour on the self-hosted Mac runner,
+and is green on main. The `FB_DEPS_TOKEN` secret is set.
 
 ## Release
 
 From a logged-in Terminal on the Mac, with an **Admin** App Store Connect API key in
 `~/.appstoreconnect/private_keys/`:
 
-    scripts/release.sh --check-only   # verify the key and the app record
-    scripts/release.sh                # archive, check, upload to TestFlight
+    scripts/release.sh --check-only            # verify the key and the app record
+    scripts/release.sh --marketing 0.3.0       # archive, check, upload to TestFlight
 
-See [docs/RELEASING.md](docs/RELEASING.md).
+Releases are cut and approved on the Mac. See
+[docs/RELEASING.md](docs/RELEASING.md), which also covers re-pinning a core.
 
 ## Docs
 
-- [docs/CORE-ABI.md](docs/CORE-ABI.md): the C ABI both cores implement
-- [docs/UI-SPEC.md](docs/UI-SPEC.md): the screens, with §10 listing what differs in the shipped build
-- [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup and how to cut a build
+- [docs/CORE-ABI.md](docs/CORE-ABI.md): the C ABI every core implements (v1.0, plus v1.1 for Olive
+  and Mulberry)
+- [docs/UI-SPEC.md](docs/UI-SPEC.md): the screens; §10 lists what differs in the shipped build,
+  §11 is Olive and §12 is Mulberry
+- [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup, cutting a build, re-pinning a core
 - [docs/APP-REVIEW.md](docs/APP-REVIEW.md): App Review notes and privacy answers (draft)
 - [test-roms/README.md](test-roms/README.md): test ROM sources and licences
 - Design input: [design/fruit-basket-mobile.zip](design/fruit-basket-mobile.zip) (unzip into
-  the gitignored `design/mockups/`)
+  the gitignored `design/mockups/`) and the Olive/Mulberry mocks in `docs/mocks/mulberry-olive/`
+  (not committed)

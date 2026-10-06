@@ -9,24 +9,40 @@ with the prefix `fb_nes_`. All function sets have the same shape, so Swift can w
 Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
 Crabapple) don't change. See [v1.1 additions](#v11-additions).
 
+**Linked today (main `60a8783`, TestFlight 0.3.0):**
+
+| Core | Crate (repo) | Prefix | ABI | Pin |
+|---|---|---|---|---|
+| Strawberry (GBA) | `gba-ffi` (GBA_Emulator) | `fb_gba_` | 1.0 | `10de245` |
+| Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | `6f71cbb` |
+| Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.2.0 `3ef3b93` |
+| Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.0 `4a15cee` |
+
+`fbcore.h` declares 83 functions. The release pins changed no signatures or layouts.
+
 ## Crate layout
 
-- **`gba-ffi` and `nes-ffi`** are `crate-type = ["rlib"]` and must not be `staticlib`. They live
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`) are `crate-type = ["rlib"]`
+  and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
   pure-Rust it needs. They must not depend on minifb, cpal, gilrs, `dirs`, zip or clap.
-- **`fruit-basket-ios/rust/fbcore`** is the only `staticlib`. It depends on both FFI crates, pinned
-  by git rev, and re-exports their symbols. Two Rust staticlibs in one app would duplicate std's
+- **`fruit-basket-ios/rust/fbcore`** is the only `staticlib`. It depends on every FFI crate,
+  pinned by git rev (release tags for Olive and Mulberry), and re-exports their symbols. Two Rust staticlibs in one app would duplicate std's
   symbols, which is why there is only one.
 - **The header.** cbindgen does not emit functions from dependency crates, so `scripts/gen-header.sh`
-  runs it once per crate (gba-ffi: shared types plus `fb_gba_*`; nes-ffi: `fb_nes_*` with the
-  shared types excluded; fbcore: `fbcore_*`) and stitches `fbcore.h` together. `--check` fails if
-  the committed header is stale.
+  runs it once per crate (gba-ffi: the v1.0 shared types plus `fb_gba_*`; nes-ffi: `fb_nes_*`;
+  then a types-only run for the v1.1 shared types `FbDisplay`/`FbDisplayFlags` on the first v1.1
+  crate present, olive-ffi else snes-ffi; then `fb_gb_*`, `fb_snes_*` and `fbcore_*`, with the
+  shared types excluded) and stitches `fbcore.h` together. A core missing from fbcore's
+  dependencies is skipped, so any combination builds. `--check` fails if the committed header is
+  stale.
 - **Shared types are duplicated in Rust and must stay identical.** Both FFI crates define
   `#[repr(C)] enum FbStatus { Ok = 0, ErrArg, ErrRom, ErrBios, ErrState, ErrSave, ErrPanic }` and
   `#[repr(C)] struct FbInfo` with the six `u32` fields below, under exactly those Rust names.
-  cbindgen renames the variants to `FB_OK`, `FB_ERR_*`. fbcore const-asserts that the two crates
-  agree, so drift fails to compile.
+  cbindgen renames the variants to `FB_OK`, `FB_ERR_*`. fbcore const-asserts that every crate
+  agrees (`assert_v1_types!`, and `assert_v1_1_types!` for `FbDisplay` and `FbDisplayFlags` in
+  the v1.1 crates), so drift fails to compile.
 - **Targets that must build:** `aarch64-apple-ios` and `aarch64-apple-ios-sim`. Each FFI crate's
   owner checks both on Windows with `cargo build --target ... -p <crate>`.
 - **No cross-crate LTO in fbcore** (`lto = false`). With LTO, Cargo builds the FFI crates as
@@ -345,3 +361,6 @@ contract (`sram_size/read/write/dirty`) is unchanged.
   - Game Boy: `fb_gb_set_rtc`, `fb_gb_set_dmg_palette` (12 RGB bytes) and `fb_gb_is_color`.
   - SNES: `fb_snes_cart_chip`.
   - New cores (Mulberry, Olive) implement v1.0 plus these. Strawberry and Crabapple stay v1.0.
+- Shipped v1.1 (2026-10-05, TestFlight 0.2.0 build 20261005.2308): olive-ffi v0.2.0 and
+  snes-ffi v0.2.0 alongside the v1.0 pair. Then 2026-10-06 (0.3.0, build 20261006.0219):
+  snes-ffi v0.3.0. No ABI change; `fbcore.h` has 83 functions.

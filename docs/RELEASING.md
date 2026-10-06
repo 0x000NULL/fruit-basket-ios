@@ -21,11 +21,21 @@ script.
 | App Store Connect app ID | `6819084029` |
 | SKU | `fruit-basket` |
 | Team | `BA256NPZGA` |
-| First build | `20261004.2122`, uploaded by `scripts/release.sh` |
 
-- Version: `MARKETING_VERSION` in `project.yml` (0.1.0), or `--marketing X.Y.Z`
-- Build number: the UTC timestamp `YYYYMMDD.HHMM`, so local and CI builds always increase.
+Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on the Mac:
+
+| Version | Build | From main | Fruits |
+|---|---|---|---|
+| 0.1.0 | `20261004.2122` | not recorded | Strawberry (GBA), Crabapple (NES) |
+| 0.2.0 | `20261005.2308` | `78811a5` | + Olive v0.2.0 (GB/GBC), Mulberry v0.2.0 (SNES) |
+| 0.3.0 | `20261006.0219` | `60a8783` | Mulberry re-pinned to v0.3.0 |
+
+- **Version:** `MARKETING_VERSION` in `project.yml` is still `0.1.0`. Since 0.2.0, each release
+  passes `--marketing X.Y.Z` instead. The version is chosen on the Mac, at release time.
+- **Build number:** the UTC timestamp `YYYYMMDD.HHMM`, so local and CI builds always increase.
   Override it with `BUILD_NUMBER`.
+- **"What to Test"** isn't set by the script. Enter it in App Store Connect › TestFlight once the
+  build shows as VALID (it was entered by hand for 0.2.0).
 
 ## One-time setup (done; kept for a new machine or a new key)
 
@@ -75,12 +85,18 @@ script.
    skip the encryption question.
 8. **Repository secrets** (`0x000NULL/fruit-basket-ios` › Settings › Secrets and variables ›
    Actions):
-   - `FB_DEPS_TOKEN` is needed now by CI: a fine-grained PAT, Contents: read on
-     `GBA_Emulator`, `crabapple`, `olive` and `mulberry`.
-   - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for the CI workflow, and
+   - `FB_DEPS_TOKEN` **is set** (since 2026-10-05) and CI is green. It's a fine-grained PAT
+     with Contents: read on `GBA_Emulator`, `crabapple`, `olive` and `mulberry`.
+     `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those four repos, so a new
+     core repo needs adding in both places.
+   - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for `testflight.yml`, and
      must hold the **Admin** key. For the last one:
      `base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8 -R 0x000NULL/fruit-basket-ios`.
-     None of the four is set yet (2026-10-04).
+     They weren't set as of 2026-10-06; releases don't need them.
+
+## Who approves a release
+
+A release is approved on the Mac, where `release.sh` runs.
 
 ## Cutting a build (supported: local)
 
@@ -109,14 +125,41 @@ Dry run without uploading (it works before the API key exists, but signing may f
 
     scripts/release.sh --no-upload
 
+## Re-pinning a core
+
+The cores tag their releases. On Windows:
+
+1. Check the tag really is the stated commit:
+   `git ls-remote --tags https://github.com/0x000NULL/<repo> | grep vX.Y.Z`. The `^{}`
+   (peeled) line is the commit to pin; the other line is the tag object.
+2. On a branch, change the `rev` in `rust/fbcore/Cargo.toml` (keep the comment's version in
+   step), then run `cd rust && cargo update -p <crate>`. Check the `Cargo.lock` diff touches
+   only that core's packages.
+3. Run `cargo test -p fbcore --locked` and `cargo clippy -p fbcore --all-targets --locked --
+   -D warnings`. The goldens are part of the tests. If a golden moves, compare the new picture
+   with the ROM's known-good image, then update `golden.rs` and `CoreTests.swift` together.
+4. Run `scripts/gen-header.sh --check`. If the ABI changed, regenerate and commit `fbcore.h`.
+5. Run `cargo build -p fbcore --release --locked --target aarch64-apple-ios` (and `-ios-sim`),
+   then `scripts/check-symbols.sh rust/target/<target>/release/libfbcore.a`. Expect every
+   header function (83 today) to be exported.
+6. Commit, push the branch, and wait for green CI.
+7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
+   required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
+8. Fast-forward main to the branch (one step per commit if several, with CI green each time),
+   then delete the branch.
+
+Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0) left `fbcore.h` and
+all six goldens unchanged.
+
 ## Before each release
 
 - [ ] `main` is green (CI, or the Mac's local runs of both schemes).
 - [ ] `PrivacyInfo.xcprivacy` still lists every required-reason API in use (UserDefaults
       CA92.1, file timestamps C617.1). Add any new ones (disk space, boot time, …).
 - [ ] No test ROMs or commercial ROMs in the app bundle (the script checks `TestROMs/`).
-- [ ] Screenshot tour green (FruitBasketScreenshots scheme). Compare it with the previous
-      milestone's shots.
+- [ ] Screenshot tour green on main's head (FruitBasketScreenshots, all 5 tests, a freshly
+      erased simulator, nothing else building on the Mac). The shots are reviewed. Compare
+      them with the previous release's. See WORKING-NOTES for the tour's flake history.
 - [ ] App icon: the placeholder basket mark until replaced.
 
 ## CI (when cloud signing is proven)
