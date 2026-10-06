@@ -85,10 +85,12 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
    skip the encryption question.
 8. **Repository secrets** (`0x000NULL/fruit-basket-ios` › Settings › Secrets and variables ›
    Actions):
-   - `FB_DEPS_TOKEN` **is set** (since 2026-10-05) and CI is green. It's a fine-grained PAT
-     with Contents: read on `GBA_Emulator`, `crabapple`, `olive` and `mulberry`.
+   - `FB_DEPS_TOKEN` **is set** and CI is green. It needs read access to `GBA_Emulator`,
+     `crabapple`, `olive` and `mulberry`. It was first set on 2026-10-05, and on 2026-10-06 it
+     was replaced with a new **classic** PAT. Still owed: swap it for a fine-grained PAT with
+     only Contents: read on those four repos.
      `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those four repos, so a new
-     core repo needs adding in both places.
+     core repo needs adding there and to the token's scope.
    - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for `testflight.yml`, and
      must hold the **Admin** key. For the last one:
      `base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8 -R 0x000NULL/fruit-basket-ios`.
@@ -150,6 +152,18 @@ The cores tag their releases. On Windows:
 
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0) left `fbcore.h` and
 all six goldens unchanged.
+
+**Next re-pin (as of 2026-10-06).** The cores have tagged releases newer than iOS's pins. The
+Android twin (see [WORKING-NOTES](WORKING-NOTES.md#the-android-twin)) already runs them, and its
+goldens are unchanged. Expect the same here, but still run step 3 to confirm.
+
+| Crate (repo) | Pinned now | Latest tag | Commit (peeled) |
+|---|---|---|---|
+| `gba-ffi` (GBA_Emulator) | 1.7.0 `10de245` | v1.7.1 | `064d643` |
+| `nes-ffi` (crabapple) | 0.12.0 `6f71cbb` | v0.12.1 | `489e702` |
+| `olive-ffi` (olive) | v0.2.0 `3ef3b93` | v0.3.0 | `ac01397` |
+| `snes-ffi` (mulberry) | v0.3.0 `4a15cee` | v0.3.1 | `fbb2790` |
+
 
 ## Before each release
 

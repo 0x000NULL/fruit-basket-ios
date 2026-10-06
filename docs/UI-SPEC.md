@@ -5,6 +5,9 @@ The screens the app ships, taken from the mobile mockups in
 [`exploration/mockups-ui-spec.md`](exploration/mockups-ui-spec.md). Where this spec and a mockup
 disagree, this spec wins. Where this spec says nothing, follow the mockup.
 
+The Android twin (`fruit-basket-android`) uses this spec as its source of truth too, so an edit
+here changes both apps. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
+
 To view the mockups, unzip them into the gitignored `design/mockups/` folder:
 
     unzip design/fruit-basket-mobile.zip -d design/mockups

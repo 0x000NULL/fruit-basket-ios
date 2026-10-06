@@ -5,6 +5,9 @@ This is the C ABI that every emulator core exposes to the iOS app. Strawberry im
 with the prefix `fb_nes_`. All function sets have the same shape, so Swift can wrap them in one
 `FruitCore` protocol.
 
+The Android twin (`fruit-basket-android`) links the same ABI and uses this document as its
+source of truth too. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
+
 **v1.1** (approved 2026-10-04) adds functions for Mulberry (SNES, `fb_snes_`) and Olive (Game
 Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
 Crabapple) don't change. See [v1.1 additions](#v11-additions).
