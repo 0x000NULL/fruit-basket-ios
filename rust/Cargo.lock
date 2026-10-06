@@ -122,8 +122,8 @@ dependencies = [
 
 [[package]]
 name = "snes-core"
-version = "0.2.0"
-source = "git+https://github.com/0x000NULL/mulberry?rev=1e24eef0ebd02a804f62d15408a66dfac28c377f#1e24eef0ebd02a804f62d15408a66dfac28c377f"
+version = "0.3.0"
+source = "git+https://github.com/0x000NULL/mulberry?rev=e999f6c1bafd95c898891a5905d9018f5c0dea09#e999f6c1bafd95c898891a5905d9018f5c0dea09"
 dependencies = [
  "bincode",
  "serde",
@@ -131,8 +131,8 @@ dependencies = [
 
 [[package]]
 name = "snes-ffi"
-version = "0.2.0"
-source = "git+https://github.com/0x000NULL/mulberry?rev=1e24eef0ebd02a804f62d15408a66dfac28c377f#1e24eef0ebd02a804f62d15408a66dfac28c377f"
+version = "0.3.0"
+source = "git+https://github.com/0x000NULL/mulberry?rev=e999f6c1bafd95c898891a5905d9018f5c0dea09#e999f6c1bafd95c898891a5905d9018f5c0dea09"
 dependencies = [
  "snes-core",
 ]

@@ -19,5 +19,5 @@ gba-ffi = { git = "https://github.com/0x000NULL/strawberry", rev = "62d08f21c03c
 nes-ffi = { git = "https://github.com/0x000NULL/crabapple", rev = "5b413f01df6d50db542a941993064c0e1d5eaff1" }
 # Olive (Game Boy / Color), CORE-ABI v1.1 (prefix fb_gb_), v0.2.0.
 olive-ffi = { git = "https://github.com/0x000NULL/olive", rev = "a1906a0d28c29bc08c0ba736b05c971c3216e2e9" }
-# Mulberry (SNES), CORE-ABI v1.1 (prefix fb_snes_), v0.2.0.
-snes-ffi = { git = "https://github.com/0x000NULL/mulberry", rev = "1e24eef0ebd02a804f62d15408a66dfac28c377f" }
+# Mulberry (SNES), CORE-ABI v1.1 (prefix fb_snes_), v0.3.0.
+snes-ffi = { git = "https://github.com/0x000NULL/mulberry", rev = "e999f6c1bafd95c898891a5905d9018f5c0dea09" }
