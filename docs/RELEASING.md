@@ -30,13 +30,15 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.2.0 | `20261005.2308` | `78811a5` | + Olive v0.2.0 (GB/GBC), Mulberry v0.2.0 (SNES) |
 | 0.3.0 | `20261006.0219` | `60a8783` | Mulberry re-pinned to v0.3.0 |
 | 0.4.0 | `20261007.0414` | `f5fed97` | All four re-pinned: Strawberry v1.7.1, Crabapple v0.12.1, Olive v0.3.0, Mulberry v0.3.1 |
+| 0.5.0 | `20261007.2302` | `78f16f3` | + Pear v0.1.1 (DS), Crabapple v1.0.0; tour 6/6 on `78f16f3`; VALID |
 
 - **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
-  the version TestFlight shows. It is `0.4.0` today, which is already on TestFlight. **Bump it on
+  the version TestFlight shows. It is `0.5.0` today, which is already on TestFlight. **Bump it on
   main, in its own commit, before cutting the next release**; the version number is chosen then. `release.sh` uses it by default,
   prints it in the preflight, and fails if the archived app's `CFBundleShortVersionString`
   doesn't match. `--marketing X.Y.Z` overrides it for one build without editing the file (0.2.0,
-  0.3.0 and 0.4.0 were cut that way, while the file still said 0.1.0). The `testflight.yml` input of
+  0.3.0 and 0.4.0 were cut that way, while the file still said 0.1.0; 0.5.0 came from the
+  file). The `testflight.yml` input of
   the same name does the same.
 - **Build number:** the UTC timestamp `YYYYMMDD.HHMM`, so local and CI builds always increase.
   Override it with `BUILD_NUMBER`.
@@ -162,11 +164,11 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (main `ad1a614`).** Every core is at its latest tag. `Cargo.lock` moved only each
-core's own `-core` and `-ffi` packages. The Mac tour passed 5/5 on `c68fe6b`, and shot 10a shows
-these versions, except Crabapple v1.0.0. TestFlight 0.4.0 (from `f5fed97`) ships Crabapple
-v0.12.1. The v1.0.0 re-pin came after it, with no emulation changes, and main took it without a
-tour, so the next TestFlight build needs a fresh tour.
+**Current pins (main `78f16f3`).** Every core is at its latest tag, and TestFlight 0.5.0
+(build `20261007.2302`) ships exactly these. `Cargo.lock` moved only each core's own packages.
+The Mac tour passed 6/6 on `78f16f3`. Pear v0.2.0 (header validation, corrected test-ROM
+licences) is the next re-pin: then the garbage test goes back to zero bytes and
+`test-roms/nds/NOTICE` becomes pear's `tests/roms/NOTICE`.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
@@ -174,7 +176,7 @@ tour, so the next TestFlight build needs a fresh tour.
 | `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
-| `pear-ffi` (pear) | v0.1.1 | `bdeb233` | new (landed on main 2026-10-07) |
+| `pear-ffi` (pear) | v0.1.1 | `bdeb233` | new (main 2026-10-07, TestFlight 0.5.0) |
 
 
 ## Adding a core

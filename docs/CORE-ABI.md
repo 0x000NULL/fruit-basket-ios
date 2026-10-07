@@ -16,7 +16,7 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 touch screen and a lid for Pear (Nintendo DS, `fb_pear_`). It is additive in the same way: the
 v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 
-**Linked today (main `ad1a614`; TestFlight 0.4.0 has the first four, with nes-ffi v0.12.1):**
+**Linked today (main `78f16f3`, the same as TestFlight 0.5.0, build 20261007.2302):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -512,4 +512,6 @@ above; and an 8 KiB save restoring before the size is known, while an odd size i
   or v1.1 cores): `FbScreenRect`, `FbScreens`, `FB_MAX_SCREENS`, `fb_<x>_screens`,
   `fb_<x>_set_touch` and `fb_<x>_set_lid`; `abi_minor()` returns 2; rules a-f on save size,
   save restore, states, host inputs, the lid and the touch flag. First core: pear-ffi v0.1.1
-  (`bdeb233`), on branch `pear`; `fbcore.h` has 106 functions.
+  (`bdeb233`); `fbcore.h` has 106 functions.
+- Shipped v1.2 (2026-10-07, TestFlight 0.5.0 build 20261007.2302, from `78f16f3`): pear-ffi
+  v0.1.1 alongside the four earlier cores (nes-ffi now v1.0.0).
