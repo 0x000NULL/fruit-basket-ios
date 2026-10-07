@@ -16,7 +16,7 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 touch screen and a lid for Pear (Nintendo DS, `fb_pear_`). It is additive in the same way: the
 v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 
-**Linked today (branch `pear`; TestFlight 0.4.0 has the first four, with nes-ffi v0.12.1):**
+**Linked today (main `ad1a614`; TestFlight 0.4.0 has the first four, with nes-ffi v0.12.1):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|

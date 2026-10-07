@@ -2,7 +2,7 @@
 
 One iOS app with five Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
 **Crabapple** (NES / Famicom, No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game
-Boy / Game Boy Color, No. 9) and **Pear** (Nintendo DS, No. 10; on branch `pear`, not yet on
+Boy / Game Boy Color, No. 9) and **Pear** (Nintendo DS, No. 10; on main, not yet on
 TestFlight). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 

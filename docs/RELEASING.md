@@ -162,7 +162,7 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (main `69b119a`).** Every core is at its latest tag. `Cargo.lock` moved only each
+**Current pins (main `ad1a614`).** Every core is at its latest tag. `Cargo.lock` moved only each
 core's own `-core` and `-ffi` packages. The Mac tour passed 5/5 on `c68fe6b`, and shot 10a shows
 these versions, except Crabapple v1.0.0. TestFlight 0.4.0 (from `f5fed97`) ships Crabapple
 v0.12.1. The v1.0.0 re-pin came after it, with no emulation changes, and main took it without a
@@ -174,7 +174,7 @@ tour, so the next TestFlight build needs a fresh tour.
 | `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
-| `pear-ffi` (pear) | v0.1.1 | `bdeb233` | new (branch `pear`, not on main yet) |
+| `pear-ffi` (pear) | v0.1.1 | `bdeb233` | new (landed on main 2026-10-07) |
 
 
 ## Adding a core
