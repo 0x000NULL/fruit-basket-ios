@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Screen setting from Pause (UI-SPEC §1.4).
 enum ScaleMode: String, CaseIterable, Sendable {
