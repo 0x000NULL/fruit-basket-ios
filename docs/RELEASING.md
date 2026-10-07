@@ -30,8 +30,13 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.2.0 | `20261005.2308` | `78811a5` | + Olive v0.2.0 (GB/GBC), Mulberry v0.2.0 (SNES) |
 | 0.3.0 | `20261006.0219` | `60a8783` | Mulberry re-pinned to v0.3.0 |
 
-- **Version:** `MARKETING_VERSION` in `project.yml` is still `0.1.0`. Since 0.2.0, each release
-  passes `--marketing X.Y.Z` instead. The version is chosen on the Mac, at release time.
+- **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
+  the version TestFlight shows. It is `0.4.0` today. **Bump it on main, in its own commit, before
+  cutting the next release**; the version number is chosen then. `release.sh` uses it by default,
+  prints it in the preflight, and fails if the archived app's `CFBundleShortVersionString`
+  doesn't match. `--marketing X.Y.Z` overrides it for one build without editing the file (0.2.0
+  and 0.3.0 were cut that way, while the file still said 0.1.0). The `testflight.yml` input of
+  the same name does the same.
 - **Build number:** the UTC timestamp `YYYYMMDD.HHMM`, so local and CI builds always increase.
   Override it with `BUILD_NUMBER`.
 - **"What to Test"** isn't set by the script. Enter it in App Store Connect › TestFlight once the
@@ -106,7 +111,7 @@ On the Mac, in Terminal:
 
     cd ~/src/fruit-basket-ios
     git pull --ff-only
-    scripts/release.sh                     # or: scripts/release.sh --marketing 0.2.0
+    scripts/release.sh                     # version from project.yml; --marketing X.Y.Z overrides
 
 The script:
 1. Preflight: the tools are installed, the Metal Toolchain is installed, and the API key is

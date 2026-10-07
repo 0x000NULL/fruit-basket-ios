@@ -3,7 +3,7 @@
 #
 #   scripts/release.sh                     archive + export + upload
 #   scripts/release.sh --no-upload         archive only (signing may fail if there's no key yet)
-#   scripts/release.sh --marketing 0.2.0   override MARKETING_VERSION for this build
+#   scripts/release.sh --marketing 0.2.0   override project.yml's MARKETING_VERSION for this build
 #   scripts/release.sh --check-only        only verify the API key and the App Store Connect app
 #                                          record (scripts/asc-check.py); builds nothing
 #
@@ -63,7 +63,14 @@ elif [[ $upload == 1 ]]; then
 else
     echo "No API key: archiving with whatever signing Xcode has (may fail; dry run)"
 fi
-echo "Version ${marketing:-from project.yml}, build $build"
+if [[ -n "$marketing" ]]; then
+    version="$marketing" version_from="--marketing"
+else
+    version="$(grep -m1 'MARKETING_VERSION:' project.yml | sed -E 's/.*:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/' || true)"
+    version_from="project.yml"
+fi
+[[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || fail "bad marketing version '$version' (from $version_from)"
+echo "Version $version (from $version_from), build $build"
 
 # ---- build ---------------------------------------------------------------------------------
 say "FBCore.xcframework"
@@ -104,6 +111,9 @@ app="$archive/Products/Applications/FruitBasket.app"
 [[ -f "$app/PrivacyInfo.xcprivacy" ]] || fail "PrivacyInfo.xcprivacy missing from the app"
 scripts/check-symbols.sh "${CARGO_TARGET_DIR:-$root/rust/target}/aarch64-apple-ios/release/libfbcore.a"
 /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Info.plist"
+shipped="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist")"
+[[ "$shipped" == "$version" ]] || fail "the archive says version $shipped, expected $version"
+echo "Version $shipped"
 
 if [[ $upload == 0 ]]; then
     say "Archived (no upload): $archive"
