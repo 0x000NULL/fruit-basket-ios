@@ -12,6 +12,9 @@
 #   <first v1.1 core>  v1.1 shared types (FbDisplay, FbDisplayFlags), types only (v11-types.toml)
 #   olive-ffi          fb_gb_*
 #   snes-ffi           fb_snes_*
+#   <first v1.2 core>  v1.2 shared types (FB_MAX_SCREENS, FbScreenRect, FbScreens), types only
+#                      (v12-types.toml)
+#   pear-ffi           fb_pear_*
 #   fbcore             fbcore_*
 # Shared types are excluded from every other fragment; fbcore const-asserts that all crates agree.
 # The crate sources are found through `cargo metadata` (git checkouts of the pinned revs).
@@ -89,6 +92,19 @@ done
 
 [[ -z "$(crate_dir olive-ffi)" ]] || add_section olive-ffi "$cfg/gb.toml" "Olive (Game Boy / Color), from olive-ffi" "$work/gb.h"
 [[ -z "$(crate_dir snes-ffi)" ]] || add_section snes-ffi "$cfg/snes.toml" "Mulberry (SNES), from snes-ffi" "$work/snes.h"
+
+# v1.2 shared types from the first v1.2 core present.
+for v12 in pear-ffi; do
+    if [[ -n "$(crate_dir "$v12")" ]]; then
+        add_section "$v12" "$cfg/v12-types.toml" "v1.2 shared types, from $v12" "$work/v12.h"
+        grep -q "^#define FB_MAX_SCREENS 4" "$work/v12.h" || { echo "fbcore.h: FB_MAX_SCREENS missing" >&2; exit 1; }
+        grep -q "^typedef struct FbScreenRect {" "$work/v12.h" || { echo "fbcore.h: FbScreenRect missing" >&2; exit 1; }
+        grep -q "^typedef struct FbScreens {" "$work/v12.h" || { echo "fbcore.h: FbScreens missing" >&2; exit 1; }
+        break
+    fi
+done
+
+[[ -z "$(crate_dir pear-ffi)" ]] || add_section pear-ffi "$cfg/pear.toml" "Pear (Nintendo DS), from pear-ffi" "$work/pear.h"
 add_section fbcore "$cfg/fbcore.toml" "build info, from fbcore" "$work/fbcore.h"
 
 {

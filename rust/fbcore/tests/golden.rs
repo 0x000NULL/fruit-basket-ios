@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{gba_ffi, nes_ffi, olive_ffi, snes_ffi};
+use fbcore::{gba_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -243,5 +243,115 @@ fn snes_inidisp_framebuffer_hash() {
         assert!(distinct > 1, "the ROM drew something");
         assert!(chip.is_empty(), "no coprocessor: {chip:?}");
         assert_eq!(hash, SNES_INIDISP_HASH, "got {hash:#018x}");
+    }
+}
+
+// Pear (Nintendo DS, CORE-ABI v1.2): Pear's own MIT hello.nds, vendored as pear-hello.nds. The hash is pear's golden
+// (docs/ffi-v1.2.md, "The golden"), over the whole stacked 256x384 frame. The ROM counts frames
+// on the top screen, so the frame count is part of the golden.
+pub const NDS_HELLO_FRAMES: usize = 60;
+pub const NDS_HELLO_HASH: u64 = 0xc3f6_e200_6a48_abcd;
+
+#[test]
+fn nds_hello_framebuffer_hash() {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/nds/pear-hello.nds"
+    ))
+    .unwrap();
+    unsafe {
+        let mut st = pear_ffi::FbStatus::ErrPanic;
+        let core = pear_ffi::fb_pear_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        // CORE-ABI facts for the DS: one stacked frame, fixed size, square pixels.
+        let info = pear_ffi::fb_pear_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (256, 384, 16_756_991, 280_095, 48_000, 1)
+        );
+        let d = pear_ffi::fb_pear_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (256, 384, 256, 384, 1, 1, 0)
+        );
+        // v1.2: two screens, top then bottom; the bottom one takes touches.
+        let s = pear_ffi::fb_pear_screens(core);
+        assert_eq!(s.count, 2);
+        let rect = |r: pear_ffi::FbScreenRect| (r.x, r.y, r.w, r.h, r.touch);
+        assert_eq!(rect(s.screen[0]), (0, 0, 256, 192, 0));
+        assert_eq!(rect(s.screen[1]), (0, 192, 256, 192, 1));
+        assert_eq!(rect(s.screen[2]), (0, 0, 0, 0, 0));
+        // A DS header doesn't give the save size: 0 until the game touches the chip.
+        assert_eq!(pear_ffi::fb_pear_sram_size(core), 0);
+
+        for _ in 0..NDS_HELLO_FRAMES {
+            assert_eq!(pear_ffi::fb_pear_run_frame(core), pear_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        pear_ffi::fb_pear_frame_size(core, &mut w, &mut h);
+        assert_eq!((w, h), (256, 384));
+        let px =
+            std::slice::from_raw_parts(pear_ffi::fb_pear_framebuffer(core), (w * h * 4) as usize);
+        let hash = fnv1a64(px);
+        let top = fnv1a64(&px[..px.len() / 2]);
+        let bottom = fnv1a64(&px[px.len() / 2..]);
+        pear_ffi::fb_pear_destroy(core);
+        eprintln!(
+            "pear-hello.nds after {NDS_HELLO_FRAMES} frames: {hash:#018x} (top {top:#018x}, bottom {bottom:#018x})"
+        );
+        assert_ne!(top, bottom, "each screen has its own console");
+        assert_eq!(hash, NDS_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+/// v1.2 save restore (rule b): before the first frame, a standard size fixes the chip, so the
+/// app's restore must not wait for `sram_size` to turn nonzero; any other length is refused and
+/// leaves the chip unsized.
+#[test]
+fn nds_save_restores_before_the_size_is_known() {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/nds/pear-hello.nds"
+    ))
+    .unwrap();
+    unsafe {
+        let mut st = pear_ffi::FbStatus::ErrPanic;
+        let core = pear_ffi::fb_pear_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        let odd = vec![0x5au8; 8192 + 122];
+        assert_eq!(
+            pear_ffi::fb_pear_sram_write(core, odd.as_ptr(), odd.len()),
+            pear_ffi::FbStatus::ErrArg
+        );
+        assert_eq!(pear_ffi::fb_pear_sram_size(core), 0);
+        let save: Vec<u8> = (0..8192u32).map(|i| (i * 7) as u8).collect();
+        assert_eq!(
+            pear_ffi::fb_pear_sram_write(core, save.as_ptr(), save.len()),
+            pear_ffi::FbStatus::Ok
+        );
+        assert_eq!(pear_ffi::fb_pear_sram_size(core), save.len());
+        let mut back = vec![0u8; save.len()];
+        assert_eq!(
+            pear_ffi::fb_pear_sram_read(core, back.as_mut_ptr(), back.len()),
+            save.len()
+        );
+        assert_eq!(back, save);
+        pear_ffi::fb_pear_destroy(core);
     }
 }

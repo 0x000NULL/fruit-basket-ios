@@ -427,6 +427,153 @@ void fb_snes_buffer_free(uint8_t *ptr, size_t len);
  */
 const char *fb_snes_cart_chip(const FbCore *core);
 
+/* ---- v1.2 shared types, from pear-ffi ---- */
+
+/**
+ * CORE-ABI v1.2 `FB_MAX_SCREENS`.
+ */
+#define FB_MAX_SCREENS 4
+
+/**
+ * CORE-ABI v1.2: one screen inside the framebuffer, in framebuffer pixels. `touch` is 1 when
+ * touches on this rect go to `fb_pear_set_touch`.
+ */
+typedef struct FbScreenRect {
+  uint32_t x;
+  uint32_t y;
+  uint32_t w;
+  uint32_t h;
+  uint32_t touch;
+} FbScreenRect;
+
+/**
+ * CORE-ABI v1.2: the screens a frame holds; unused entries are zero. The index order is
+ * stable, but apps select the touch screen by the `touch` flag, not by index.
+ */
+typedef struct FbScreens {
+  uint32_t count;
+  struct FbScreenRect screen[FB_MAX_SCREENS];
+} FbScreens;
+
+/* ---- Pear (Nintendo DS), from pear-ffi ---- */
+
+uint32_t fb_pear_abi_version(void);
+
+/**
+ * v1.1 / v1.2: 2.
+ */
+uint32_t fb_pear_abi_minor(void);
+
+/**
+ * Create a core from a .nds image. `bios` is ignored: Pear runs an HLE BIOS and synthesized
+ * firmware. An image the core refuses (e.g. a KEY1-encrypted secure area) is `FB_ERR_ROM`.
+ */
+FbCore *fb_pear_create(const uint8_t *rom,
+                       size_t rom_len,
+                       const uint8_t *_bios,
+                       size_t _bios_len,
+                       FbStatus *out);
+
+void fb_pear_destroy(FbCore *core);
+
+/**
+ * 256 x 384 (the stacked screens), 16756991/280095 fps (about 59.83), 48 kHz, one port.
+ */
+FbInfo fb_pear_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base = max = 256 x 384, pixel aspect 1/1, fixed size.
+ */
+FbDisplay fb_pear_display(const FbCore *core);
+
+/**
+ * v1.1. Always 256 x 384; a NULL or poisoned core writes 0 x 0. NULL pointers are skipped.
+ */
+void fb_pear_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * v1.2. Constant: count 2, the top screen {0, 0, 256, 192, touch 0} and the bottom screen
+ * {0, 192, 256, 192, touch 1}. The index order is stable, but apps select the touch screen by
+ * the `touch` flag, not by index. A NULL or poisoned core gives count 0.
+ */
+FbScreens fb_pear_screens(const FbCore *core);
+
+/**
+ * Power cycle. The save chip keeps its contents and size; buttons, pen and lid stay as the app
+ * last set them.
+ */
+FbStatus fb_pear_reset(FbCore *core);
+
+/**
+ * Runs one frame. With the lid shut the frame is black and the audio silent, at the same pace.
+ */
+FbStatus fb_pear_run_frame(FbCore *core);
+
+/**
+ * The stacked frame, RGBA8888, 256 x 384, row stride 1024. The pointer is the same for the
+ * core's lifetime.
+ */
+const uint8_t *fb_pear_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_pear_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Port 0 only; all twelve bits (A B Select Start Right Left Up Down R L X Y). A host input:
+ * kept across reset and state load.
+ */
+void fb_pear_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * v1.2. The stylus, in bottom-screen pixels (0..255, 0..191). `down` false lifts it; a down
+ * position off the screen lifts it too. Holds until the next call. A host input: kept across
+ * reset and state load.
+ */
+void fb_pear_set_touch(FbCore *core, bool down, int32_t x, int32_t y);
+
+/**
+ * v1.2. The hinge: `closed` true shuts the lid (EXTKEYIN bit 7); opening raises the ARM7's
+ * "screens unfolding" IRQ. While shut, frames are black and audio silent. A host input: kept
+ * across reset and state load. A player action, never automatic.
+ */
+void fb_pear_set_lid(FbCore *core, bool closed);
+
+/**
+ * The save chip's size: 0 until the game's first read has settled it (or `sram_write` did),
+ * then fixed for the core's lifetime, across reset and state load.
+ */
+size_t fb_pear_sram_size(const FbCore *core);
+
+size_t fb_pear_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Restores a save: call after create, before the first frame. A standard size (512 B, 8, 32,
+ * 64, 128, 256, 512 KiB, 1, 8 MiB) fixes the chip at that size; any other length is
+ * `FB_ERR_ARG` and the chip stays unsized (boot without the save). Once the chip is sized,
+ * only a save of exactly that size is accepted (`FB_ERR_SAVE` otherwise).
+ */
+FbStatus fb_pear_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+bool fb_pear_sram_dirty(const FbCore *core);
+
+/**
+ * Pear's own versioned state (magic `PEAR`), carrying the save chip's size and contents, so
+ * Continue from an auto state is safe. Free it with `fb_pear_buffer_free`.
+ */
+FbStatus fb_pear_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_pear_state_save`. A state from another game or version, or garbage, is
+ * `FB_ERR_STATE` and changes nothing. After a load the core re-applies the host inputs
+ * (buttons, pen, lid). The save size never changes once settled (rule a): a state saved before
+ * the chip was sized keeps the live chip, and one whose chip has another size is refused.
+ */
+FbStatus fb_pear_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_pear_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -454,6 +601,11 @@ const char *fbcore_gb_version(void);
  * The linked snes-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_snes_version(void);
+
+/**
+ * The linked pear-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_pear_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

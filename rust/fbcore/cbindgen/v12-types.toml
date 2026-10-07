@@ -1,0 +1,17 @@
+# The CORE-ABI v1.2 shared types (FB_MAX_SCREENS, FbScreenRect, FbScreens), types only.
+# gen-header.sh runs this on the first v1.2 core present (pear-ffi).
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[export]
+include = ["FbScreenRect", "FbScreens"]
+exclude = [
+    "FbCore", "FbStatus", "FbInfo", "FbDisplay", "FbDisplayFlags",
+    # pear-ffi's other pub consts are its own facts, not CORE-ABI; only FB_MAX_SCREENS is shared.
+    "ABI_VERSION", "ABI_MINOR", "VERSION", "SAMPLE_RATE", "AUDIO_CAP", "WIDTH", "HEIGHT",
+    "FRAME_BYTES", "FPS_NUM", "FPS_DEN",
+]
+item_types = ["structs", "constants"]

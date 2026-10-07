@@ -1,8 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
-//! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0) and `olive-ffi` (v1.1) as rlibs and
-//! re-exports them. Their `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`,
-//! `fb_gb_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1) and
+//! `pear-ffi` (v1.2) as rlibs and re-exports them. Their `#[unsafe(no_mangle)] extern "C"`
+//! functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`, `fb_pear_*`) are kept in
+//! `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
@@ -12,6 +13,7 @@ use std::ffi::c_char;
 pub use gba_ffi;
 pub use nes_ffi;
 pub use olive_ffi;
+pub use pear_ffi;
 pub use snes_ffi;
 
 #[allow(dead_code)] // build.rs writes a version string for every known core, linked or not
@@ -57,8 +59,33 @@ macro_rules! assert_v1_1_types {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi);
-assert_v1_1_types!(olive_ffi, snes_ffi);
+/// v1.2 shared types: `FbScreenRect` (five u32) and `FbScreens` (a count and four rects, 84
+/// bytes). The header takes them from the first v1.2 crate present; every v1.2 crate is listed.
+macro_rules! assert_v1_2_types {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::mem::{align_of, offset_of, size_of};
+            $(
+                assert!($krate::FB_MAX_SCREENS == 4);
+                assert!(size_of::<$krate::FbScreenRect>() == 5 * 4);
+                assert!(align_of::<$krate::FbScreenRect>() == align_of::<u32>());
+                assert!(offset_of!($krate::FbScreenRect, x) == 0);
+                assert!(offset_of!($krate::FbScreenRect, y) == 4);
+                assert!(offset_of!($krate::FbScreenRect, w) == 8);
+                assert!(offset_of!($krate::FbScreenRect, h) == 12);
+                assert!(offset_of!($krate::FbScreenRect, touch) == 16);
+                assert!(size_of::<$krate::FbScreens>() == 21 * 4);
+                assert!(align_of::<$krate::FbScreens>() == align_of::<u32>());
+                assert!(offset_of!($krate::FbScreens, count) == 0);
+                assert!(offset_of!($krate::FbScreens, screen) == 4);
+            )+
+        };
+    };
+}
+
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi);
+assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi);
+assert_v1_2_types!(pear_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -91,6 +118,12 @@ pub extern "C" fn fbcore_snes_version() -> *const c_char {
     versions::SNES_FFI.as_ptr().cast()
 }
 
+/// The linked pear-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_pear_version() -> *const c_char {
+    versions::PEAR_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +137,7 @@ mod tests {
             fbcore_nes_version(),
             fbcore_gb_version(),
             fbcore_snes_version(),
+            fbcore_pear_version(),
         ] {
             let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
             // All are pinned by git rev, so all carry "+<short sha>".
@@ -115,6 +149,12 @@ mod tests {
     fn snes_is_v1_1() {
         assert_eq!(snes_ffi::fb_snes_abi_version(), 1);
         assert_eq!(snes_ffi::fb_snes_abi_minor(), 1);
+    }
+
+    #[test]
+    fn pear_is_v1_2() {
+        assert_eq!(pear_ffi::fb_pear_abi_version(), 1);
+        assert_eq!(pear_ffi::fb_pear_abi_minor(), 2);
     }
 
     #[test]
@@ -142,6 +182,14 @@ mod tests {
             let s = snes_ffi::fb_snes_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(s.is_null());
             assert_eq!(st, snes_ffi::FbStatus::ErrRom);
+
+            // pear v0.1.1 accepts an all-zero image (an empty header), so use the 0xA5 fill
+            // from pear-ffi's own garbage test, as CoreTests.swift does.
+            let rom = vec![0xA5u8; 0x8000];
+            let mut st = pear_ffi::FbStatus::Ok;
+            let p = pear_ffi::fb_pear_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(p.is_null());
+            assert_eq!(st, pear_ffi::FbStatus::ErrRom);
         }
     }
 
@@ -166,6 +214,10 @@ mod tests {
             snes_ffi::fb_snes_frame_size(ptr::null(), &mut w, &mut h);
             assert_eq!((w, h), (0, 0));
             snes_ffi::fb_snes_destroy(ptr::null_mut());
+            assert_eq!(pear_ffi::fb_pear_screens(ptr::null()).count, 0);
+            pear_ffi::fb_pear_set_touch(ptr::null_mut(), true, 0, 0);
+            pear_ffi::fb_pear_set_lid(ptr::null_mut(), true);
+            pear_ffi::fb_pear_destroy(ptr::null_mut());
         }
     }
 }

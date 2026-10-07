@@ -18,6 +18,7 @@ dependencies = [
  "gba-ffi",
  "nes-ffi",
  "olive-ffi",
+ "pear-ffi",
  "snes-ffi",
 ]
 
@@ -70,6 +71,32 @@ version = "0.3.0"
 source = "git+https://github.com/0x000NULL/olive?rev=100f8e33a0f3daa6b132625305f0c77fc5bcea78#100f8e33a0f3daa6b132625305f0c77fc5bcea78"
 dependencies = [
  "olive-core",
+]
+
+[[package]]
+name = "pear-arm"
+version = "0.1.1"
+source = "git+https://github.com/0x000NULL/pear?rev=7a3253478b1e300e30f4af49d2029c087a269ed8#7a3253478b1e300e30f4af49d2029c087a269ed8"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "pear-core"
+version = "0.1.1"
+source = "git+https://github.com/0x000NULL/pear?rev=7a3253478b1e300e30f4af49d2029c087a269ed8#7a3253478b1e300e30f4af49d2029c087a269ed8"
+dependencies = [
+ "bincode",
+ "pear-arm",
+ "serde",
+]
+
+[[package]]
+name = "pear-ffi"
+version = "0.1.1"
+source = "git+https://github.com/0x000NULL/pear?rev=7a3253478b1e300e30f4af49d2029c087a269ed8#7a3253478b1e300e30f4af49d2029c087a269ed8"
+dependencies = [
+ "pear-core",
 ]
 
 [[package]]
