@@ -1,8 +1,9 @@
 # Fruit Basket for iOS
 
-One iOS app with four Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
-**Crabapple** (NES / Famicom, No. 7), **Mulberry** (Super Nintendo, No. 8) and **Olive** (Game
-Boy / Game Boy Color, No. 9). The Rust cores are linked in-process behind a C ABI; the app is
+One iOS app with five Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
+**Crabapple** (NES / Famicom, No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game
+Boy / Game Boy Color, No. 9) and **Pear** (Nintendo DS, No. 10; on branch `pear`, not yet on
+TestFlight). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
 **Status (2026-10-06):** on TestFlight as **0.4.0, build 20261007.0414** (App Store name "Fruit
@@ -18,8 +19,8 @@ the git history for the earlier milestones.
 - **Library:** your games as covers or a list. Filter chips (All and one per fruit), Find,
   sort by Recent, A–Z or Most played, and a Continue card. Covers are captured title frames,
   or a hatched placeholder. Play time and last played are kept per game.
-- **Add your games:** the Files importer takes `.gba`, `.nes`, `.gb`, `.gbc`, `.sfc`, `.smc`
-  or a `.zip` holding one, and sorts each into the right fruit. Files dropped into the app's
+- **Add your games:** the Files importer takes `.gba`, `.nes`, `.gb`, `.gbc`, `.sfc`, `.smc`,
+  `.nds` or a `.zip` holding one, and sorts each into the right fruit. Files dropped into the app's
   folder in Files appear too.
 - **Play:**
   - Integer scale in device pixels. The landscape picture never sits under the controls (UI-SPEC
@@ -35,6 +36,8 @@ the git history for the earlier milestones.
   - **Mulberry:** the picture is laid out from the 256×224 base, so hi-res and interlaced
     frames fill the same rectangle. 8:7 square pixels or 4:3 TV. Pause shows the cartridge's
     enhancement chip. Battery saves are `.srm`.
+  - **Pear:** both DS screens, stacked in portrait and Top large or Side by side in landscape.
+    The bottom screen takes the stylus (a touch no control claims). Pause can close the lid.
 - **Pause:**
   - Four save-state slots with thumbnails, and a Saved toast with Undo.
   - Integer/Fill, controls, Quit.
@@ -42,7 +45,7 @@ the git history for the earlier milestones.
     and backgrounding. Continue resumes, and falls back to the battery save if the state no
     longer loads.
 - **Basket and Settings:**
-  - Basket is a catalogue of the four built-in fruits, plus "still growing" ones.
+  - Basket is a catalogue of the five built-in fruits, plus "still growing" ones.
   - Settings covers appearance (Paper / Night / System), play defaults, the Game Boy palette,
     the SNES aspect, controllers, storage, core versions and licences.
 
@@ -56,13 +59,13 @@ App/Sources/        SwiftUI app: Core (FruitCore over fbcore.h), Emulation (loop
 App/Resources/      fonts (OFL), asset catalog, tokens.json, PrivacyInfo.xcprivacy
 Tests/              unit tests (FruitBasket scheme)
 UITests/            screenshot tour (FruitBasketScreenshots scheme)
-test-roms/          the five free (MIT) test ROMs the tests use, one or two per system
+test-roms/          the six free (MIT) test ROMs the tests use, one or two per system
 scripts/            header, xcframework, symbol guard, theme and icon generators, CI git auth, release
 docs/               plan, ABI, UI spec, releasing, Mac setup, review notes, working notes
 ```
 
 The emulator cores live in their own private repos, `GBA_Emulator` (gba-ffi), `crabapple`
-(nes-ffi), `olive` (olive-ffi) and `mulberry` (snes-ffi). They're pinned by git rev, each at a release
+(nes-ffi), `olive` (olive-ffi), `mulberry` (snes-ffi) and `pear` (pear-ffi). They're pinned by git rev, each at a release
 tag's commit, in `rust/fbcore/Cargo.toml`.
 
 ## Build and test (macOS with Xcode only)
@@ -76,13 +79,13 @@ MetalToolchain`), Rust stable with `aarch64-apple-ios` and `aarch64-apple-ios-si
     xcodebuild test -project FruitBasket.xcodeproj -scheme FruitBasket \
       -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 
-- **FruitBasket** scheme: 91 unit tests, including golden framebuffer hashes for every core
+- **FruitBasket** scheme: 104 unit tests, including golden framebuffer hashes for every core
   (they match the Rust goldens in `rust/fbcore/tests/golden.rs`).
-- **FruitBasketScreenshots** scheme: the 5-test UI tour (first run, largest text, the full flow,
-  and the Olive and Mulberry tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
+- **FruitBasketScreenshots** scheme: the 6-test UI tour (first run, largest text, the full flow,
+  and the Olive, Mulberry and Pear tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
   writes the named PNGs. Run it on a freshly erased simulator with nothing else building; see
   the flake history in [docs/WORKING-NOTES.md](docs/WORKING-NOTES.md).
-- Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (11 tests, six goldens).
+- Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (14 tests, seven goldens).
 
 CI (`.github/workflows/ci.yml`) runs all of it except the tour on the self-hosted Mac runner,
 and is green on main. The `FB_DEPS_TOKEN` secret is set; it is a classic PAT for now, and a
@@ -105,10 +108,10 @@ Releases are cut and approved on the Mac. See
 ## Docs
 
 - [docs/CORE-ABI.md](docs/CORE-ABI.md): the C ABI every core implements (v1.0, plus v1.1 for Olive
-  and Mulberry)
+  and Mulberry and v1.2 for Pear)
 - [docs/UI-SPEC.md](docs/UI-SPEC.md): the screens; §10 lists what differs in the shipped build,
-  §11 is Olive and §12 is Mulberry
-- [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup, cutting a build, re-pinning a core
+  §11 is Olive, §12 is Mulberry and §13 is Pear
+- [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup, cutting a build, re-pinning or adding a core
 - [docs/APP-REVIEW.md](docs/APP-REVIEW.md): App Review notes and privacy answers (draft)
 - [test-roms/README.md](test-roms/README.md): test ROM sources and licences
 - Design input: [design/fruit-basket-mobile.zip](design/fruit-basket-mobile.zip) (unzip into

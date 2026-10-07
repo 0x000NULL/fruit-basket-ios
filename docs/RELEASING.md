@@ -92,10 +92,11 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 8. **Repository secrets** (`0x000NULL/fruit-basket-ios` › Settings › Secrets and variables ›
    Actions):
    - `FB_DEPS_TOKEN` **is set** and CI is green. It needs read access to `GBA_Emulator`,
-     `crabapple`, `olive` and `mulberry`. It was first set on 2026-10-05, and on 2026-10-06 it
-     was replaced with a new **classic** PAT. Still owed: swap it for a fine-grained PAT with
-     only Contents: read on those four repos.
-     `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those four repos, so a new
+     `crabapple`, `olive`, `mulberry` and `pear`. It was first set on 2026-10-05, and on
+     2026-10-06 it was replaced with a new **classic** PAT, which reaches every repo of the
+     account, `pear` included. Still owed: swap it for a fine-grained PAT with only Contents:
+     read on those five repos.
+     `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those five repos, so a new
      core repo needs adding there and to the token's scope.
    - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for `testflight.yml`, and
      must hold the **Admin** key. For the last one:
@@ -149,7 +150,7 @@ The cores tag their releases. On Windows:
 4. Run `scripts/gen-header.sh --check`. If the ABI changed, regenerate and commit `fbcore.h`.
 5. Run `cargo build -p fbcore --release --locked --target aarch64-apple-ios` (and `-ios-sim`),
    then `scripts/check-symbols.sh rust/target/<target>/release/libfbcore.a`. Expect every
-   header function (83 today) to be exported.
+   header function (106 today, 83 before Pear) to be exported.
 6. Commit, push the branch, and wait for green CI.
 7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
    required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
@@ -173,7 +174,56 @@ tour, so the next TestFlight build needs a fresh tour.
 | `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
+| `pear-ffi` (pear) | v0.1.1 | `bdeb233` | new (branch `pear`, not on main yet) |
 
+
+## Adding a core
+
+A new fruit, as done for Olive and Mulberry (2026-10-05) and Pear (2026-10-07). Start only on
+an agreed ABI: a core that needs calls CORE-ABI lacks
+gets a new additive revision first (Pear: v1.2), written into [CORE-ABI.md](CORE-ABI.md).
+Work on a branch named after the fruit.
+
+1. **Pin.** Peel the release tag (`git ls-remote --tags ... | grep vX.Y.Z`; the `^{}` line),
+   add the crate to `rust/fbcore/Cargo.toml` by `rev`, with a comment naming the fruit, the ABI
+   level and the version. `cargo update -p <crate>` refuses a crate that isn't in the lock yet;
+   run `cargo metadata --format-version 1 > /dev/null` instead, and check the `Cargo.lock` diff
+   only adds that core's packages.
+2. **Access.** If the repo is private, add it to `scripts/ci-git-auth.sh`, to the token comment
+   in `.github/workflows/ci.yml`, and to `FB_DEPS_TOKEN`'s scope (step 8 above).
+3. **fbcore.** `pub use` the crate; add it to `build.rs` and a `fbcore_<x>_version()`; add it to
+   every `assert_v1*_types!` list its ABI level covers (a v1.2 core is in all three); extend the
+   unit tests (abi minor, a garbage image refused, NULL handles). A core that is the first of a
+   new ABI revision also needs that revision's assert macro.
+4. **Header.** Add `rust/fbcore/cbindgen/<x>.toml` (functions only; exclude every shared type)
+   and its section in `scripts/gen-header.sh`. The first core of a new revision also gets a
+   types-only config (`v11-types.toml`, `v12-types.toml`) and a "first core present" loop.
+   Regenerate, then `--check`, the two iOS builds and `check-symbols.sh`, as in steps 3–5 of
+   re-pinning.
+5. **Golden.** Vendor a free test ROM in `test-roms/<system>/` with its licence and a README row.
+   A homebrew ROM also carries its SDK's libraries; list their notices (Pear:
+   `test-roms/nds/NOTICE`). Name the file so its title doesn't clash with another seeded ROM
+   (Pear's `hello.nds` became `pear-hello.nds`). Mark the extension binary in `.gitattributes`.
+   Put the same hash in `golden.rs` and `CoreTests.swift`, checked against the core's own
+   golden or known-good picture.
+6. **Bundling.** `project.yml`: the Debug `TestROMs` copy and the unit-test resources.
+   `LaunchArguments.swift`: the seed list.
+7. **Swift.** The `Fruit` case and its switches in `FruitCore.swift`, a `<X>Core.swift` wrapper,
+   and every other exhaustive switch the compiler finds (`StateSlotTile.slotAspect`,
+   `OverlayLayout.make` plus the fruit's two layouts, Pause's action buttons, the Play top
+   bar). Settings › About gets the core version and Licences a line. The 16 px `sprite-<x>`
+   (day and night) comes from the core repo's branding; the Basket icon usually exists already.
+   Remove the fruit's `GrowingFruit` tile.
+8. **Tests.** A `<X>Tests.swift` for the fruit's rules, the fruit in `OverlayLayoutTests`'
+   placement lists, and a `test<X>Tour` in `ScreenshotTour.swift` (every test in the UI-test
+   target runs in the FruitBasketScreenshots scheme, so nothing else joins it).
+9. **Docs.** A UI-SPEC section for the fruit (the Android twin builds from it),
+   CORE-ABI's linked table, the pins table above, README, WORKING-NOTES' lists,
+   and CONTRIBUTING.md.
+10. **Land.** CI green on the branch; the Mac runs the full tour on the branch head; the shots go
+    for review. Then main fast-forwards, a `MARKETING_VERSION` bump (the release's
+    number) in its own commit, and a TestFlight build through `release.sh` on the Mac, with
+    approval there.
 
 ## Before each release
 

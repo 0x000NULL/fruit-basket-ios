@@ -1,4 +1,4 @@
-# Core ABI (v1.1)
+# Core ABI (v1.2)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
 `GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
@@ -12,7 +12,11 @@ source of truth too. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
 Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
 Crabapple) don't change. See [v1.1 additions](#v11-additions).
 
-**Linked today (main `69b119a`; TestFlight 0.4.0 has the same pins except nes-ffi v0.12.1):**
+**v1.2** (agreed 2026-10-07 with Pear) adds multi-screen frames, a
+touch screen and a lid for Pear (Nintendo DS, `fb_pear_`). It is additive in the same way: the
+v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
+
+**Linked today (branch `pear`; TestFlight 0.4.0 has the first four, with nes-ffi v0.12.1):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -20,12 +24,14 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 | Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | v1.0.0 `a1e3fab` |
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
+| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.1.1 `bdeb233` |
 
-`fbcore.h` declares 83 functions. The release pins changed no signatures or layouts.
+`fbcore.h` declares 106 functions (83 before Pear). The release pins changed no signatures or
+layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -36,16 +42,19 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 - **The header.** cbindgen does not emit functions from dependency crates, so `scripts/gen-header.sh`
   runs it once per crate (gba-ffi: the v1.0 shared types plus `fb_gba_*`; nes-ffi: `fb_nes_*`;
   then a types-only run for the v1.1 shared types `FbDisplay`/`FbDisplayFlags` on the first v1.1
-  crate present, olive-ffi else snes-ffi; then `fb_gb_*`, `fb_snes_*` and `fbcore_*`, with the
-  shared types excluded) and stitches `fbcore.h` together. A core missing from fbcore's
+  crate present, olive-ffi else snes-ffi; then `fb_gb_*` and `fb_snes_*`; then a types-only run
+  for the v1.2 shared types `FB_MAX_SCREENS`/`FbScreenRect`/`FbScreens` on the first v1.2 crate,
+  pear-ffi; then `fb_pear_*` and `fbcore_*`, with the shared types excluded) and stitches
+  `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
   stale.
 - **Shared types are duplicated in Rust and must stay identical.** Both FFI crates define
   `#[repr(C)] enum FbStatus { Ok = 0, ErrArg, ErrRom, ErrBios, ErrState, ErrSave, ErrPanic }` and
   `#[repr(C)] struct FbInfo` with the six `u32` fields below, under exactly those Rust names.
   cbindgen renames the variants to `FB_OK`, `FB_ERR_*`. fbcore const-asserts that every crate
-  agrees (`assert_v1_types!`, and `assert_v1_1_types!` for `FbDisplay` and `FbDisplayFlags` in
-  the v1.1 crates), so drift fails to compile.
+  agrees (`assert_v1_types!`, `assert_v1_1_types!` for `FbDisplay` and `FbDisplayFlags` in
+  the v1.1 and v1.2 crates, and `assert_v1_2_types!` for the sizes and field offsets of
+  `FbScreenRect` and `FbScreens`), so drift fails to compile.
 - **Targets that must build:** `aarch64-apple-ios` and `aarch64-apple-ios-sim`. Each FFI crate's
   owner checks both on Windows with `cargo build --target ... -p <crate>`.
 - **No cross-crate LTO in fbcore** (`lto = false`). With LTO, Cargo builds the FFI crates as
@@ -66,7 +75,8 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 - **Strings.** UTF-8, NUL-terminated, borrowed only for the duration of the call.
 - **Version.** `fb_<x>_abi_version()` returns the major version, `1`. Bump it only on a breaking
   signature or semantic change, and record the change below. Additive revisions raise the minor:
-  v1.1 cores also export `fb_<x>_abi_minor()` returning `1`. A core without it is v1.0.
+  v1.1 cores also export `fb_<x>_abi_minor()` returning `1`, v1.2 cores return `2`. A core
+  without it is v1.0.
 
 ## Types (shared, defined once in fbcore.h)
 
@@ -102,6 +112,8 @@ Bits 0–9 are the GBA hardware bit order.
 - GBA masks with 0x3FF, so it ignores 10–11.
 - Game Boy uses 0–7.
 - SNES uses all twelve. Face positions: A east, B south, X north, Y west.
+- DS (Pear) uses all twelve, with the same face positions; the core routes X and Y to the ARM7
+  itself.
 
 A bit set to 1 means pressed. Turbo, fast-forward and rewind are app-side behaviour, not input
 bits.
@@ -347,6 +359,133 @@ contract (`sram_size/read/write/dirty`) is unchanged.
 - **The DMG palette is 12 RGB bytes** (four shades, lightest first), not an enum. The palette
   list ("Pea soup", "Pocket", "Backlight", "Paper") lives in the app.
 
+## v1.2 additions
+
+Agreed on 2026-10-07 between fruit-basket-ios and Pear (Nintendo DS, No. 10, `fb_pear_`);
+Pear's copy is `docs/ffi-v1.2.md` in the pear repo (frozen at
+`cb7fc57`, plus the "Threads" note from v0.1.1). The Android twin links pear-ffi directly
+(fbandroid's macro has a `v1_2` arm that flattens `FbScreens` to `[u32; 21]`), so the Rust
+names and `repr(C)` layouts below are binding. Any change from here is a new revision, agreed
+the same way.
+
+### Compatibility rule
+
+As for v1.1: additive. No v1.0 or v1.1 signature, layout or meaning changes, and the other
+cores stay where they are (`abi_minor` 0 or 1). A v1.2 core implements all of v1.0 and v1.1
+(`display`, `frame_size`), plus the calls below, and its `abi_minor()` returns 2.
+
+### What v1.0 and v1.1 mean for Pear
+
+| Call | Pear |
+|---|---|
+| `create` | `bios` is ignored (HLE BIOS, synthesized firmware); pass NULL/0. An image the core refuses (a KEY1-encrypted secure area, or not a DS image) is `FB_ERR_ROM`. (v0.1.1 accepts an all-zero image; see Open points) |
+| `FbInfo` | 256 × 384 (the stacked frame), `fps_num 16756991`, `fps_den 280095` (the ARM7 clock 33513982 Hz over 2130 × 263 cycles, reduced; ≈59.8261 Hz), 48000 Hz, 1 port |
+| `framebuffer` | 256 × 384 RGBA8888, **top screen in rows 0–191, bottom screen in rows 192–383**, A = 255; the DS's 18-bit colour expanded to 8 bits per channel |
+| input mask | port 0, all twelve bits |
+| `FbDisplay` | base and max 256 × 384, `tv_par` 1/1, flags 0 (fixed size) |
+| `frame_size` | always 256 × 384 |
+| `audio_read` | 48 kHz stereo, resampled from the DS mixer (32768 Hz), exactly 48000 frames per emulated second |
+| `sram_*` | the cartridge's backup chip (EEPROM / FLASH / FRAM); see rules a and b |
+| `state_*` | Pear's own versioned format (`PEAR`, version, the cartridge's header CRC, the save chip's size, then the machine), about 5.5 MB. Another game's state, another version's or garbage is `FB_ERR_STATE` and changes nothing |
+
+### Additions
+
+```c
+// One screen inside the framebuffer, in framebuffer pixels.
+typedef struct FbScreenRect {
+    uint32_t x, y, w, h;
+    uint32_t touch;          // 1 if touches on this rect go to fb_<x>_set_touch, else 0
+} FbScreenRect;              // 20 bytes
+
+// The screens a frame holds: the generic multi-screen form, for Pear and any later fruit with
+// more than one screen. Unused entries are zero.
+#define FB_MAX_SCREENS 4
+typedef struct FbScreens {
+    uint32_t count;
+    FbScreenRect screen[FB_MAX_SCREENS];
+} FbScreens;                 // 84 bytes: 21 x uint32_t
+
+uint32_t  fb_pear_abi_minor(void);                     // 2
+
+// Constant for the core's lifetime. Pear: count 2,
+//   screen[0] = {0,   0, 256, 192, 0}   top
+//   screen[1] = {0, 192, 256, 192, 1}   bottom, the touch screen
+FbScreens fb_pear_screens(const FbCore* core);
+
+// The stylus on the touch screen, in that screen's own pixels (0..255, 0..191; the app
+// subtracts the rect origin and divides by its scale). down=false lifts the pen (x, y ignored).
+// A down position outside the screen also lifts it. Holds until the next call: the app sends
+// a call per change, not per frame.
+void      fb_pear_set_touch(FbCore* core, bool down, int32_t x, int32_t y);
+
+// The hinge. closed=true is the lid shut: games that support it sleep; opening raises the
+// ARM7's "screens unfolding" IRQ, which wakes them. A player action (e.g. a menu item), never
+// automatic; backgrounding pauses emulation as for every core.
+void      fb_pear_set_lid(FbCore* core, bool closed);
+```
+
+**Shared types.** `FbScreenRect` and `FbScreens` are defined in each v1.2 crate under exactly
+these Rust names (`#[repr(C)]`, all `u32`, `screen: [FbScreenRect; 4]`), with a
+`pub const FB_MAX_SCREENS: usize = 4`. `gen-header.sh` takes them from the first v1.2 crate
+(`v12-types.toml`), and fbcore const-asserts their sizes and field offsets for every v1.2
+crate. In Swift, `screen[4]` imports as a 4-tuple; `CoreScreen.list` reads the first `count`
+entries.
+
+### Rules
+
+- **(a) The save size settles once.** A DS header doesn't give the save chip's size. The core
+  settles it from the game's first read command or from a restored save, and `sram_size` is 0
+  until then. **Once nonzero it never changes for the core's lifetime, including across reset
+  and `state_load`.** The app re-reads `sram_size` on every flush instead of caching it.
+- **(b) Restoring a save.** `sram_write` after create, before the first frame, accepts any
+  standard size (512 B; 8, 32, 64, 128, 256, 512 KiB; 1, 8 MiB) and fixes the chip at that size,
+  so **the app restores a save without waiting for `sram_size`**. Any other length is
+  `FB_ERR_ARG` and leaves the chip unsized; the app boots without the save. Once sized, only a
+  save of exactly that size is accepted (`FB_ERR_SAVE` otherwise). DeSmuME `.dsv` files are not
+  parsed (no documented format description; Pear's clean-room rule), so they restore as
+  `FB_ERR_ARG`.
+- **(c) States carry the save chip's size and contents**, so Continue from `auto.state` is
+  safe. A state saved before the chip was sized keeps the live chip; a state whose chip has a
+  different settled size is `FB_ERR_STATE`, and the app falls back to the cold boot from the
+  battery save.
+- **(d) Touch and lid are host inputs**, like the `set_input` mask: `state_load` and `reset`
+  keep the last values the app set, and the core re-applies them. A loaded state never leaves
+  the pen down or the lid in a position the app doesn't show. There is no getter.
+- **(e) Lid shut, same contracts.** `run_frame`, `framebuffer` and `audio_read` keep their
+  contracts: a black frame (A = 255) and audio of the right length, so the apps need no special
+  pacing.
+- **(f)** Screen index order is stable, but apps select the touch screen by the `touch` flag,
+  not by index.
+- **Layouts stay in the app.** The core always draws the stacked frame; the app draws each rect
+  wherever its layout wants ([UI-SPEC](UI-SPEC.md) §13) and maps touches back through the touch
+  rect. The row stride is still `width * 4`, so each rect is a plain sub-rectangle of one
+  texture.
+- **Threads (from pear v0.1.1).** `run_frame` stays synchronous: everything a frame does is
+  finished when it returns, and the core is still driven from one thread. Inside it, the 3D
+  engine renders on up to four worker threads, which on Apple platforms ask for QoS
+  user-interactive themselves. **The app's emulation thread must run at QoS user-interactive
+  too**, or a frame can stall on an efficiency core (`EmulationLoop` sets it).
+- **Not in v1.2:** mic, Guitar Grip, the GBA slot. Rumble, if it ever comes, is a generic
+  `fb_<x>_` call that other cores could export too, not a DS-only one.
+
+### Tests
+
+pear-ffi ships (`pear-ffi/tests/abi.rs`): NULL safety, garbage images, the 48 kHz pace,
+`info`/`display`/`frame_size`, struct sizes and offsets, `abi_minor() == 2`, `screens()` by the
+touch flag, touch through Pear's `sysio` ROM (and lifting off-screen), the lid (black frame,
+audio pace, hinge bit, picture back on opening), reset and state loads keeping buttons, pen,
+lid and save, the save-size rules, the state round trip, and foreign or garbage states.
+
+fbcore adds (`rust/fbcore/tests/golden.rs`, mirrored in `CoreTests.swift`): the golden,
+**`pear-hello.nds` (Pear's MIT `tests/roms/hello`) after 60 frames with no input,
+FNV-1a 64 = `c3f6e2006a48abcd`** over the whole 256 × 384 frame, with the screens and facts
+above; and an 8 KiB save restoring before the size is known, while an odd size is refused.
+
+### Open points
+
+- pear v0.1.1's `create` accepts 4096 zero bytes (an empty header) instead of `FB_ERR_ROM`;
+  fbcore's and Swift's garbage tests use pear-ffi's own 0xA5 fill. Reported to Pear.
+
 ## Changes
 
 - v1 (2026-10-04): first version.
@@ -369,3 +508,8 @@ contract (`sram_size/read/write/dirty`) is unchanged.
   snes-ffi v0.3.0. Then 2026-10-06 (0.4.0, build 20261007.0414, from `f5fed97`): gba-ffi
   v1.7.1, nes-ffi v0.12.1, olive-ffi v0.3.0 and snes-ffi v0.3.1. After that, on main only:
   nes-ffi v1.0.0. No ABI change; `fbcore.h` has 83 functions.
+- **v1.2** (2026-10-07, agreed with Pear; additive, no change for v1.0
+  or v1.1 cores): `FbScreenRect`, `FbScreens`, `FB_MAX_SCREENS`, `fb_<x>_screens`,
+  `fb_<x>_set_touch` and `fb_<x>_set_lid`; `abi_minor()` returns 2; rules a-f on save size,
+  save restore, states, host inputs, the lid and the touch flag. First core: pear-ffi v0.1.1
+  (`bdeb233`), on branch `pear`; `fbcore.h` has 106 functions.

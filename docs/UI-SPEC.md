@@ -15,11 +15,12 @@ To view the mockups, unzip them into the gitignored `design/mockups/` folder:
 The file references below (`Main.dc.html:41`) point into
 `design/mockups/fruit-basket-mobile/source/project/`.
 
-**Scope.** One app with four fruits built in: **Strawberry** (GBA, "No. 2"), **Crabapple** (NES,
-"No. 7"), **Mulberry** (SNES, "No. 8") and **Olive** (GB / GBC, "No. 9"). §1–§10 were written
-for the first two, and their rules apply to all four. Olive and Mulberry add the rules in §11
-and §12, specced from the phone mocks in `docs/mocks/mulberry-olive/`. All four shipped
-together from TestFlight 0.2.0 on (0.4.0 is current). There is no Pomegranate/PS2 anywhere in
+**Scope.** One app with five fruits built in: **Strawberry** (GBA, "No. 2"), **Crabapple** (NES,
+"No. 7"), **Mulberry** (SNES, "No. 8"), **Olive** (GB / GBC, "No. 9") and **Pear** (DS,
+"No. 10"). §1–§10 were written for the first two, and their rules apply to all five. Olive and
+Mulberry add the rules in §11 and §12, specced from the phone mocks in
+`docs/mocks/mulberry-olive/`; Pear adds §13, which has no mock. The first four shipped together
+from TestFlight 0.2.0 on (0.4.0 is current); Pear comes in the next build. There is no Pomegranate/PS2 anywhere in
 the app: not in the filter chips, the Basket,
 the covers or the copy. The `Pomegranate-*` mockups are not used. Apps can't download code on the
 App Store, so nothing is installed or updated from inside the app. The Install, Update all,
@@ -246,7 +247,8 @@ never installs or updates anything.
     anything.
 - **"Still growing · N"**: dashed tiles for fruits not in the app yet: Fig (PS1), Starfruit (N64),
   Mangosteen (GameCube), Mulberry (SNES), Olive (GB · GBC), Pear (DS · DSi), using their
-  `*-icon-256.png`. They are a static list compiled into the app. A tile tap shows a small
+  `*-icon-256.png`. Fruits leave the list as they ship: today only Fig, Starfruit and
+  Mangosteen remain (§11, §12, §13). They are a static list compiled into the app. A tile tap shows a small
   "Still growing — it'll arrive in an app update" popover. Pomegranate is not listed.
 - Updates arrive as App Store / TestFlight releases. Nothing in the UI talks about downloading.
 
@@ -562,3 +564,60 @@ mocks.
 - **Files:** `.sfc` and `.smc`, loose or inside a zip. Copier headers are stripped by the core.
   Battery saves sit beside the game as `.srm` (named app-side); other fruits keep `.sav`.
 - **Library:** No. 8, "SNES". The Mulberry still-growing tile is gone from the Basket.
+
+## 13. Pear (Nintendo DS)
+
+There is no phone mock for Pear; this section is the spec. The core is CORE-ABI v1.2
+(`fb_pear_*`, [CORE-ABI.md](CORE-ABI.md) §5): one 256×384 frame with the **top screen in rows
+0–191 and the bottom (touch) screen in rows 192–383**, and `fb_pear_screens` saying where each
+screen is. The app places the two screens itself; the core never changes its frame.
+
+- **Screens:**
+  - **Portrait** stacks them as the frame does, top over bottom, touching, as one picture.
+  - **Landscape** offers two arrangements, picked in Pause › "Screens in landscape":
+    **Top large** (the default): the top screen large, the bottom screen to its right at half
+    its scale (rounded up, so a 3× top keeps a 2× bottom), bottom-aligned so the touch screen
+    sits under the right thumb; and **Side by side**: top then bottom, left to right, at one
+    scale. The choice is remembered for every DS game.
+  - Each screen is drawn from its own rectangle of the frame texture (a UV sub-rectangle), with
+    the same nearest-neighbour blit as the other fruits. Integer mode gives every screen a
+    whole-number scale counted in device pixels (§1.4) and centres the group; Fill takes the
+    largest size that fits and keeps each screen's 4:3. Pixels are square (`tv_par` 1/1).
+  - Find the touch screen by its `touch` flag, never by its index (CORE-ABI v1.2 rule f).
+- **Scale on an iPhone 15:** portrait **4×** (each screen 1024×768 px; the stack is 512 pt
+  tall, which is why the portrait controls fit in 200 pt). Landscape Top large is **3×** with a
+  2× bottom screen (1280×576 px between the controls); Side by side is **2×**. Smaller phones
+  get less; Fill is always there.
+- **Stylus:** a touch on the bottom screen that no control claims goes to `set_touch`, in
+  bottom-screen pixels (0–255, 0–191), mapped back through wherever the layout drew it. The
+  touch controls keep only their own hit areas. One finger is the stylus (the first to land on
+  the screen); it follows the finger, stays clamped to the screen's edge if it slides off, and
+  lifts when the finger does. Only a change of pixel is sent (the core holds the last
+  position). Pause and backgrounding lift it. The top screen takes no touches.
+- **Controls:**
+  - Portrait fits in 200 pt above the safe-area bottom, so nothing covers the bottom screen:
+    a top row of L (88×40), Select, Start (72×36 each, centred) and R; below it a 132 pt d-pad
+    at left 16 and the four faces at 50 pt in a 148 pt diamond at right 12, DS order: X north,
+    A east, B south, Y west.
+  - Landscape has L/R 120×40 on top, the 132 pt d-pad and the face diamond (148 pt, 48 pt
+    faces) at the sides, Pause + Select bottom left and Start bottom right, all inside the
+    symmetric inset and at most 148 pt in from it, so the screens get the middle.
+  - Controllers map as for Mulberry (north → X, west → Y, shoulders → L/R).
+  - No fast-forward (two DS frames per tick don't fit a phone's frame budget) and no rewind
+    (a state is about 5.5 MB). The portrait top bar keeps the title centred with an empty slot
+    where FF or Rewind would be.
+- **Lid:** Pause has **Close lid / Open lid** where the other fruits have Fast forward or
+  Rewind. Closing it is CORE-ABI v1.2 `set_lid`: games that support it go to sleep (the core
+  draws black screens and keeps the audio pace); opening wakes them. It's only ever a player
+  action, never automatic, and every session starts with the lid open.
+- **Pause:** the portrait sheet is 600 pt tall for the Screens row. The Screens row shows in
+  portrait too, labelled "Screens in landscape".
+- **Battery save:** a DS cartridge doesn't say how big its save chip is, so the core reports
+  no save until the game first uses the chip, or until a restored `.sav` sizes it. The app
+  restores a `.sav` whenever one exists, without waiting for a size, and the Pause footer's
+  "`.sav` written" appears once the chip is known. A save of a non-standard size (such as a
+  DeSmuME `.dsv`, which carries an emulator footer) is refused, and the game boots without it.
+- **Files:** `.nds`, loose or inside a zip. Saves sit beside the game as `.sav`. State slot
+  thumbnails are 2:3, both screens as the frame stacks them.
+- **Library:** No. 10, "DS". The Pear still-growing tile is gone from the Basket. The Basket
+  card and the 16 px sprite come from Pear's branding (`docs/branding` in the pear repo).
