@@ -16,7 +16,7 @@ crate-type = ["staticlib", "rlib"]
 # Pinned by git rev (both repos are private; fetched through git and its credential helper,
 # CARGO_NET_GIT_FETCH_WITH_CLI=true). Tags replace revs once the ABI settles.
 gba-ffi = { git = "https://github.com/0x000NULL/strawberry", rev = "d79e86a9bbc8dea5c58c637dffcef5ade5766e73" }
-nes-ffi = { git = "https://github.com/0x000NULL/crabapple", rev = "5b413f01df6d50db542a941993064c0e1d5eaff1" }
+nes-ffi = { git = "https://github.com/0x000NULL/crabapple", rev = "30d368e3c19bc8e68962e4e1b17a49d68c8e4dd4" }
 # Olive (Game Boy / Color), CORE-ABI v1.1 (prefix fb_gb_), v0.2.0.
 olive-ffi = { git = "https://github.com/0x000NULL/olive", rev = "a1906a0d28c29bc08c0ba736b05c971c3216e2e9" }
 # Mulberry (SNES), CORE-ABI v1.1 (prefix fb_snes_), v0.3.0.
