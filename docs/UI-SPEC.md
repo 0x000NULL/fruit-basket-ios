@@ -597,7 +597,7 @@ screen is. The app places the two screens itself; the core never changes its fra
 - **Controls:**
   - Portrait fits in 200 pt above the safe-area bottom, so nothing covers the bottom screen:
     a top row of L (88×40), Select, Start (72×36 each, centred) and R; below it a 132 pt d-pad
-    at left 16 and the four faces at 50 pt in a 148 pt diamond at right 12, DS order: X north,
+    at left 16 and the four faces at 48 pt in a 148 pt diamond at right 12, DS order: X north,
     A east, B south, Y west.
   - Landscape has L/R 120×40 on top, the 132 pt d-pad and the face diamond (148 pt, 48 pt
     faces) at the sides, Pause + Select bottom left and Start bottom right, all inside the

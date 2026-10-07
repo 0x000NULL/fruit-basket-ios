@@ -315,9 +315,9 @@ struct OverlayLayout: Sendable {
 
     /// Pear (DS) portrait: the two stacked screens need the height (4x is 512 pt on a 6.1"
     /// phone), so the controls fit in 200 pt above the safe-area bottom. Top row: L, Select,
-    /// Start, R; below it the d-pad (132) at left 16 and the four faces (50 pt, DS order: X
+    /// Start, R; below it the d-pad (132) at left 16 and the four faces (48 pt, DS order: X
     /// north, A east, B south, Y west) in a 148 diamond at right 12. Nothing covers the bottom
-    /// screen, which takes the stylus.
+    /// screen, which takes the stylus. (A diamond needs its box at least 3x the button, so 48.)
     private static func pearPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
         let sb = s.height - safe.bottom
         let l = safe.leading + 16
@@ -330,7 +330,7 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 6, y: rowY + 2, width: 72, height: 36), shape: .rect, label: "Start"),
             OverlayItem(control: .dpad, frame: CGRect(x: l, y: sb - 148, width: 132, height: 132), shape: .cross, label: ""),
         ]
-        items += diamond(CGRect(x: s.width - safe.trailing - 12 - 148, y: sb - 156, width: 148, height: 148), button: 50)
+        items += diamond(CGRect(x: s.width - safe.trailing - 12 - 148, y: sb - 156, width: 148, height: 148), button: 48)
         return OverlayLayout(items: items, reservedBottom: 196 + 4)
     }
 
