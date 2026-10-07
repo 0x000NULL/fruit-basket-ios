@@ -23,8 +23,8 @@ dependencies = [
 
 [[package]]
 name = "gba-core"
-version = "1.7.0"
-source = "git+https://github.com/0x000NULL/strawberry?rev=62d08f21c03cb41fb464146698c984bb1ddd6ae8#62d08f21c03cb41fb464146698c984bb1ddd6ae8"
+version = "1.7.1"
+source = "git+https://github.com/0x000NULL/strawberry?rev=d79e86a9bbc8dea5c58c637dffcef5ade5766e73#d79e86a9bbc8dea5c58c637dffcef5ade5766e73"
 dependencies = [
  "bincode",
  "serde",
@@ -32,8 +32,8 @@ dependencies = [
 
 [[package]]
 name = "gba-ffi"
-version = "1.7.0"
-source = "git+https://github.com/0x000NULL/strawberry?rev=62d08f21c03cb41fb464146698c984bb1ddd6ae8#62d08f21c03cb41fb464146698c984bb1ddd6ae8"
+version = "1.7.1"
+source = "git+https://github.com/0x000NULL/strawberry?rev=d79e86a9bbc8dea5c58c637dffcef5ade5766e73#d79e86a9bbc8dea5c58c637dffcef5ade5766e73"
 dependencies = [
  "gba-core",
 ]
