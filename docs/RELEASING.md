@@ -29,13 +29,14 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.1.0 | `20261004.2122` | not recorded | Strawberry (GBA), Crabapple (NES) |
 | 0.2.0 | `20261005.2308` | `78811a5` | + Olive v0.2.0 (GB/GBC), Mulberry v0.2.0 (SNES) |
 | 0.3.0 | `20261006.0219` | `60a8783` | Mulberry re-pinned to v0.3.0 |
+| 0.4.0 | `20261007.0414` | `f5fed97` | All four re-pinned: Strawberry v1.7.1, Crabapple v0.12.1, Olive v0.3.0, Mulberry v0.3.1 |
 
 - **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
-  the version TestFlight shows. It is `0.4.0` today. **Bump it on main, in its own commit, before
-  cutting the next release**; the version number is chosen then. `release.sh` uses it by default,
+  the version TestFlight shows. It is `0.4.0` today, which is already on TestFlight. **Bump it on
+  main, in its own commit, before cutting the next release**; the version number is chosen then. `release.sh` uses it by default,
   prints it in the preflight, and fails if the archived app's `CFBundleShortVersionString`
-  doesn't match. `--marketing X.Y.Z` overrides it for one build without editing the file (0.2.0
-  and 0.3.0 were cut that way, while the file still said 0.1.0). The `testflight.yml` input of
+  doesn't match. `--marketing X.Y.Z` overrides it for one build without editing the file (0.2.0,
+  0.3.0 and 0.4.0 were cut that way, while the file still said 0.1.0). The `testflight.yml` input of
   the same name does the same.
 - **Build number:** the UTC timestamp `YYYYMMDD.HHMM`, so local and CI builds always increase.
   Override it with `BUILD_NUMBER`.
@@ -160,10 +161,11 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (2026-10-06, for TestFlight 0.4.0).** `Cargo.lock` moved only each core's own
-`-core` and `-ffi` packages. The Mac tour passed 5/5 on `c68fe6b`, and shot 10a shows these
-versions, except crabapple v1.0.0. That re-pin came later, with no emulation changes since
-v0.12.1, and main took it without a tour.
+**Current pins (main `69b119a`).** Every core is at its latest tag. `Cargo.lock` moved only each
+core's own `-core` and `-ffi` packages. The Mac tour passed 5/5 on `c68fe6b`, and shot 10a shows
+these versions, except Crabapple v1.0.0. TestFlight 0.4.0 (from `f5fed97`) ships Crabapple
+v0.12.1. The v1.0.0 re-pin came after it, with no emulation changes, and main took it without a
+tour, so the next TestFlight build needs a fresh tour.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|

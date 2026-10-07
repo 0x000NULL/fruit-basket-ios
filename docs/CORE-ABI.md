@@ -12,7 +12,7 @@ source of truth too. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
 Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
 Crabapple) don't change. See [v1.1 additions](#v11-additions).
 
-**Linked today (main `c68fe6b`, for TestFlight 0.4.0):**
+**Linked today (main `69b119a`; TestFlight 0.4.0 has the same pins except nes-ffi v0.12.1):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -366,5 +366,6 @@ contract (`sram_size/read/write/dirty`) is unchanged.
   - New cores (Mulberry, Olive) implement v1.0 plus these. Strawberry and Crabapple stay v1.0.
 - Shipped v1.1 (2026-10-05, TestFlight 0.2.0 build 20261005.2308): olive-ffi v0.2.0 and
   snes-ffi v0.2.0 alongside the v1.0 pair. Then 2026-10-06 (0.3.0, build 20261006.0219):
-  snes-ffi v0.3.0. Then 2026-10-06 (`c68fe6b`, for 0.4.0): gba-ffi v1.7.1, nes-ffi v0.12.1,
-  olive-ffi v0.3.0 and snes-ffi v0.3.1, then nes-ffi v1.0.0. No ABI change; `fbcore.h` has 83 functions.
+  snes-ffi v0.3.0. Then 2026-10-06 (0.4.0, build 20261007.0414, from `f5fed97`): gba-ffi
+  v1.7.1, nes-ffi v0.12.1, olive-ffi v0.3.0 and snes-ffi v0.3.1. After that, on main only:
+  nes-ffi v1.0.0. No ABI change; `fbcore.h` has 83 functions.

@@ -5,10 +5,12 @@ One iOS app with four Fruit Basket emulators built in: **Strawberry** (Game Boy 
 Boy / Game Boy Color, No. 9). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
-**Status (2026-10-06):** on TestFlight as **0.3.0, build 20261006.0219** (App Store name "Fruit
-Basket Emu"), from main `60a8783`, with all four fruits: Olive v0.2.0 and Mulberry v0.3.0 join
-Strawberry and Crabapple. Earlier builds were 0.1.0 (`20261004.2122`, GBA + NES, play-tested on
-a device) and 0.2.0 (`20261005.2308`, Olive and Mulberry added). See
+**Status (2026-10-06):** on TestFlight as **0.4.0, build 20261007.0414** (App Store name "Fruit
+Basket Emu"), from main `f5fed97`, with all four fruits: Strawberry v1.7.1, Crabapple v0.12.1,
+Olive v0.3.0 and Mulberry v0.3.1. main has since moved Crabapple to v1.0.0 (no emulation
+changes) and set the version in `project.yml`. Earlier builds were 0.1.0 (`20261004.2122`, GBA +
+NES, play-tested on a device), 0.2.0 (`20261005.2308`, Olive and Mulberry added) and
+0.3.0 (`20261006.0219`, Mulberry v0.3.0). See
 the git history for the earlier milestones.
 
 ## What it does
@@ -60,8 +62,8 @@ docs/               plan, ABI, UI spec, releasing, Mac setup, review notes, work
 ```
 
 The emulator cores live in their own private repos, `GBA_Emulator` (gba-ffi), `crabapple`
-(nes-ffi), `olive` (olive-ffi) and `mulberry` (snes-ffi). They're pinned by git rev (release tags
-for Olive and Mulberry) in `rust/fbcore/Cargo.toml`.
+(nes-ffi), `olive` (olive-ffi) and `mulberry` (snes-ffi). They're pinned by git rev, each at a release
+tag's commit, in `rust/fbcore/Cargo.toml`.
 
 ## Build and test (macOS with Xcode only)
 
@@ -83,7 +85,8 @@ MetalToolchain`), Rust stable with `aarch64-apple-ios` and `aarch64-apple-ios-si
 - Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (11 tests, six goldens).
 
 CI (`.github/workflows/ci.yml`) runs all of it except the tour on the self-hosted Mac runner,
-and is green on main. The `FB_DEPS_TOKEN` secret is set.
+and is green on main. The `FB_DEPS_TOKEN` secret is set; it is a classic PAT for now, and a
+fine-grained one is still owed (RELEASING.md, step 8).
 
 ## Release
 
@@ -91,7 +94,10 @@ From a logged-in Terminal on the Mac, with an **Admin** App Store Connect API ke
 `~/.appstoreconnect/private_keys/`:
 
     scripts/release.sh --check-only            # verify the key and the app record
-    scripts/release.sh --marketing 0.3.0       # archive, check, upload to TestFlight
+    scripts/release.sh                         # archive, check, upload to TestFlight
+
+The version comes from `MARKETING_VERSION` in `project.yml`: bump it there before each release.
+`--marketing X.Y.Z` overrides it for one build.
 
 Releases are cut and approved on the Mac. See
 [docs/RELEASING.md](docs/RELEASING.md), which also covers re-pinning a core.
@@ -107,4 +113,3 @@ Releases are cut and approved on the Mac. See
 - [test-roms/README.md](test-roms/README.md): test ROM sources and licences
 - Design input: [design/fruit-basket-mobile.zip](design/fruit-basket-mobile.zip) (unzip into
   the gitignored `design/mockups/`) and the Olive/Mulberry mocks in `docs/mocks/mulberry-olive/`
-  (not committed)

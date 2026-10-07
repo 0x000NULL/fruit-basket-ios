@@ -19,7 +19,7 @@ The file references below (`Main.dc.html:41`) point into
 "No. 7"), **Mulberry** (SNES, "No. 8") and **Olive** (GB / GBC, "No. 9"). §1–§10 were written
 for the first two, and their rules apply to all four. Olive and Mulberry add the rules in §11
 and §12, specced from the phone mocks in `docs/mocks/mulberry-olive/`. All four shipped
-together from TestFlight 0.2.0 on (0.3.0 is current). There is no Pomegranate/PS2 anywhere in
+together from TestFlight 0.2.0 on (0.4.0 is current). There is no Pomegranate/PS2 anywhere in
 the app: not in the filter chips, the Basket,
 the covers or the copy. The `Pomegranate-*` mockups are not used. Apps can't download code on the
 App Store, so nothing is installed or updated from inside the app. The Install, Update all,
