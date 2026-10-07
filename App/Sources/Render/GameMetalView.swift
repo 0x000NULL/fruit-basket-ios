@@ -4,12 +4,19 @@ import SwiftUI
 /// The game picture: an MTKView that draws the newest `FrameStore` frame at integer scale
 /// (or Fill), measured in device pixels. The rectangle comes from the display's base size, so
 /// SNES hi-res (512 wide) and interlaced (448 lines) frames fill the same rectangle as 256x224.
+/// A multi-screen frame (Pear's two DS screens) draws each screen in its own rectangle, laid
+/// out by `ScreenLayout`, and publishes the layout to `screenMap` for touch mapping.
 struct GameMetalView: UIViewRepresentable {
     let frames: FrameStore
     var display: CoreDisplay?
     var mode: ScaleMode = .integer
     /// Horizontal pixel aspect (Mulberry's 4:3 TV option); 1 is square.
     var par: Double = 1
+    /// CORE-ABI v1.2 screens; empty for one-picture fruits.
+    var screens: [CoreScreen] = []
+    var arrangement: ScreenArrangement = .stacked
+    /// Receives the screen layout each frame (multi-screen fruits only).
+    var screenMap: ScreenMap?
     /// Reports the factor actually in use, for "Integer · N×" in Pause.
     var onScale: ((Int) -> Void)?
 
@@ -35,6 +42,9 @@ struct GameMetalView: UIViewRepresentable {
         context.coordinator.mode = mode
         context.coordinator.display = display
         context.coordinator.par = par
+        context.coordinator.screens = screens
+        context.coordinator.arrangement = arrangement
+        context.coordinator.screenMap = screenMap
         context.coordinator.onScale = onScale
         context.coordinator.attach(view)
     }
@@ -61,6 +71,9 @@ final class GameRenderer: NSObject, MTKViewDelegate {
     var mode: ScaleMode = .integer
     var display: CoreDisplay?
     var par: Double = 1
+    var screens: [CoreScreen] = []
+    var arrangement: ScreenArrangement = .stacked
+    var screenMap: ScreenMap?
     var onScale: ((Int) -> Void)?
 
     init(frames: FrameStore) {
@@ -113,27 +126,37 @@ final class GameRenderer: NSObject, MTKViewDelegate {
         else { return }
 
         if let current {
-            let native = display?.logicalSize(frameWidth: current.width, frameHeight: current.height)
-                ?? (width: current.width, height: current.height)
-            let layout = PictureLayout.fit(
-                native: native,
-                par: par,
-                in: view.drawableSize,
-                mode: mode
-            )
-            if layout.scale != lastScale {
-                lastScale = layout.scale
-                let scale = layout.scale
-                DispatchQueue.main.async { [onScale] in onScale?(scale) }
-            }
-            encoder.setViewport(MTLViewport(
-                originX: layout.rect.minX, originY: layout.rect.minY,
-                width: layout.rect.width, height: layout.rect.height,
-                znear: 0, zfar: 1
-            ))
             encoder.setRenderPipelineState(pipeline)
             encoder.setFragmentTexture(current, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            let scale: Int
+            if screens.count > 1 {
+                // One draw per screen, each from its own part of the stacked frame.
+                let layout = ScreenLayout.fit(screens: screens, arrangement: arrangement, in: view.drawableSize, mode: mode)
+                screenMap?.update(layout, drawable: view.drawableSize)
+                for placement in layout.placements {
+                    let s = placement.screen
+                    let tw = Float(current.width)
+                    let th = Float(current.height)
+                    draw(encoder, into: placement.rect,
+                         source: SIMD4(Float(s.x) / tw, Float(s.y) / th, Float(s.width) / tw, Float(s.height) / th))
+                }
+                scale = layout.scale
+            } else {
+                let native = display?.logicalSize(frameWidth: current.width, frameHeight: current.height)
+                    ?? (width: current.width, height: current.height)
+                let layout = PictureLayout.fit(
+                    native: native,
+                    par: par,
+                    in: view.drawableSize,
+                    mode: mode
+                )
+                draw(encoder, into: layout.rect, source: SIMD4(0, 0, 1, 1))
+                scale = layout.scale
+            }
+            if scale != lastScale {
+                lastScale = scale
+                DispatchQueue.main.async { [onScale] in onScale?(scale) }
+            }
         }
         encoder.endEncoding()
         let semaphore = inFlight
@@ -141,6 +164,19 @@ final class GameRenderer: NSObject, MTKViewDelegate {
         signalled = true
         commands.present(drawable)
         commands.commit()
+    }
+
+    /// Draws `source` (normalised texture coordinates: x, y, width, height) into `rect`.
+    private func draw(_ encoder: MTLRenderCommandEncoder, into rect: CGRect, source: SIMD4<Float>) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        encoder.setViewport(MTLViewport(
+            originX: rect.minX, originY: rect.minY,
+            width: rect.width, height: rect.height,
+            znear: 0, zfar: 1
+        ))
+        var source = source
+        encoder.setVertexBytes(&source, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
     private func texture(width: Int, height: Int) -> MTLTexture {
@@ -154,5 +190,25 @@ final class GameRenderer: NSObject, MTKViewDelegate {
         }
         textureIndex = (textureIndex + 1) % textures.count
         return textures[textureIndex]
+    }
+}
+
+/// The latest screen layout of a multi-screen frame, from the renderer to the touch-screen view
+/// (both on the main thread). Rects are kept in drawable pixels with the drawable size, so the
+/// view maps its own points through the same proportions whatever the display scale.
+final class ScreenMap {
+    private(set) var layout = ScreenLayout(scale: 0, placements: [])
+    private(set) var drawable: CGSize = .zero
+
+    func update(_ layout: ScreenLayout, drawable: CGSize) {
+        if layout != self.layout { self.layout = layout }
+        self.drawable = drawable
+    }
+
+    /// The touch screen's pixel under a point of a view of `size` that shows the drawable.
+    func touchPixel(at point: CGPoint, in size: CGSize, clamp: Bool = false) -> (x: Int, y: Int)? {
+        guard size.width > 0, size.height > 0, drawable.width > 0 else { return nil }
+        let px = CGPoint(x: point.x / size.width * drawable.width, y: point.y / size.height * drawable.height)
+        return layout.touchPixel(at: px, clamp: clamp)
     }
 }

@@ -9,6 +9,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     case olive
     /// Super Nintendo (CORE-ABI v1.1, `fb_snes_*`): variable frame size, 8:7 pixels.
     case mulberry
+    /// Nintendo DS (CORE-ABI v1.2, `fb_pear_*`): two screens stacked in one 256x384 frame, the
+    /// bottom one a touch screen.
+    case pear
 
     var id: String { rawValue }
 
@@ -18,6 +21,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .crabapple: "Crabapple"
         case .olive: "Olive"
         case .mulberry: "Mulberry"
+        case .pear: "Pear"
         }
     }
 
@@ -28,6 +32,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .crabapple: "NES"
         case .olive: "GB"
         case .mulberry: "SNES"
+        case .pear: "DS"
         }
     }
 
@@ -46,6 +51,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .crabapple: 7
         case .olive: 9
         case .mulberry: 8
+        case .pear: 10
         }
     }
 
@@ -55,6 +61,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .crabapple: ["nes"]
         case .olive: ["gb", "gbc"]
         case .mulberry: ["sfc", "smc"]
+        case .pear: ["nds"]
         }
     }
 
@@ -74,6 +81,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .crabapple: String(cString: fbcore_nes_version())
         case .olive: String(cString: fbcore_gb_version())
         case .mulberry: String(cString: fbcore_snes_version())
+        case .pear: String(cString: fbcore_pear_version())
         }
     }
 
@@ -87,6 +95,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .crabapple: try NESCore(rom: rom)
         case .olive: try OliveCore(rom: rom)
         case .mulberry: try MulberryCore(rom: rom)
+        case .pear: try PearCore(rom: rom)
         }
     }
 }
@@ -113,7 +122,7 @@ struct CoreInfo: Equatable, Sendable {
 }
 
 /// CORE-ABI's input mask: GBA hardware bit order, one layout for every core. NES ignores L/R;
-/// X and Y (v1.1, bits 10/11) are SNES only and the v1.0 cores ignore them.
+/// X and Y (v1.1, bits 10/11) are SNES and DS only and the v1.0 cores ignore them.
 struct InputMask: OptionSet, Hashable, Sendable {
     let rawValue: UInt32
 
@@ -179,6 +188,38 @@ struct CoreDisplay: Equatable, Sendable {
     }
 }
 
+/// One screen inside the frame (CORE-ABI v1.2 `FbScreenRect`), in framebuffer pixels.
+struct CoreScreen: Equatable, Sendable {
+    var x: Int
+    var y: Int
+    var width: Int
+    var height: Int
+    /// Touches on this screen go to `FruitCore.setTouch`, in this screen's own pixels.
+    var touch: Bool
+
+    init(x: Int, y: Int, width: Int, height: Int, touch: Bool) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.touch = touch
+    }
+
+    init(_ r: FbScreenRect) {
+        self.init(x: Int(r.x), y: Int(r.y), width: Int(r.w), height: Int(r.h), touch: r.touch != 0)
+    }
+
+    /// `FbScreens` as a list: its first `count` entries (at most `FB_MAX_SCREENS`). C's
+    /// `screen[4]` arrives in Swift as a 4-tuple, read here as a buffer of rects.
+    static func list(_ screens: FbScreens) -> [CoreScreen] {
+        var screens = screens
+        let count = min(Int(screens.count), Int(FB_MAX_SCREENS))
+        return withUnsafeBytes(of: &screens.screen) { raw in
+            raw.bindMemory(to: FbScreenRect.self).prefix(count).map(CoreScreen.init)
+        }
+    }
+}
+
 /// A non-OK `FbStatus`.
 enum CoreError: Error, Equatable {
     case argument
@@ -230,11 +271,21 @@ protocol FruitCore: AnyObject {
     func readAudio(into out: UnsafeMutablePointer<Int16>, maxFrames: Int) -> Int
     func setInput(port: Int, mask: InputMask)
 
+    /// v1.2 `screens`: the screens a multi-screen frame holds, constant for the core's
+    /// lifetime. Empty (the default) means the whole frame is one picture.
+    var screens: [CoreScreen] { get }
+    /// v1.2 `set_touch`: the stylus on the touch screen, in its own pixels; nil lifts it. Holds
+    /// until the next call, so call it per change. A no-op for cores without a touch screen.
+    func setTouch(_ point: (x: Int, y: Int)?)
+
+    /// Battery save size, 0 if none. A DS core reports 0 until the game first touches its save
+    /// chip (CORE-ABI v1.2 rule a), so re-read it rather than caching it.
     var sramSize: Int { get }
     /// Exactly the bytes to persist as the `.sav` (GBA clock carts include an RTC record).
     /// A complete read clears `sramDirty`.
     func readSRAM() -> Data
-    /// Call after init, before the first frame, with exactly what `readSRAM` returned.
+    /// Call after init, before the first frame, with exactly what `readSRAM` returned. A DS core
+    /// takes it while `sramSize` is still 0 and sizes its chip from it (v1.2 rule b).
     func writeSRAM(_ data: Data) throws
     var sramDirty: Bool { get }
 
@@ -245,6 +296,8 @@ protocol FruitCore: AnyObject {
 extension FruitCore {
     var display: CoreDisplay { CoreDisplay(fixed: info) }
     var frameSize: (width: Int, height: Int) { (info.width, info.height) }
+    var screens: [CoreScreen] { [] }
+    func setTouch(_ point: (x: Int, y: Int)?) {}
 
     var framebufferByteCount: Int {
         let size = frameSize

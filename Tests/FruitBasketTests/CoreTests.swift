@@ -15,6 +15,10 @@ final class CoreTests: XCTestCase {
     static let gbCgbAcid2Hash: UInt64 = 0x71a4_a863_fe5b_cde0
     static let snesInidispFrames = 120
     static let snesInidispHash: UInt64 = 0xdea0_5beb_39c0_2aa9
+    // Pear: pear's own golden (docs/ffi-v1.2.md), NDS_HELLO_HASH in golden.rs. The ROM counts
+    // frames on the top screen, so the frame count is part of it.
+    static let ndsHelloFrames = 60
+    static let ndsHelloHash: UInt64 = 0xc3f6_e200_6a48_abcd
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -41,6 +45,31 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_snes_abi_version(), 1)
         XCTAssertEqual(fb_snes_abi_minor(), 1)
         XCTAssertTrue(Fruit.mulberry.coreVersion.contains("+"), Fruit.mulberry.coreVersion)
+        XCTAssertEqual(fb_pear_abi_version(), 1)
+        XCTAssertEqual(fb_pear_abi_minor(), 2, "Pear is a CORE-ABI v1.2 core")
+        XCTAssertTrue(Fruit.pear.coreVersion.contains("+"), Fruit.pear.coreVersion)
+    }
+
+    /// Pear: the stacked 256x384 frame of both DS screens, and the v1.2 screens.
+    func testNDSHelloFramebufferHash() throws {
+        let core = try PearCore(rom: rom("pear-hello", "nds"))
+        XCTAssertEqual(core.info.width, 256)
+        XCTAssertEqual(core.info.height, 384)
+        XCTAssertEqual(core.info.fpsNum, 16_756_991)
+        XCTAssertEqual(core.info.fpsDen, 280_095)
+        XCTAssertEqual(core.info.sampleRate, 48_000)
+        XCTAssertEqual(core.info.ports, 1)
+        XCTAssertEqual(core.display, CoreDisplay(fixed: core.info), "fixed size, square pixels")
+        XCTAssertEqual(core.screens, [
+            CoreScreen(x: 0, y: 0, width: 256, height: 192, touch: false),
+            CoreScreen(x: 0, y: 192, width: 256, height: 192, touch: true),
+        ])
+        XCTAssertEqual(core.sramSize, 0, "a DS header doesn't give the save size")
+        try run(core, frames: Self.ndsHelloFrames)
+        XCTAssertEqual(core.frameSize.width, 256)
+        XCTAssertEqual(core.frameSize.height, 384)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.ndsHelloHash, String(format: "got %016llx", hash(core)))
     }
 
     func testGBAHelloFramebufferHash() throws {
@@ -93,7 +122,8 @@ final class CoreTests: XCTestCase {
     func testAudioIs48kPerEmulatedSecond() throws {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
-                     try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc"))] {
+                     try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
+                     try PearCore(rom: rom("pear-hello", "nds"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -116,7 +146,8 @@ final class CoreTests: XCTestCase {
     func testStateRoundTrip() throws {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
-                     try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc"))] {
+                     try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
+                     try PearCore(rom: rom("pear-hello", "nds"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -180,6 +211,9 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try NESCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try OliveCore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
         XCTAssertThrowsError(try MulberryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // pear v0.1.1 takes an all-zero image (an empty header), so Pear gets pear-ffi's own
+        // 0xA5 junk, which it refuses.
+        XCTAssertThrowsError(try PearCore(rom: Data(repeating: 0xA5, count: 0x8000))) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

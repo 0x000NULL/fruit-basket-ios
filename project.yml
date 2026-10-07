@@ -52,7 +52,8 @@ targets:
           mkdir -p "$dest"
           cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" \
              "${SRCROOT}/test-roms/gb/dmg-acid2.gb" "${SRCROOT}/test-roms/gb/cgb-acid2.gbc" \
-             "${SRCROOT}/test-roms/snes/hdma-2100-glitch-2ch-0a.sfc" "$dest/"
+             "${SRCROOT}/test-roms/snes/hdma-2100-glitch-2ch-0a.sfc" \
+             "${SRCROOT}/test-roms/nds/pear-hello.nds" "$dest/"
     info:
       path: App/Info.plist
       properties:
@@ -99,6 +100,8 @@ targets:
       - path: test-roms/gb/cgb-acid2.gbc
         buildPhase: resources
       - path: test-roms/snes/hdma-2100-glitch-2ch-0a.sfc
+        buildPhase: resources
+      - path: test-roms/nds/pear-hello.nds
         buildPhase: resources
     dependencies:
       - target: FruitBasket

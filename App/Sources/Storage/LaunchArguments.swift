@@ -4,8 +4,8 @@ import Foundation
 /// passed, and seeding only works in Debug builds, which bundle the free test ROMs.
 ///
 ///     -fb-reset              wipe Documents (games, saves, states) and UserDefaults
-///     -fb-seed-test-roms     copy hello.gba, AccuracyCoin.nes, dmg-acid2.gb, cgb-acid2.gbc and
-///                            hdma-2100-glitch-2ch-0a.sfc
+///     -fb-seed-test-roms     copy hello.gba, AccuracyCoin.nes, dmg-acid2.gb, cgb-acid2.gbc,
+///                            hdma-2100-glitch-2ch-0a.sfc and pear-hello.nds
 ///                            into Documents/<Fruit>/games
 ///     -fb-ignore-controllers don't watch game controllers, so touch controls always show (the
 ///                            simulator presents the Mac keyboard as a controller, which would
@@ -39,7 +39,7 @@ enum LaunchArguments {
             let seeds: [(file: String, fruit: Fruit)] = [
                 ("hello.gba", .strawberry), ("AccuracyCoin.nes", .crabapple),
                 ("dmg-acid2.gb", .olive), ("cgb-acid2.gbc", .olive),
-                ("hdma-2100-glitch-2ch-0a.sfc", .mulberry),
+                ("hdma-2100-glitch-2ch-0a.sfc", .mulberry), ("pear-hello.nds", .pear),
             ]
             for seed in seeds {
                 let folder = documents.appending(path: seed.fruit.name).appending(path: "games")

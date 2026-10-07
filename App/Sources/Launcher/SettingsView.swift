@@ -95,6 +95,7 @@ struct SettingsView: View {
                 LabeledContent("Crabapple core", value: Fruit.crabapple.coreVersion)
                 LabeledContent("Olive core", value: Fruit.olive.coreVersion)
                 LabeledContent("Mulberry core", value: Fruit.mulberry.coreVersion)
+                LabeledContent("Pear core", value: Fruit.pear.coreVersion)
                 NavigationLink("Licences") { LicencesView() }
                     .accessibilityIdentifier("settings.licences")
             }
@@ -148,7 +149,8 @@ struct LicencesView: View {
         Item(title: "Crabapple (NES core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Olive (Game Boy core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Mulberry (SNES core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe)", file: nil),
+        Item(title: "Pear (DS core)", detail: "MIT · Ethan Aldrich", file: nil),
+        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE)", file: nil),
     ]
 
     var body: some View {

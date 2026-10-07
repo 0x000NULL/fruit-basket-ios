@@ -124,6 +124,8 @@ struct OverlayLayout: Sendable {
         case (.crabapple, true): return nesLandscape(size, safe)
         case (.mulberry, false): return snesPortrait(size, safe)
         case (.mulberry, true): return snesLandscape(size, safe)
+        case (.pear, false): return pearPortrait(size, safe)
+        case (.pear, true): return pearLandscape(size, safe)
         }
     }
 
@@ -311,7 +313,49 @@ struct OverlayLayout: Sendable {
         return OverlayLayout(items: items, reservedBottom: 0)
     }
 
-    /// SNES face buttons in a diamond filling `box`: X north, A east, B south, Y west.
+    /// Pear (DS) portrait: the two stacked screens need the height (4x is 512 pt on a 6.1"
+    /// phone), so the controls fit in 200 pt above the safe-area bottom. Top row: L, Select,
+    /// Start, R; below it the d-pad (132) at left 16 and the four faces (50 pt, DS order: X
+    /// north, A east, B south, Y west) in a 148 diamond at right 12. Nothing covers the bottom
+    /// screen, which takes the stylus.
+    private static func pearPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 16
+        let r = s.width - safe.trailing - 16
+        let rowY = sb - 196
+        var items: [OverlayItem] = [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: rowY, width: 88, height: 40), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 88, y: rowY, width: 88, height: 40), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 6 - 72, y: rowY + 2, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 6, y: rowY + 2, width: 72, height: 36), shape: .rect, label: "Start"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: sb - 148, width: 132, height: 132), shape: .cross, label: ""),
+        ]
+        items += diamond(CGRect(x: s.width - safe.trailing - 12 - 148, y: sb - 156, width: 148, height: 148), button: 50)
+        return OverlayLayout(items: items, reservedBottom: 196 + 4)
+    }
+
+    /// Pear (DS) landscape: L/R on top, the d-pad (132) and the face diamond (148, 48 pt faces)
+    /// at the sides, Pause + Select bottom left, Start bottom right, all inside the symmetric
+    /// inset and at most 148 pt in from it, so the screens get the middle (Top large 3x on an
+    /// iPhone 15). No fast-forward: a DS frame takes too long to run two per tick.
+    private static func pearLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        var items: [OverlayItem] = [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 14, width: 120, height: 40), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 120, y: 14, width: 120, height: 40), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 120, width: 132, height: 132), shape: .cross, label: ""),
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
+        ]
+        items += diamond(CGRect(x: r - 148, y: 108, width: 148, height: 148), button: 48)
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// SNES (and DS) face buttons in a diamond filling `box`: X north, A east, B south, Y west.
     private static func diamond(_ box: CGRect, button d: CGFloat) -> [OverlayItem] {
         let midX = box.midX - d / 2
         let midY = box.midY - d / 2

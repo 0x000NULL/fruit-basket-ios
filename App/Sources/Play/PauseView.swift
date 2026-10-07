@@ -50,6 +50,7 @@ struct PauseView: View {
             if session.paletteApplies { paletteRow(swatchHeight: 22) }
             screenControl(height: Control.c40)
             if session.aspectApplies { aspectControl(height: Control.c40) }
+            if session.screens.count > 1 { screensControl(height: Control.c40) }
             if fruit == .mulberry { cartridgeRow }
             footer
         }
@@ -73,6 +74,7 @@ struct PauseView: View {
                     if session.paletteApplies { paletteRow(swatchHeight: 16) }
                     screenControl(height: Control.c36)
                     if session.aspectApplies { aspectControl(height: Control.c36) }
+                    if session.screens.count > 1 { screensControl(height: Control.c36) }
                     if fruit == .mulberry { cartridgeRow }
                     footer
                 }
@@ -128,6 +130,13 @@ struct PauseView: View {
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.rewindEnabled))
                 .accessibilityHint("Keeps the last seconds so holding Rewind steps back")
                 .accessibilityIdentifier("pause.rewind")
+        case .pear:
+            // The DS hinge, as a player action (CORE-ABI v1.2 set_lid). Games that support it
+            // sleep while it's shut.
+            Button(session.lidClosed ? "Open lid" : "Close lid") { session.lidClosed.toggle() }
+                .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.lidClosed))
+                .accessibilityHint("Games that support it sleep while the lid is shut")
+                .accessibilityIdentifier("pause.lid")
         }
 
         Button("Controls…") { showingControls = true }
@@ -219,6 +228,21 @@ struct PauseView: View {
             onShelf: true
         )
         .accessibilityIdentifier("pause.aspect")
+    }
+
+    /// Pear: how landscape shows the two DS screens, Top large or Side by side. Portrait always
+    /// stacks them, so the row says it's for landscape.
+    private func screensControl(height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s6) {
+            Text("Screens in landscape").typeStyle(TypeScale.eyebrow).foregroundStyle(Ink.shelfMuted)
+            SegmentedControl(
+                options: ScreenArrangement.landscapeChoices.map { (value: $0, title: $0.title) },
+                selection: Binding(get: { session.landscapeScreens }, set: { session.landscapeScreens = $0 }),
+                height: height,
+                onShelf: true
+            )
+            .accessibilityIdentifier("pause.screens")
+        }
     }
 
     /// Mulberry-Desk-Pause: "Cartridge  [CHIP] · battery save".

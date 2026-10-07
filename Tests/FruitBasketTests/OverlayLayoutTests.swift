@@ -84,6 +84,7 @@ final class OverlayLayoutTests: XCTestCase {
             (.strawberry, landscapeSize, cutoutLeft), (.crabapple, landscapeSize, cutoutRight),
             (.olive, portraitSize, portraitSafe), (.olive, landscapeSize, cutoutLeft),
             (.mulberry, portraitSize, portraitSafe), (.mulberry, landscapeSize, cutoutLeft),
+            (.pear, portraitSize, portraitSafe), (.pear, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
@@ -118,6 +119,8 @@ final class OverlayLayoutTests: XCTestCase {
             (.crabapple, CGSize(width: 256, height: 240)),
             (.olive, CGSize(width: 160, height: 144)),
             (.mulberry, CGSize(width: 256, height: 224)),
+            // Pear: both DS screens stacked, 4x = 512 pt tall.
+            (.pear, CGSize(width: 256, height: 384)),
         ]
         for (fruit, native) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: portraitSize, safe: portraitSafe)

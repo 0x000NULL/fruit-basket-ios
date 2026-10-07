@@ -50,13 +50,24 @@ struct PlayScreen: View {
                     frames: session.loop.frames,
                     display: session.display,
                     mode: session.mode,
-                    par: session.aspect.par(for: session.display)
+                    par: session.aspect.par(for: session.display),
+                    screens: session.screens,
+                    // Portrait stacks the DS screens; landscape uses the Pause › Screens choice.
+                    arrangement: landscape ? session.landscapeScreens : .stacked,
+                    screenMap: session.screenMap
                 ) { session.reportScale($0) }
                     .frame(width: region.width, height: region.height)
                     .position(x: region.midX, y: region.midY)
                     .accessibilityLabel("\(session.game.title), game screen")
                     .accessibilityIdentifier("play.screen")
                     .onTapGesture { if controlsHidden { controlsHidden = false } }
+
+                // Pear: the stylus, over the picture and under the touch controls.
+                if session.hasTouchScreen {
+                    TouchScreenView(map: session.screenMap) { session.setTouch($0) }
+                        .frame(width: region.width, height: region.height)
+                        .position(x: region.midX, y: region.midY)
+                }
 
                 if !landscape {
                     topBar
@@ -117,7 +128,8 @@ struct PlayScreen: View {
             isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
             // Olive-Pause (palette row) and Mulberry-Pause (Aspect and Cartridge rows) are
             // taller, 600 pt; they scroll if text is large.
-            heights: [session.paletteApplies || session.game.fruit == .mulberry ? 600 : 520],
+            // Pear-Pause adds the Screens row.
+            heights: [session.paletteApplies || session.game.fruit == .mulberry || session.game.fruit == .pear ? 600 : 520],
             showsClose: false,
             onShelf: true
         ) {
@@ -250,6 +262,9 @@ struct PlayScreen: View {
                         .onEnded { _ in handle(.rewind, began: false) })
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("play.rewind")
+            case .pear:
+                // No fast-forward or rewind for DS; keep the title centred.
+                Color.clear.frame(width: Control.c44, height: Control.c40)
             }
         }
     }
@@ -275,6 +290,7 @@ struct PlayScreen: View {
         held = []
         padMask = []
         session.setInput([])
+        if session.hasTouchScreen { session.setTouch(nil) }
     }
 
     private func startController() {

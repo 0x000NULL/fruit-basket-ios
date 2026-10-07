@@ -36,8 +36,10 @@ final class GameSession {
     }
     /// A one-line notice over the game ("State 2 couldn't be loaded").
     var notice: String?
-    /// The cartridge has battery-backed save memory (a `.sav` / `.srm` is kept).
-    let hasBatterySave: Bool
+    /// The cartridge has battery-backed save memory (a `.sav` / `.srm` is kept). A DS cartridge
+    /// only reports its save chip once the game first uses it (CORE-ABI v1.2 rule a), so this
+    /// can turn true while playing; the save flushes update it.
+    private(set) var hasBatterySave: Bool
     /// Olive: the cartridge runs in Game Boy Color mode.
     let isColor: Bool
     /// Olive: the DMG palette in use (only meaningful when `paletteApplies`).
@@ -48,6 +50,24 @@ final class GameSession {
     let cartChip: String
     /// The core's picture geometry (fixed for v1.0 cores).
     let display: CoreDisplay
+    /// Pear: the two DS screens in the frame (CORE-ABI v1.2); empty for one-screen fruits.
+    let screens: [CoreScreen]
+    /// The renderer's latest screen layout, for mapping touches to the touch screen.
+    @ObservationIgnored let screenMap = ScreenMap()
+    /// Pear: how landscape shows the two screens (Pause › Screens). Portrait always stacks them.
+    var landscapeScreens: ScreenArrangement = .topLarge {
+        didSet { UserDefaults.standard.set(landscapeScreens.rawValue, forKey: ScreenArrangement.landscapeKey) }
+    }
+    /// The frame has a touch screen (Pear's bottom screen).
+    var hasTouchScreen: Bool { screens.contains { $0.touch } }
+    /// Pear: the lid is shut (Pause › Close lid). Games that support it sleep; opening wakes
+    /// them. A player action only, never automatic; a new session starts with it open.
+    var lidClosed = false {
+        didSet {
+            let closed = lidClosed
+            loop.perform { core in (core as? PearCore)?.setLid(closed: closed) }
+        }
+    }
     /// Mulberry: 8:7 square pixels or 4:3 TV (Settings default, changeable in Pause).
     var aspect: PixelAspect = .square {
         didSet { UserDefaults.standard.set(aspect.rawValue, forKey: PixelAspect.defaultsKey) }
@@ -123,6 +143,7 @@ final class GameSession {
         isColor = (core as? OliveCore)?.isColor ?? false
         cartChip = (core as? MulberryCore)?.cartChip ?? ""
         display = core.display
+        screens = core.screens
         let audio = AudioOutput()
         self.audio = audio
         loop = EmulationLoop(core: core, audio: audio.ring)
@@ -135,6 +156,7 @@ final class GameSession {
             ?? ScaleMode(rawValue: defaults.string(forKey: DefaultsKey.scaleMode) ?? "")
             ?? .integer
         aspect = PixelAspect.current(defaults: defaults)
+        landscapeScreens = ScreenArrangement.landscape(defaults: defaults)
         if game.fruit == .crabapple {
             var t: InputMask = []
             if defaults.object(forKey: DefaultsKey.turboA) as? Bool ?? true { t.insert(.a) } // A on, as in the mockup
@@ -159,11 +181,15 @@ final class GameSession {
         let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
         func coldBoot() throws -> any FruitCore {
             let core = try game.fruit.makeCore(rom: rom)
-            if core.sramSize > 0, let sav = store.loadSave(for: game) {
+            // No `sramSize > 0` gate: a DS core reports 0 until its save chip is sized, and a
+            // restored save is what sizes it (CORE-ABI v1.2 rules a and b). A core without
+            // battery memory refuses the write, which is logged and ignored like any other.
+            if let sav = store.loadSave(for: game) {
                 do {
                     try core.writeSRAM(sav)
                 } catch {
-                    // Wrong size or a foreign file: boot without it rather than refuse the game.
+                    // Wrong size or a foreign file (e.g. a DeSmuME .dsv, which Pear refuses):
+                    // boot without it rather than refuse the game.
                     log.error("ignoring \(game.saveURL.lastPathComponent): \(String(describing: error))")
                 }
             }
@@ -276,6 +302,12 @@ final class GameSession {
         loop.setInput(mask, port: port)
     }
 
+    /// The stylus on the touch screen, in its own pixels; nil lifts it. Call per change: the
+    /// core holds the last position (CORE-ABI v1.2 `set_touch`).
+    func setTouch(_ point: (x: Int, y: Int)?) {
+        loop.perform { core in core.setTouch(point) }
+    }
+
     /// NES Turbo toggles (UI-SPEC 4.1). A is on by default, as in the mockup.
     var turbo: InputMask = [] {
         didSet { loop.setTurbo(turbo) }
@@ -306,8 +338,10 @@ final class GameSession {
         let store = store
         let states = states
         let log = log
-        let ok = loop.performSync { core in
+        let known = hasBatterySave
+        let ok = loop.performSync { [weak self] core in
             if core.sramSize > 0 {
+                if !known { DispatchQueue.main.async { self?.hasBatterySave = true } }
                 do {
                     try store.writeSave(core.readSRAM(), for: game)
                 } catch {
@@ -395,8 +429,12 @@ final class GameSession {
         let game = game
         let store = store
         let log = log
-        loop.perform { core in
-            guard core.sramSize > 0, !onlyIfDirty || core.sramDirty else { return }
+        let known = hasBatterySave
+        loop.perform { [weak self] core in
+            guard core.sramSize > 0 else { return }
+            // A DS save chip is sized when the game first uses it; the Pause line follows.
+            if !known { DispatchQueue.main.async { self?.hasBatterySave = true } }
+            guard !onlyIfDirty || core.sramDirty else { return }
             do {
                 try store.writeSave(core.readSRAM(), for: game)
             } catch {

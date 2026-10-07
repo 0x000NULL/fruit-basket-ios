@@ -4,8 +4,8 @@ import XCTest
 /// the files sort and stay comparable across milestones. Run with the FruitBasketScreenshots
 /// scheme, then `scripts/export-screenshots.sh <xcresult> <outdir>`.
 ///
-/// Launch arguments: -fb-reset (clean Documents and defaults), -fb-seed-test-roms (hello.gba and
-/// AccuracyCoin.nes, bundled in Debug builds only), -fb-ignore-controllers (the simulator's Mac
+/// Launch arguments: -fb-reset (clean Documents and defaults), -fb-seed-test-roms (the free test ROMs,
+/// bundled in Debug builds only), -fb-ignore-controllers (the simulator's Mac
 /// keyboard must not hide the touch overlay).
 ///
 /// Every tap that starts a transition goes through `tap(_:expecting:)`. It waits for the control
@@ -167,6 +167,69 @@ final class ScreenshotTour: XCTestCase {
         for _ in 0..<3 where !aspect.isHittable { app.swipeUp() }
         settle(0.5)
         shot("30h-mulberry-settings-aspect")
+    }
+
+    /// Pear (DS): both screens stacked in portrait with the DS overlay, a stylus tap, Pause with
+    /// the lid and Screens rows, the lid shut, landscape Top large and Side by side, and the
+    /// fruit library.
+    func testPearTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.pear-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("40a-pear-game-sheet")
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.x").waitForExistence(timeout: timeout), "X is on the overlay")
+        XCTAssertTrue(element("overlay.l").exists, "L is on the overlay")
+        let touchScreen = element("play.touchScreen")
+        XCTAssertTrue(waitForHittable(touchScreen), "the bottom screen takes the stylus")
+        settle(2)
+        shot("40b-pear-portrait")
+        touchScreen.tap() // hello.nds doesn't draw touches; this checks the stylus path doesn't upset the game
+        settle(0.5)
+
+        tap("play.pause", expecting: "pause.screens")
+        settle(0.7)
+        shot("40c-pear-pause")
+        let lid = element("pause.lid")
+        XCTAssertTrue(waitForHittable(lid), "Pause › Close lid")
+        lid.tap()
+        XCTAssertTrue(poll(timeout) { lid.label == "Open lid" }, "the lid is shut")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+        shot("40d-pear-lid-shut")
+        tap("play.pause", expecting: "pause.lid")
+        let open = element("pause.lid")
+        XCTAssertTrue(waitForHittable(open))
+        open.tap()
+        XCTAssertTrue(poll(timeout) { open.label == "Close lid" }, "the lid is open again")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("40e-pear-landscape-top-large")
+        tap("overlay.pause", expecting: "pause.screens")
+        let sideBySide = app.buttons["Side by side"].firstMatch
+        for _ in 0..<3 where !sideBySide.isHittable { app.swipeUp() }
+        XCTAssertTrue(waitForHittable(sideBySide), "Screens › Side by side")
+        sideBySide.tap()
+        settle(0.5)
+        shot("40f-pear-pause-landscape")
+        tap("pause.resume", expecting: "overlay.pause")
+        settle(1.5)
+        shot("40g-pear-landscape-side-by-side")
+        tap("overlay.pause", expecting: "pause.quit")
+        quitToLibrary()
+
+        tap("tab.basket", expecting: "basket.fruit.pear")
+        // The fifth card can sit below the fold.
+        let pearCard = element("basket.fruit.pear")
+        for _ in 0..<3 where !pearCard.isHittable { app.swipeUp() }
+        tap("basket.fruit.pear", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("40h-pear-library")
     }
 
     /// First run: no games yet.

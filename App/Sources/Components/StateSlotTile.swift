@@ -67,6 +67,7 @@ extension Fruit {
         case .crabapple: 256.0 / 240.0 // 16:15
         case .olive: 160.0 / 144.0 // 10:9
         case .mulberry: 256.0 / 224.0 // 8:7, the base size (hi-res frames squeeze into it)
+        case .pear: 256.0 / 384.0 // 2:3, both DS screens as the frame stacks them
         }
     }
 }
