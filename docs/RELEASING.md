@@ -148,21 +148,23 @@ The cores tag their releases. On Windows:
 7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
    required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
 8. Fast-forward main to the branch (one step per commit if several, with CI green each time),
-   then delete the branch.
+   then delete the branch. Exception (2026-10-06): the four-core
+   re-pin went to main in one step, to `c68fe6b`. Each core commit had passed steps 3–5
+   locally, and CI was green on the head only (run 37568191337).
 
-Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0) left `fbcore.h` and
-all six goldens unchanged.
+Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
+on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Next re-pin (as of 2026-10-06).** The cores have tagged releases newer than iOS's pins. The
-Android twin (see [WORKING-NOTES](WORKING-NOTES.md#the-android-twin)) already runs them, and its
-goldens are unchanged. Expect the same here, but still run step 3 to confirm.
+**Current pins (2026-10-06, for TestFlight 0.4.0).** `Cargo.lock` moved only each core's own
+`-core` and `-ffi` packages. The Mac tour passed 5/5 on `c68fe6b`, and shot 10a shows these
+versions.
 
-| Crate (repo) | Pinned now | Latest tag | Commit (peeled) |
+| Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
-| `gba-ffi` (GBA_Emulator) | 1.7.0 `10de245` | v1.7.1 | `064d643` |
-| `nes-ffi` (crabapple) | 0.12.0 `6f71cbb` | v0.12.1 | `489e702` |
-| `olive-ffi` (olive) | v0.2.0 `3ef3b93` | v0.3.0 | `ac01397` |
-| `snes-ffi` (mulberry) | v0.3.0 `4a15cee` | v0.3.1 | `fbb2790` |
+| `gba-ffi` (GBA_Emulator) | v1.7.1 | `064d643` | 1.7.0 `10de245` |
+| `nes-ffi` (crabapple) | v0.12.1 | `489e702` | 0.12.0 `6f71cbb` |
+| `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
+| `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 
 
 ## Before each release

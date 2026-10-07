@@ -12,14 +12,14 @@ source of truth too. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
 Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
 Crabapple) don't change. See [v1.1 additions](#v11-additions).
 
-**Linked today (main `60a8783`, TestFlight 0.3.0):**
+**Linked today (main `c68fe6b`, for TestFlight 0.4.0):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
-| Strawberry (GBA) | `gba-ffi` (GBA_Emulator) | `fb_gba_` | 1.0 | `10de245` |
-| Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | `6f71cbb` |
-| Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.2.0 `3ef3b93` |
-| Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.0 `4a15cee` |
+| Strawberry (GBA) | `gba-ffi` (GBA_Emulator) | `fb_gba_` | 1.0 | v1.7.1 `064d643` |
+| Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | v0.12.1 `489e702` |
+| Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
+| Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 
 `fbcore.h` declares 83 functions. The release pins changed no signatures or layouts.
 
@@ -366,4 +366,5 @@ contract (`sram_size/read/write/dirty`) is unchanged.
   - New cores (Mulberry, Olive) implement v1.0 plus these. Strawberry and Crabapple stay v1.0.
 - Shipped v1.1 (2026-10-05, TestFlight 0.2.0 build 20261005.2308): olive-ffi v0.2.0 and
   snes-ffi v0.2.0 alongside the v1.0 pair. Then 2026-10-06 (0.3.0, build 20261006.0219):
-  snes-ffi v0.3.0. No ABI change; `fbcore.h` has 83 functions.
+  snes-ffi v0.3.0. Then 2026-10-06 (`c68fe6b`, for 0.4.0): gba-ffi v1.7.1, nes-ffi v0.12.1,
+  olive-ffi v0.3.0 and snes-ffi v0.3.1. No ABI change; `fbcore.h` has 83 functions.
