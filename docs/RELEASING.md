@@ -157,12 +157,13 @@ on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
 **Current pins (2026-10-06, for TestFlight 0.4.0).** `Cargo.lock` moved only each core's own
 `-core` and `-ffi` packages. The Mac tour passed 5/5 on `c68fe6b`, and shot 10a shows these
-versions.
+versions, except crabapple v1.0.0. That re-pin came later, with no emulation changes since
+v0.12.1, and main took it without a tour.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
 | `gba-ffi` (GBA_Emulator) | v1.7.1 | `064d643` | 1.7.0 `10de245` |
-| `nes-ffi` (crabapple) | v0.12.1 | `489e702` | 0.12.0 `6f71cbb` |
+| `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 
