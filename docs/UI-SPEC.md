@@ -693,8 +693,10 @@ files through FbFile read callbacks, so the app never loads a disc into memory.
       **Start**, and Home is Pause (the app asks iOS not to take Home as a system gesture);
     - a pad without Home: Options is Start and Menu is Pause, as for the other fruits, and
       Select is the on-screen key (a tap brings the touch controls back).
-    - Android: `KEYCODE_BUTTON_SELECT` is Select, `KEYCODE_BUTTON_START` is Start, and its
-      existing pause binding stays.
+    - Android, the same rule: a pad with Home (`InputDevice.hasKeys(KEYCODE_BUTTON_MODE)`) has
+      `KEYCODE_BUTTON_SELECT` as Select, `KEYCODE_BUTTON_START` as Start and
+      `KEYCODE_BUTTON_MODE` as Pause; a pad without it keeps the other fruits' mapping
+      (SELECT is Start, START is Pause).
 
     Rumble comes later.
 - **Fast forward 2×**, best effort, in the portrait top bar, the landscape overlay and Pause.
