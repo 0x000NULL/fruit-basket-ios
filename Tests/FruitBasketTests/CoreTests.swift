@@ -211,9 +211,7 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try NESCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try OliveCore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
         XCTAssertThrowsError(try MulberryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
-        // pear v0.1.1 takes an all-zero image (an empty header), so Pear gets pear-ffi's own
-        // 0xA5 junk, which it refuses.
-        XCTAssertThrowsError(try PearCore(rom: Data(repeating: 0xA5, count: 0x8000))) { XCTAssertEqual($0 as? CoreError, .rom) }
+        XCTAssertThrowsError(try PearCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

@@ -16,7 +16,7 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 touch screen and a lid for Pear (Nintendo DS, `fb_pear_`). It is additive in the same way: the
 v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 
-**Linked today (main `78f16f3`, the same as TestFlight 0.5.0, build 20261007.2302):**
+**Linked today (main; TestFlight 0.5.0, build 20261007.2302, has the same pins except pear-ffi v0.1.1):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 | Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | v1.0.0 `a1e3fab` |
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
-| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.1.1 `bdeb233` |
+| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.2.0 `0610ea7` |
 
 `fbcore.h` declares 106 functions (83 before Pear). The release pins changed no signatures or
 layouts.
@@ -378,7 +378,7 @@ cores stay where they are (`abi_minor` 0 or 1). A v1.2 core implements all of v1
 
 | Call | Pear |
 |---|---|
-| `create` | `bios` is ignored (HLE BIOS, synthesized firmware); pass NULL/0. An image the core refuses (a KEY1-encrypted secure area, or not a DS image) is `FB_ERR_ROM`. (v0.1.1 accepts an all-zero image; see Open points) |
+| `create` | `bios` is ignored (HLE BIOS, synthesized firmware); pass NULL/0. An image the core refuses (a KEY1-encrypted secure area, a bad header CRC, or not a DS image) is `FB_ERR_ROM`; from v0.2.0 that includes an all-zero image |
 | `FbInfo` | 256 × 384 (the stacked frame), `fps_num 16756991`, `fps_den 280095` (the ARM7 clock 33513982 Hz over 2130 × 263 cycles, reduced; ≈59.8261 Hz), 48000 Hz, 1 port |
 | `framebuffer` | 256 × 384 RGBA8888, **top screen in rows 0–191, bottom screen in rows 192–383**, A = 255; the DS's 18-bit colour expanded to 8 bits per channel |
 | input mask | port 0, all twelve bits |
@@ -481,11 +481,6 @@ fbcore adds (`rust/fbcore/tests/golden.rs`, mirrored in `CoreTests.swift`): the 
 FNV-1a 64 = `c3f6e2006a48abcd`** over the whole 256 × 384 frame, with the screens and facts
 above; and an 8 KiB save restoring before the size is known, while an odd size is refused.
 
-### Open points
-
-- pear v0.1.1's `create` accepts 4096 zero bytes (an empty header) instead of `FB_ERR_ROM`;
-  fbcore's and Swift's garbage tests use pear-ffi's own 0xA5 fill. Reported to Pear.
-
 ## Changes
 
 - v1 (2026-10-04): first version.
@@ -515,3 +510,5 @@ above; and an 8 KiB save restoring before the size is known, while an odd size i
   (`bdeb233`); `fbcore.h` has 106 functions.
 - Shipped v1.2 (2026-10-07, TestFlight 0.5.0 build 20261007.2302, from `78f16f3`): pear-ffi
   v0.1.1 alongside the four earlier cores (nes-ffi now v1.0.0).
+- pear-ffi v0.2.0 (2026-10-07, `0610ea7`): `create` validates the header (4096 zero bytes are
+  now `FB_ERR_ROM`). No ABI change; `fbcore.h` and the golden unchanged.

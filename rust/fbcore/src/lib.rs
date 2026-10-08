@@ -183,9 +183,7 @@ mod tests {
             assert!(s.is_null());
             assert_eq!(st, snes_ffi::FbStatus::ErrRom);
 
-            // pear v0.1.1 accepts an all-zero image (an empty header), so use the 0xA5 fill
-            // from pear-ffi's own garbage test, as CoreTests.swift does.
-            let rom = vec![0xA5u8; 0x8000];
+            // The same 4096 zero bytes: pear validates the header from v0.2.0.
             let mut st = pear_ffi::FbStatus::Ok;
             let p = pear_ffi::fb_pear_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(p.is_null());

@@ -164,11 +164,12 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (main `78f16f3`).** Every core is at its latest tag, and TestFlight 0.5.0
-(build `20261007.2302`) ships exactly these. `Cargo.lock` moved only each core's own packages.
-The Mac tour passed 6/6 on `78f16f3`. Pear v0.2.0 (header validation, corrected test-ROM
-licences) is the next re-pin: then the garbage test goes back to zero bytes and
-`test-roms/nds/NOTICE` becomes pear's `tests/roms/NOTICE`.
+**Current pins (main, after the Pear v0.2.0 re-pin).** Every core is at its latest tag.
+TestFlight 0.5.0 (build `20261007.2302`, tour 6/6 on `78f16f3`) ships the same pins except
+pear-ffi v0.1.1. The v0.2.0 re-pin moved only pear's three packages and left `fbcore.h` and the
+golden unchanged; the garbage tests went back to 4096 zero bytes (pear now validates the
+header) and `test-roms/nds/NOTICE` is pear's own `tests/roms/NOTICE`. It hasn't been through
+the tour yet, so the next TestFlight build needs one.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
@@ -176,7 +177,7 @@ licences) is the next re-pin: then the garbage test goes back to zero bytes and
 | `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
-| `pear-ffi` (pear) | v0.1.1 | `bdeb233` | new (main 2026-10-07, TestFlight 0.5.0) |
+| `pear-ffi` (pear) | v0.2.0 | `0610ea7` | v0.1.1 `bdeb233` (TestFlight 0.5.0) |
 
 
 ## Adding a core
