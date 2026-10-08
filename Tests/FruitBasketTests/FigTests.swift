@@ -263,6 +263,29 @@ final class FigTests: XCTestCase {
 
     // MARK: Boot
 
+    /// What the Game sheet's Play does, on the seeded test disc: a session starts and nothing
+    /// fails (the tour's Play once opened no play screen).
+    func testPlayStartsASessionForTheTestDisc() throws {
+        let store = GameStore(documents: folder("docs"))
+        let bundled = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fig-test-disc", withExtension: nil))
+        try FileManager.default.copyItem(at: bundled, to: store.gamesFolder(.fig).appending(path: "fig-test-disc"))
+        store.rescan()
+        let game = try XCTUnwrap(store.games.first { $0.fruit == .fig })
+        XCTAssertTrue(game.isFolder, "\(game.url)")
+        defer {
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.contains(game.relativePath) {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        let launcher = GameLauncher(store: store, index: LibraryIndex(folder: folder("index")))
+        launcher.play(game)
+        XCTAssertNil(launcher.failure, launcher.failure ?? "")
+        let session = try XCTUnwrap(launcher.playing)
+        XCTAssertEqual(session.romSHA1, "HELLO.EXE")
+        XCTAssertFalse(session.isMultiDisc)
+        launcher.quit()
+    }
+
     /// A disc game boots its current disc, keys the game on disc 1's id, restores card 1 from
     /// `<Title>.mcd`, and keeps its states under the disc's id.
     func testDiscGameBootsWithItsCardAndKeys() throws {

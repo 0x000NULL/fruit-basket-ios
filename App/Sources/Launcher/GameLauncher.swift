@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 extension GameSession: Identifiable {
     var id: URL { game.url }
@@ -15,6 +16,7 @@ final class GameLauncher {
 
     @ObservationIgnored let store: GameStore
     @ObservationIgnored let index: LibraryIndex
+    @ObservationIgnored private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "launcher")
 
     init(store: GameStore, index: LibraryIndex) {
         self.store = store
@@ -30,10 +32,12 @@ final class GameLauncher {
             if let loadSlot { session.loadState(slot: loadSlot) }
             playing = session
         } catch let error as CoreError {
+            log.error("play \(game.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             failure = error == .rom
                 ? "\(game.title) isn't a \(game.fruit.system) game \(game.fruit.name) can run."
                 : "\(game.fruit.name) stopped: \(error)."
         } catch {
+            log.error("play \(game.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             failure = error.localizedDescription
         }
     }
