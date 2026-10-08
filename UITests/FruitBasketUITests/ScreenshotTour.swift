@@ -474,12 +474,11 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(waitForHittable(sortLink), "Library is up", file: file, line: line)
     }
 
-    /// Scrolls the Library until `target` is hittable. Its cover grid is lazy, so a cover below
-    /// the fold doesn't exist until scrolled to, and the grid keeps its scroll position across
-    /// visits, so the target may also be above.
-    /// Scrolls a Library cover or a Basket card into view. Uses held drags, not `swipeUp()`: a
-    /// swipe is a fling from the app's centre, and twice (2026-10-08) six of them in a row left a
-    /// cover or card below the fold (frame y 942 or 993 in an 874 pt window).
+    /// Scrolls a Library cover or a Basket card into view with drags in the left margin (see
+    /// `drag`). The cover grid is lazy, so a cover below the fold doesn't exist until scrolled
+    /// to, and the grid keeps its scroll position across visits, so the target may be above.
+    /// Not `swipeUp()`: a fling from the app's centre twice (2026-10-08) left a cover or card
+    /// below the fold.
     private func reveal(_ target: XCUIElement) {
         if poll(1, { target.exists && target.isHittable }) { return }
         for _ in 0..<8 where !(target.exists && target.isHittable) {
@@ -492,13 +491,21 @@ final class ScreenshotTour: XCTestCase {
         }
     }
 
-    /// One controlled scroll: press at 70% of the window's height, drag slowly to 30% (or back),
-    /// and hold, so the list stops where the finger does instead of flinging.
+    /// One scroll, from 70% of the window's height to 30% (or back), in the left margin
+    /// (2% in, 8 pt on a phone): outside every cover and card. A press that starts on a cover is
+    /// a long-press to SwiftUI, which opens the cover's context menu instead of scrolling, and
+    /// every later drag then lands on the menu's backdrop (17ab2a0, 2026-10-08). If a menu is
+    /// open anyway, a tap in the margin closes it first.
     private func drag(up: Bool) {
         let window = app.windows.firstMatch
-        let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.3))
-        let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.7))
-        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        let margin = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+        if app.buttons["Remove…"].exists {
+            margin.tap()
+            _ = poll(1) { !self.app.buttons["Remove…"].exists }
+        }
+        let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: up ? 0.7 : 0.3))
+        let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: up ? 0.3 : 0.7))
+        from.press(forDuration: 0.01, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
     }
 
     /// Waits (generously) for a toggle's label after a tap. A real bug still fails, with the
