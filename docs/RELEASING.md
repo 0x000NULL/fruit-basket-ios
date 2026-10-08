@@ -31,6 +31,7 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.3.0 | `20261006.0219` | `60a8783` | Mulberry re-pinned to v0.3.0 |
 | 0.4.0 | `20261007.0414` | `f5fed97` | All four re-pinned: Strawberry v1.7.1, Crabapple v0.12.1, Olive v0.3.0, Mulberry v0.3.1 |
 | 0.5.0 | `20261007.2302` | `78f16f3` | + Pear v0.1.1 (DS), Crabapple v1.0.0; tour 6/6 on `78f16f3`; VALID |
+| 0.6.0 | `20261008.1414` | `1358635` | + Fig v0.1.1 (PS1), Pear v0.2.0; tour 7/7 on `1358635`; VALID |
 
 - **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
   the version TestFlight shows. It is `0.5.0` today, which is already on TestFlight. **Bump it on
@@ -178,7 +179,7 @@ the tour yet, so the next TestFlight build needs one.
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 | `pear-ffi` (pear) | v0.2.0 | `0610ea7` | v0.1.1 `bdeb233` (TestFlight 0.5.0) |
-| `fig-ffi` (fig) | v0.1.1 | `535fb12` | v0.1.0 `8363b62` (PAL ran at half speed); on branch `fig`, not on main or TestFlight yet |
+| `fig-ffi` (fig) | v0.1.1 | `535fb12` | v0.1.0 `8363b62` (PAL ran at half speed; never shipped) |
 
 
 ## Adding a core

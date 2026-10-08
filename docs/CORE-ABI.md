@@ -20,7 +20,7 @@ v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag for Fig
 (PlayStation, `fb_fig_`). Additive again. See [v1.3 additions](#v13-additions).
 
-**Linked today (branch `fig`; TestFlight 0.5.0, build 20261007.2302, has the same pins except pear-ffi v0.1.1 and no Fig):**
+**Linked today (main; TestFlight 0.6.0, build 20261008.1414, ships exactly these):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -625,7 +625,9 @@ Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README
   `FB_DISPLAY_ASPECT_4_3`, input bits 12-16, `FbPadKind`, `set_pad`, `set_axes`, `pad_analog`,
   `rumble`, `FbFile`, `create_disc`, `set_disc`, `disc_id`, `card_size`/`read`/`write`/`dirty`/
   `insert`; `abi_minor()` returns 3; states without disc or cards. First core: fig-ffi v0.1.0
-  (`8363b62`), on branch `fig`; `fbcore.h` has 138 functions.
+  (`8363b62`), landed with v0.1.1; `fbcore.h` has 138 functions.
 - fig-ffi v0.1.1 (2026-10-08, `535fb12`): PAL games ran at half speed through fig-ffi (two
   `run_frame` calls per PAL VBlank, half the audio); fixed. No ABI change; `fbcore.h` and the
   goldens unchanged (hello.exe and the test disc are NTSC).
+- Shipped v1.3 (2026-10-08, TestFlight 0.6.0 build 20261008.1414, from `1358635`): fig-ffi
+  v0.1.1 and pear-ffi v0.2.0 alongside the four earlier cores.

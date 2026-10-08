@@ -1,16 +1,17 @@
 # Fruit Basket for iOS
 
 One iOS app with six Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
-**Fig** (PlayStation, No. 4, on branch `fig` until it lands), **Crabapple** (NES / Famicom,
+**Fig** (PlayStation, No. 4), **Crabapple** (NES / Famicom,
 No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game Boy / Game Boy Color, No. 9) and
 **Pear** (Nintendo DS, No. 10). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
-**Status (2026-10-07):** on TestFlight as **0.5.0, build 20261007.2302** (App Store name "Fruit
-Basket Emu"), from main `78f16f3`, with all five fruits: Strawberry v1.7.1, Crabapple v1.0.0, Olive v0.3.0, Mulberry v0.3.1 and Pear v0.1.1 (new).
+**Status (2026-10-08):** on TestFlight as **0.6.0, build 20261008.1414** (App Store name "Fruit
+Basket Emu"), from main `1358635`, with all six fruits: Strawberry v1.7.1, Fig v0.1.1 (new),
+Crabapple v1.0.0, Olive v0.3.0, Mulberry v0.3.1 and Pear v0.2.0.
 Earlier builds were 0.1.0 (`20261004.2122`, GBA + NES, play-tested on a device), 0.2.0
-(`20261005.2308`, Olive and Mulberry added), 0.3.0 (`20261006.0219`, Mulberry v0.3.0) and 0.4.0
-(`20261007.0414`, all four re-pinned). See
+(`20261005.2308`, Olive and Mulberry added), 0.3.0 (`20261006.0219`, Mulberry v0.3.0), 0.4.0
+(`20261007.0414`, all four re-pinned) and 0.5.0 (`20261007.2302`, Pear added). See
 the git history for the earlier milestones.
 
 ## What it does
