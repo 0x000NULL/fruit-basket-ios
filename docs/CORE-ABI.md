@@ -29,7 +29,7 @@ through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag f
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.2.0 `0610ea7` |
-| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v0.1.0 `8363b62` |
+| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v0.1.1 `535fb12` |
 
 `fbcore.h` declares 138 functions (106 before Fig, 83 before Pear). The release pins changed no signatures or
 layouts.
@@ -626,3 +626,6 @@ Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README
   `rumble`, `FbFile`, `create_disc`, `set_disc`, `disc_id`, `card_size`/`read`/`write`/`dirty`/
   `insert`; `abi_minor()` returns 3; states without disc or cards. First core: fig-ffi v0.1.0
   (`8363b62`), on branch `fig`; `fbcore.h` has 138 functions.
+- fig-ffi v0.1.1 (2026-10-08, `535fb12`): PAL games ran at half speed through fig-ffi (two
+  `run_frame` calls per PAL VBlank, half the audio); fixed. No ABI change; `fbcore.h` and the
+  goldens unchanged (hello.exe and the test disc are NTSC).
