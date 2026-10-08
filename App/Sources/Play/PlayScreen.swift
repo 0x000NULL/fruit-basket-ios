@@ -82,6 +82,7 @@ struct PlayScreen: View {
                         turbo: session.turbo,
                         fastForward: session.fastForward,
                         rewinding: rewinding,
+                        analogLit: session.analogLit,
                         // Only Fill lets the picture run under the controls (UI-SPEC 4.2).
                         opacity: controlOpacity * (landscape && session.mode == .fill ? 0.75 : 1),
                         haptics: controlHaptics,
@@ -128,8 +129,9 @@ struct PlayScreen: View {
             isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
             // Olive-Pause (palette row) and Mulberry-Pause (Aspect and Cartridge rows) are
             // taller, 600 pt; they scroll if text is large.
-            // Pear-Pause adds the Screens row.
-            heights: [session.paletteApplies || session.game.fruit == .mulberry || session.game.fruit == .pear ? 600 : 520],
+            // Pear-Pause adds the Screens row, and a multi-disc PS1 game a third row of actions.
+            heights: [session.paletteApplies || session.game.fruit == .mulberry || session.game.fruit == .pear
+                      || session.isMultiDisc ? 600 : 520],
             showsClose: false,
             onShelf: true
         ) {
@@ -242,7 +244,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry:
+            case .strawberry, .olive, .mulberry, .fig:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)
@@ -300,6 +302,10 @@ struct PlayScreen: View {
             if !showingPause { session.setInput(held.union(mask)) }
         }
         controller.onMenu = { showingPause.toggle() }
+        if session.game.fruit == .fig {
+            controller.ps1 = true
+            controller.onAxes = { session.setAxes($0) }
+        }
         controller.start()
     }
 }

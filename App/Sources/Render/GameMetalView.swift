@@ -142,11 +142,12 @@ final class GameRenderer: NSObject, MTKViewDelegate {
                 }
                 scale = layout.scale
             } else {
-                let native = display?.logicalSize(frameWidth: current.width, frameHeight: current.height)
-                    ?? (width: current.width, height: current.height)
+                // A 4:3 display (PS1) lays out from its base size, whatever the frame's own size.
+                let picture = display?.picture(frameWidth: current.width, frameHeight: current.height, par: par)
+                    ?? (native: (width: current.width, height: current.height), par: par)
                 let layout = PictureLayout.fit(
-                    native: native,
-                    par: par,
+                    native: picture.native,
+                    par: picture.par,
                     in: view.drawableSize,
                     mode: mode
                 )

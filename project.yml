@@ -53,7 +53,9 @@ targets:
           cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" \
              "${SRCROOT}/test-roms/gb/dmg-acid2.gb" "${SRCROOT}/test-roms/gb/cgb-acid2.gbc" \
              "${SRCROOT}/test-roms/snes/hdma-2100-glitch-2ch-0a.sfc" \
-             "${SRCROOT}/test-roms/nds/pear-hello.nds" "$dest/"
+             "${SRCROOT}/test-roms/nds/pear-hello.nds" "${SRCROOT}/test-roms/ps1/fig-hello.exe" "$dest/"
+          rm -rf "$dest/fig-test-disc"
+          cp -R "${SRCROOT}/test-roms/ps1/fig-test-disc" "$dest/"
     info:
       path: App/Info.plist
       properties:
@@ -102,6 +104,12 @@ targets:
       - path: test-roms/snes/hdma-2100-glitch-2ch-0a.sfc
         buildPhase: resources
       - path: test-roms/nds/pear-hello.nds
+        buildPhase: resources
+      - path: test-roms/ps1/fig-hello.exe
+        buildPhase: resources
+      # A folder reference: the bundle gets fig-test-disc/ with the cue and both bins.
+      - path: test-roms/ps1/fig-test-disc
+        type: folder
         buildPhase: resources
     dependencies:
       - target: FruitBasket

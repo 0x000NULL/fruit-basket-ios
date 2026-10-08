@@ -108,12 +108,24 @@ final class GameSession {
     }
 
     let loop: EmulationLoop
-    let states: StateStore
+    /// The current disc's states for a PS1 disc game (they change on a disc swap), else the
+    /// ROM's.
+    private(set) var states: StateStore
     private let audio: AudioOutput
     private let store: GameStore
     /// Play time, last played and covers (nil in tests that don't care).
     private let index: LibraryIndex?
+    /// The game key: the ROM's SHA-1, or disc 1's disc_id for a PS1 disc game (covers, play
+    /// time; UI-SPEC §14).
     let romSHA1: String
+    /// Fig: the game's discs (nil for a ROM or a loose EXE) and the one inserted.
+    let discs: DiscSet?
+    private(set) var currentDisc = 0
+    /// Fig: Pause offers Swap disc… (UI-SPEC §14).
+    var isMultiDisc: Bool { (discs?.discs.count ?? 0) > 1 }
+    /// Fig: the DualShock's analog LED, which lights the overlay's Analog key.
+    private(set) var analogLit = false
+    @ObservationIgnored private var analogTimer: Timer?
     @ObservationIgnored private var saveTimer: Timer?
     @ObservationIgnored private var undoneToast: UUID?
     @ObservationIgnored private var clock = PlayClock()
@@ -131,13 +143,26 @@ final class GameSession {
         self.game = game
         self.store = store
         self.index = index
-        let rom = try Data(contentsOf: game.url)
-        let sha1 = StateStore.sha1Hex(rom)
-        romSHA1 = sha1
-        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: sha1)
-        self.states = states
-        let (core, resumed) = try Self.boot(game: game, rom: rom, store: store, states: states)
-        self.resumed = resumed
+        let core: any FruitCore
+        if game.fruit == .fig, game.isFolder {
+            let booted = try Self.bootDisc(game: game, store: store)
+            core = booted.core
+            resumed = booted.resumed
+            states = booted.states
+            romSHA1 = booted.gameKey
+            discs = booted.discs
+            currentDisc = booted.disc
+        } else {
+            let rom = try Data(contentsOf: game.url)
+            let sha1 = StateStore.sha1Hex(rom)
+            romSHA1 = sha1
+            let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: sha1)
+            self.states = states
+            let booted = try Self.boot(game: game, rom: rom, store: store, states: states)
+            core = booted.0
+            resumed = booted.resumed
+            discs = nil
+        }
         info = core.info
         hasBatterySave = core.sramSize > 0
         isColor = (core as? OliveCore)?.isColor ?? false
@@ -172,15 +197,22 @@ final class GameSession {
 
     deinit {
         saveTimer?.invalidate()
+        analogTimer?.invalidate()
     }
 
     /// Cold boot from the ROM plus the `.sav`, then Continue from `auto.state` if there is one
     /// (UI-SPEC 6). An `auto.state` that won't load (FB_ERR_STATE after an app update changed a
     /// core's state format) is discarded and the game cold-boots from the `.sav`, silently.
     static func boot(game: Game, rom: Data, store: GameStore, states: StateStore) throws -> (any FruitCore, resumed: Bool) {
+        try boot(game: game, store: store, states: states) { try game.fruit.makeCore(rom: rom) }
+    }
+
+    /// `boot` for any way of making the core (a ROM, or a PS1 disc's files).
+    static func boot(game: Game, store: GameStore, states: StateStore,
+                     make: () throws -> any FruitCore) throws -> (any FruitCore, resumed: Bool) {
         let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
         func coldBoot() throws -> any FruitCore {
-            let core = try game.fruit.makeCore(rom: rom)
+            let core = try make()
             // No `sramSize > 0` gate: a DS core reports 0 until its save chip is sized, and a
             // restored save is what sizes it (CORE-ABI v1.2 rules a and b). A core without
             // battery memory refuses the write, which is logged and ignored like any other.
@@ -209,6 +241,86 @@ final class GameSession {
         }
     }
 
+    struct DiscBoot {
+        let core: any FruitCore
+        let resumed: Bool
+        let states: StateStore
+        let gameKey: String
+        let discs: DiscSet
+        let disc: Int
+    }
+
+    /// A PS1 disc game (UI-SPEC §14): boots the disc it was last left on, with memory card 1
+    /// from `<Title>.mcd` and that disc's own `auto.state` (a state holds no disc, so it only
+    /// loads with its own disc in). The game key is disc 1's disc_id.
+    static func bootDisc(game: Game, store: GameStore) throws -> DiscBoot {
+        let discs = try DiscSet.load(folder: game.url).get()
+        var index = FigLibrary.currentDisc(game)
+        if !discs.discs.indices.contains(index) { index = 0 }
+        let disc = discs.discs[index]
+        // The first core tells the disc's id, then boots it.
+        var first: FigCore? = try FigCore(disc: DiscFiles(disc))
+        let id = FigLibrary.discKey(first?.discID ?? "", game: game, disc: index)
+        FigLibrary.setDiscID(id, for: game, disc: index)
+        let gameKey: String
+        if index == 0 {
+            gameKey = id
+        } else if let known = FigLibrary.discID(game, disc: 0) {
+            gameKey = known
+        } else {
+            let raw = (try? DiscFiles(discs.discs[0])).flatMap { FigCore.discID(of: $0) } ?? ""
+            gameKey = FigLibrary.discKey(raw, game: game, disc: 0)
+            FigLibrary.setDiscID(gameKey, for: game, disc: 0)
+        }
+        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: FigLibrary.statesKey(id))
+        let (core, resumed) = try boot(game: game, store: store, states: states) {
+            if let core = first {
+                first = nil
+                return core
+            }
+            return try FigCore(disc: DiscFiles(disc))
+        }
+        return DiscBoot(core: core, resumed: resumed, states: states, gameKey: FigLibrary.statesKey(gameKey),
+                        discs: discs, disc: index)
+    }
+
+    /// Fig: Swap disc… (UI-SPEC §14). The core opens the lid for 60 frames and closes it on the
+    /// new disc; the states and slots switch to the new disc's.
+    func swapDisc(to index: Int) {
+        guard let discs, discs.discs.indices.contains(index), index != currentDisc else { return }
+        let disc = discs.discs[index]
+        let files: DiscFiles
+        do {
+            files = try DiscFiles(disc)
+        } catch {
+            notice = "\(disc.label) couldn't be opened"
+            return
+        }
+        let game = game
+        loop.perform { [weak self] core in
+            guard let fig = core as? FigCore else { return }
+            let raw = FigCore.discID(of: files) ?? ""
+            do {
+                try fig.setDisc(files)
+            } catch {
+                DispatchQueue.main.async { self?.notice = "\(disc.label) couldn't be inserted" }
+                return
+            }
+            let id = FigLibrary.discKey(raw, game: game, disc: index)
+            DispatchQueue.main.async { self?.didSwap(to: index, id: id) }
+        }
+    }
+
+    private func didSwap(to index: Int, id: String) {
+        savedToast = nil // commits a pending slot to the old disc's states
+        FigLibrary.setCurrentDisc(index, for: game)
+        FigLibrary.setDiscID(id, for: game, disc: index)
+        states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: FigLibrary.statesKey(id))
+        currentDisc = index
+        slots = states.allInfo()
+        notice = "\(discs?.discs[index].label ?? "Disc") inserted"
+    }
+
     func start() {
         audio.start()
         loop.start()
@@ -217,6 +329,11 @@ final class GameSession {
         }
         index?.markStarted(game, sha1: romSHA1)
         clock.resume()
+        if game.fruit == .fig {
+            analogTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+                self?.pollAnalog()
+            }
+        }
         scheduleCoverCapture()
         applyCheats()
         applyPalette()
@@ -282,8 +399,9 @@ final class GameSession {
             self.loop.perform { core in
                 let (w, h) = core.frameSize
                 // Hi-res / interlaced SNES frames are stored at their base shape, so a cover
-                // isn't a squashed or cropped strip.
-                let logical = core.display.logicalSize(frameWidth: w, frameHeight: h)
+                // isn't a squashed or cropped strip; a PS1 frame of any size is stored at 4:3.
+                let picture = core.display.picture(frameWidth: w, frameHeight: h, par: 1)
+                let logical = (width: Int((Double(picture.native.width) * picture.par).rounded()), height: picture.native.height)
                 let pixels = core.framebufferData()
                 DispatchQueue.global(qos: .utility).async {
                     guard let png = Thumbnail.png(rgba: pixels, width: w, height: h, scaledTo: logical) else { return }
@@ -300,6 +418,23 @@ final class GameSession {
 
     func setInput(_ mask: InputMask, port: Int = 0) {
         loop.setInput(mask, port: port)
+    }
+
+    /// Fig: a controller's sticks (left X, left Y, right X, right Y; Y positive down). The core
+    /// holds them until the next call.
+    func setAxes(_ axes: [Int16], port: Int = 0) {
+        loop.perform { core in (core as? FigCore)?.setAxes(port: port, axes) }
+    }
+
+    /// Reads the analog LED (the game may switch it itself) for the overlay's Analog key.
+    private func pollAnalog() {
+        loop.perform { [weak self] core in
+            let lit = (core as? FigCore)?.padAnalog(port: 0) ?? false
+            DispatchQueue.main.async {
+                guard let self, self.analogLit != lit else { return }
+                self.analogLit = lit
+            }
+        }
     }
 
     /// The stylus on the touch screen, in its own pixels; nil lifts it. Call per change: the
@@ -322,6 +457,8 @@ final class GameSession {
     func stop() {
         saveTimer?.invalidate()
         saveTimer = nil
+        analogTimer?.invalidate()
+        analogTimer = nil
         savedToast = nil // keeps the new state; drops the Undo copy
         clock.pause()
         suspend()

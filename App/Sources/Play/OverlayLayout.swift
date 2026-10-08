@@ -55,6 +55,11 @@ extension InputMask {
         case .l: "l"
         case .x: "x"
         case .y: "y"
+        case .l2: "l2"
+        case .r2: "r2"
+        case .l3: "l3"
+        case .r3: "r3"
+        case .analog: "analog"
         default: "mask\(rawValue)"
         }
     }
@@ -126,6 +131,8 @@ struct OverlayLayout: Sendable {
         case (.mulberry, true): return snesLandscape(size, safe)
         case (.pear, false): return pearPortrait(size, safe)
         case (.pear, true): return pearLandscape(size, safe)
+        case (.fig, false): return figPortrait(size, safe)
+        case (.fig, true): return figLandscape(size, safe)
         }
     }
 
@@ -355,15 +362,72 @@ struct OverlayLayout: Sendable {
         return OverlayLayout(items: items, reservedBottom: 0)
     }
 
+    /// Fig (PS1) portrait (UI-SPEC §14): L2 over L1 and R2 over R1 above the pads, the d-pad
+    /// (156) at left 20, the four faces (60 pt) in a 184 diamond at right 16 (Triangle north,
+    /// Circle east, Cross south, Square west: the bits by position, CORE-ABI v1.3), and Select,
+    /// Analog, Start centred below. Analog lights while the pad is in analog mode.
+    private static func figPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 16
+        let r = s.width - safe.trailing - 16
+        let face = CGRect(x: r - 184, y: sb - 302, width: 184, height: 184)
+        let ssY = sb - 86
+        let mid = s.width / 2
+        var items: [OverlayItem] = [
+            OverlayItem(control: .button(.l2), frame: CGRect(x: l, y: sb - 426, width: 112, height: 40), shape: .shoulderLeft, label: "L2"),
+            OverlayItem(control: .button(.r2), frame: CGRect(x: r - 112, y: sb - 426, width: 112, height: 40), shape: .shoulderRight, label: "R2"),
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: sb - 378, width: 112, height: 44), shape: .shoulderLeft, label: "L1"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 112, y: sb - 378, width: 112, height: 44), shape: .shoulderRight, label: "R1"),
+            OverlayItem(control: .dpad, frame: CGRect(x: safe.leading + 20, y: sb - 288, width: 156, height: 156), shape: .cross, label: ""),
+        ]
+        items += diamond(face, button: 60, labels: psLabels)
+        items += [
+            OverlayItem(control: .button(.select), frame: CGRect(x: mid - 36 - 8 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.analog), frame: CGRect(x: mid - 36, y: ssY, width: 72, height: 36), shape: .rect, label: "Analog"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: mid + 36 + 8, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 426 + 8)
+    }
+
+    /// Fig (PS1) landscape: Pause + FF top left, L2 over L1 and R2 over R1 below the top, the
+    /// d-pad (132) and the face diamond (148, 48 pt faces) at the sides, Select bottom left,
+    /// Analog + Start bottom right, all at most 148 pt in from the symmetric inset so the 4:3
+    /// picture gets the middle.
+    private static func figLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        var items: [OverlayItem] = [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: 14, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: l + 44 + 8, y: 14, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.l2), frame: CGRect(x: l, y: 58, width: 120, height: 40), shape: .shoulderLeft, label: "L2"),
+            OverlayItem(control: .button(.r2), frame: CGRect(x: r - 120, y: 58, width: 120, height: 40), shape: .shoulderRight, label: "R2"),
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 104, width: 120, height: 40), shape: .shoulderLeft, label: "L1"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 120, y: 104, width: 120, height: 40), shape: .shoulderRight, label: "R1"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 156, width: 132, height: 132), shape: .cross, label: ""),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.analog), frame: CGRect(x: r - 64 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Analog"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
+        ]
+        items += diamond(CGRect(x: r - 148, y: 152, width: 148, height: 148), button: 48, labels: psLabels)
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// PS1 face symbols in diamond order (north, east, south, west).
+    private static let psLabels = (north: "\u{25B3}", east: "\u{25CB}", south: "\u{2715}", west: "\u{25A1}")
+
     /// SNES (and DS) face buttons in a diamond filling `box`: X north, A east, B south, Y west.
-    private static func diamond(_ box: CGRect, button d: CGFloat) -> [OverlayItem] {
+    /// PS1 shows its symbols on the same bits.
+    private static func diamond(_ box: CGRect, button d: CGFloat,
+                                labels: (north: String, east: String, south: String, west: String) = ("X", "A", "B", "Y")) -> [OverlayItem] {
         let midX = box.midX - d / 2
         let midY = box.midY - d / 2
         return [
-            OverlayItem(control: .button(.x), frame: CGRect(x: midX, y: box.minY, width: d, height: d), shape: .circle, label: "X"),
-            OverlayItem(control: .button(.a), frame: CGRect(x: box.maxX - d, y: midY, width: d, height: d), shape: .circle, label: "A"),
-            OverlayItem(control: .button(.b), frame: CGRect(x: midX, y: box.maxY - d, width: d, height: d), shape: .circle, label: "B"),
-            OverlayItem(control: .button(.y), frame: CGRect(x: box.minX, y: midY, width: d, height: d), shape: .circle, label: "Y"),
+            OverlayItem(control: .button(.x), frame: CGRect(x: midX, y: box.minY, width: d, height: d), shape: .circle, label: labels.north),
+            OverlayItem(control: .button(.a), frame: CGRect(x: box.maxX - d, y: midY, width: d, height: d), shape: .circle, label: labels.east),
+            OverlayItem(control: .button(.b), frame: CGRect(x: midX, y: box.maxY - d, width: d, height: d), shape: .circle, label: labels.south),
+            OverlayItem(control: .button(.y), frame: CGRect(x: box.minX, y: midY, width: d, height: d), shape: .circle, label: labels.west),
         ]
     }
 

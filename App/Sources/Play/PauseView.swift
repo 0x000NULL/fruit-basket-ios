@@ -10,6 +10,8 @@ struct PauseView: View {
     /// "Load state…" puts the slots into pick-to-load mode.
     @State private var picking = false
     @State private var showingControls = false
+    /// Fig: Swap disc… lists the game's discs.
+    @State private var showingDiscs = false
     /// Olive: whether a palette pick applies to every Game Boy game (default) or this one.
     @State private var paletteEveryGame = true
     @Environment(\.symmetricInset) private var symmetricInset
@@ -24,6 +26,18 @@ struct PauseView: View {
             ControlsSettingsView(session: session)
                 .presentationDetents([.medium])
                 .fruitBasketAppearance()
+        }
+        .confirmationDialog("Swap disc", isPresented: $showingDiscs, titleVisibility: .visible) {
+            ForEach(Array((session.discs?.discs ?? []).enumerated()), id: \.offset) { index, disc in
+                Button(index == session.currentDisc ? "\(disc.label) · inserted" : disc.label) {
+                    session.swapDisc(to: index)
+                    resume()
+                }
+                .disabled(index == session.currentDisc)
+                .accessibilityIdentifier("pause.disc.\(index + 1)")
+            }
+        } message: {
+            Text("The lid opens, the new disc goes in, and the game carries on.")
         }
     }
 
@@ -121,7 +135,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive, .mulberry:
+        case .strawberry, .olive, .mulberry, .fig:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -137,6 +151,13 @@ struct PauseView: View {
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.lidClosed))
                 .accessibilityHint("Games that support it sleep while the lid is shut")
                 .accessibilityIdentifier("pause.lid")
+        }
+
+        // PS1 multi-disc games only (UI-SPEC §14).
+        if session.isMultiDisc {
+            Button("Swap disc…") { showingDiscs = true }
+                .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true))
+                .accessibilityIdentifier("pause.swapDisc")
         }
 
         Button("Controls…") { showingControls = true }

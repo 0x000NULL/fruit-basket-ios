@@ -19,6 +19,10 @@ final class CoreTests: XCTestCase {
     // frames on the top screen, so the frame count is part of it.
     static let ndsHelloFrames = 60
     static let ndsHelloHash: UInt64 = 0xc3f6_e200_6a48_abcd
+    // Fig: fig's own golden (docs/ffi-v1.3.md), PS1_HELLO_HASH in golden.rs. fig-hello.exe and
+    // the test disc built from it reach the same frame.
+    static let ps1HelloFrames = 60
+    static let ps1HelloHash: UInt64 = 0xbe9a_f558_b854_715b
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -48,6 +52,47 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_pear_abi_version(), 1)
         XCTAssertEqual(fb_pear_abi_minor(), 2, "Pear is a CORE-ABI v1.2 core")
         XCTAssertTrue(Fruit.pear.coreVersion.contains("+"), Fruit.pear.coreVersion)
+        XCTAssertEqual(fb_fig_abi_version(), 1)
+        XCTAssertEqual(fb_fig_abi_minor(), 3, "Fig is a CORE-ABI v1.3 core")
+        XCTAssertTrue(Fruit.fig.coreVersion.contains("+"), Fruit.fig.coreVersion)
+    }
+
+    /// Fig: a PS-X EXE from memory. NTSC, two ports, a 4:3 display that varies in size, card 1
+    /// in from the start, no disc.
+    func testPS1HelloExeFramebufferHash() throws {
+        let core = try FigCore(rom: rom("fig-hello", "exe"))
+        XCTAssertEqual(core.info.width, 320)
+        XCTAssertEqual(core.info.height, 240)
+        XCTAssertEqual(core.info.fpsNum, 645_120)
+        XCTAssertEqual(core.info.fpsDen, 10_783)
+        XCTAssertEqual(core.info.sampleRate, 48_000)
+        XCTAssertEqual(core.info.ports, 2)
+        XCTAssertEqual(core.display.baseWidth, 320)
+        XCTAssertEqual(core.display.baseHeight, 240)
+        XCTAssertTrue(core.display.variableSize)
+        XCTAssertTrue(core.display.aspect43)
+        XCTAssertEqual(core.sramSize, 131_072, "memory card 1")
+        XCTAssertEqual(core.discID, "")
+        try run(core, frames: Self.ps1HelloFrames)
+        XCTAssertEqual(core.frameSize.width, 320)
+        XCTAssertEqual(core.frameSize.height, 240)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.ps1HelloHash, String(format: "got %016llx", hash(core)))
+    }
+
+    /// Fig: the test disc (a cue and two bins) through DiscSet, DiscFiles and the FbFile read
+    /// callback, to the same frame as the EXE.
+    func testPS1TestDiscBootsThroughTheReadCallback() throws {
+        let folder = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fig-test-disc", withExtension: nil), "fig-test-disc/ not bundled")
+        let set = try DiscSet.load(folder: folder).get()
+        XCTAssertEqual(set.discs.count, 1)
+        XCTAssertEqual(set.discs[0].files.map(\.name),
+                       ["fig-test-disc.cue", "fig-test-disc.track1.bin", "fig-test-disc.track2.bin"])
+        let core = try FigCore(disc: DiscFiles(set.discs[0]))
+        XCTAssertEqual(core.discID, "HELLO.EXE")
+        try run(core, frames: Self.ps1HelloFrames)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.ps1HelloHash, String(format: "got %016llx", hash(core)))
     }
 
     /// Pear: the stacked 256x384 frame of both DS screens, and the v1.2 screens.
@@ -123,7 +168,8 @@ final class CoreTests: XCTestCase {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
                      try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
-                     try PearCore(rom: rom("pear-hello", "nds"))] {
+                     try PearCore(rom: rom("pear-hello", "nds")),
+                     try FigCore(rom: rom("fig-hello", "exe"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -147,7 +193,8 @@ final class CoreTests: XCTestCase {
         for core in [try GBACore(rom: rom("hello", "gba")) as any FruitCore,
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
                      try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
-                     try PearCore(rom: rom("pear-hello", "nds"))] {
+                     try PearCore(rom: rom("pear-hello", "nds")),
+                     try FigCore(rom: rom("fig-hello", "exe"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -212,6 +259,7 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try OliveCore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
         XCTAssertThrowsError(try MulberryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try PearCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        XCTAssertThrowsError(try FigCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

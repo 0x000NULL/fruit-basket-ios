@@ -39,7 +39,6 @@ struct GrowingFruit: Identifiable, Hashable {
     var iconAsset: String { "icon-\(name.lowercased())" }
 
     static let all = [
-        GrowingFruit(name: "Fig", console: "PS1"),
         GrowingFruit(name: "Starfruit", console: "N64"),
         GrowingFruit(name: "Mangosteen", console: "GameCube"),
     ]

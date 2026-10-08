@@ -40,6 +40,8 @@ enum LaunchArguments {
                 ("hello.gba", .strawberry), ("AccuracyCoin.nes", .crabapple),
                 ("dmg-acid2.gb", .olive), ("cgb-acid2.gbc", .olive),
                 ("hdma-2100-glitch-2ch-0a.sfc", .mulberry), ("pear-hello.nds", .pear),
+                // A PS1 disc game is a folder (UI-SPEC §14); copyItem copies it whole.
+                ("fig-hello.exe", .fig), ("fig-test-disc", .fig),
             ]
             for seed in seeds {
                 let folder = documents.appending(path: seed.fruit.name).appending(path: "games")

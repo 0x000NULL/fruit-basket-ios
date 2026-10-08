@@ -9,6 +9,8 @@ struct TouchOverlay: View {
     let turbo: InputMask
     let fastForward: Bool
     let rewinding: Bool
+    /// Fig: the pad is in analog mode, so the Analog key stays lit.
+    var analogLit = false
     var opacity: Double = 1
     var haptics = true
     let onInput: (InputMask) -> Void
@@ -34,7 +36,7 @@ struct TouchOverlay: View {
     private func isActive(_ item: OverlayItem) -> Bool {
         switch item.control {
         case .dpad: !pressed.isDisjoint(with: [.up, .down, .left, .right])
-        case .button(let bit): pressed.contains(bit)
+        case .button(let bit): pressed.contains(bit) || (bit == .analog && analogLit)
         case .turbo(let bit): turbo.contains(bit)
         case .fastForward: fastForward
         case .rewind: rewinding

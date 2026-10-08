@@ -68,6 +68,7 @@ extension Fruit {
         case .olive: 160.0 / 144.0 // 10:9
         case .mulberry: 256.0 / 224.0 // 8:7, the base size (hi-res frames squeeze into it)
         case .pear: 256.0 / 384.0 // 2:3, both DS screens as the frame stacks them
+        case .fig: 4.0 / 3.0 // every PS1 frame fills 4:3, whatever its size
         }
     }
 }

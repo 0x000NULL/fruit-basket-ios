@@ -85,6 +85,7 @@ final class OverlayLayoutTests: XCTestCase {
             (.olive, portraitSize, portraitSafe), (.olive, landscapeSize, cutoutLeft),
             (.mulberry, portraitSize, portraitSafe), (.mulberry, landscapeSize, cutoutLeft),
             (.pear, portraitSize, portraitSafe), (.pear, landscapeSize, cutoutLeft),
+            (.fig, portraitSize, portraitSafe), (.fig, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe)

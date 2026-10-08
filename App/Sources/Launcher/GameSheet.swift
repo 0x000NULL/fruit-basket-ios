@@ -24,7 +24,8 @@ struct GameSheet: View {
     }
 
     private var statesStore: StateStore? {
-        record.sha1.map { StateStore(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
+        // A PS1 disc game's slots belong to its current disc (UI-SPEC §14).
+        FigLibrary.statesKey(for: game, record: record).map { StateStore(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
     }
 
     var body: some View {

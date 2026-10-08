@@ -532,3 +532,65 @@ fn ps1_test_disc_boots_through_the_read_callback() {
         );
     }
 }
+
+/// CORE-ABI tests 3 and 4 for Fig, which the Swift CoreTests also run: about 48000 audio frames
+/// per emulated second after a warm-up, and save, run, hash; load, run, the same hash.
+#[test]
+fn ps1_audio_rate_and_state_round_trip() {
+    let exe = ps1_file("fig-hello.exe");
+    unsafe {
+        let mut st = fig_ffi::FbStatus::ErrPanic;
+        let core = fig_ffi::fb_fig_create(exe.as_ptr(), exe.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(fig_ffi::fb_fig_run_frame(core), fig_ffi::FbStatus::Ok);
+            loop {
+                let n = fig_ffi::fb_fig_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 10_783.0 / 645_120.0;
+        eprintln!("fig audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let hash_after = |core: *mut fig_ffi::FbCore| {
+            for _ in 0..60 {
+                assert_eq!(fig_ffi::fb_fig_run_frame(core), fig_ffi::FbStatus::Ok);
+            }
+            let (mut w, mut h) = (0u32, 0u32);
+            fig_ffi::fb_fig_frame_size(core, &mut w, &mut h);
+            fnv1a64(std::slice::from_raw_parts(
+                fig_ffi::fb_fig_framebuffer(core),
+                (w * h * 4) as usize,
+            ))
+        };
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            fig_ffi::fb_fig_state_save(core, &mut out, &mut len),
+            fig_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        fig_ffi::fb_fig_buffer_free(out, len);
+        let first = hash_after(core);
+        assert_eq!(
+            fig_ffi::fb_fig_state_load(core, state.as_ptr(), state.len()),
+            fig_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            hash_after(core),
+            first,
+            "a loaded state replays the same frames"
+        );
+        fig_ffi::fb_fig_destroy(core);
+    }
+}

@@ -12,6 +12,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// Nintendo DS (CORE-ABI v1.2, `fb_pear_*`): two screens stacked in one 256x384 frame, the
     /// bottom one a touch screen.
     case pear
+    /// PlayStation (CORE-ABI v1.3, `fb_fig_*`): disc games are folders read through FbFile
+    /// callbacks, every frame fills 4:3, DualShock buttons and sticks.
+    case fig
 
     var id: String { rawValue }
 
@@ -22,6 +25,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: "Olive"
         case .mulberry: "Mulberry"
         case .pear: "Pear"
+        case .fig: "Fig"
         }
     }
 
@@ -33,6 +37,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: "GB"
         case .mulberry: "SNES"
         case .pear: "DS"
+        case .fig: "PS1"
         }
     }
 
@@ -52,6 +57,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: 9
         case .mulberry: 8
         case .pear: 10
+        case .fig: 4
         }
     }
 
@@ -62,14 +68,19 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: ["gb", "gbc"]
         case .mulberry: ["sfc", "smc"]
         case .pear: ["nds"]
+        // Loose PS-X EXEs only. Disc images (.cue/.bin/.iso, .m3u) live in game folders and are
+        // routed by the importer (UI-SPEC §14), never by extension alone.
+        case .fig: ["exe"]
         }
     }
 
     /// The battery save's extension beside the ROM: `.srm` for SNES (what SNES emulators and
-    /// flash carts use), `.sav` otherwise.
+    /// flash carts use), `.mcd` for PS1 memory card 1 (the raw 128 KiB card image other PS1
+    /// emulators use), `.sav` otherwise.
     var saveExtension: String {
         switch self {
         case .mulberry: "srm"
+        case .fig: "mcd"
         default: "sav"
         }
     }
@@ -82,6 +93,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: String(cString: fbcore_gb_version())
         case .mulberry: String(cString: fbcore_snes_version())
         case .pear: String(cString: fbcore_pear_version())
+        case .fig: String(cString: fbcore_fig_version())
         }
     }
 
@@ -96,6 +108,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: try OliveCore(rom: rom)
         case .mulberry: try MulberryCore(rom: rom)
         case .pear: try PearCore(rom: rom)
+        // A loose EXE; disc games boot through FigCore(disc:) (GameSession).
+        case .fig: try FigCore(rom: rom)
         }
     }
 }
@@ -122,7 +136,8 @@ struct CoreInfo: Equatable, Sendable {
 }
 
 /// CORE-ABI's input mask: GBA hardware bit order, one layout for every core. NES ignores L/R;
-/// X and Y (v1.1, bits 10/11) are SNES and DS only and the v1.0 cores ignore them.
+/// X and Y (v1.1, bits 10/11) are SNES, DS and PS1 only and the v1.0 cores ignore them; bits
+/// 12-16 (v1.3) are PS1 only.
 struct InputMask: OptionSet, Hashable, Sendable {
     let rawValue: UInt32
 
@@ -138,6 +153,12 @@ struct InputMask: OptionSet, Hashable, Sendable {
     static let l = InputMask(rawValue: 1 << 9)
     static let x = InputMask(rawValue: 1 << 10)
     static let y = InputMask(rawValue: 1 << 11)
+    /// v1.3, PS1: the second shoulders, the stick buttons, and the DualShock's Analog button.
+    static let l2 = InputMask(rawValue: 1 << 12)
+    static let r2 = InputMask(rawValue: 1 << 13)
+    static let l3 = InputMask(rawValue: 1 << 14)
+    static let r3 = InputMask(rawValue: 1 << 15)
+    static let analog = InputMask(rawValue: 1 << 16)
 }
 
 /// `FbDisplay` (CORE-ABI v1.1), in Swift types. v1.0 cores get one built from `FbInfo`: a fixed
@@ -155,6 +176,9 @@ struct CoreDisplay: Equatable, Sendable {
     var tvParDen: Int
     /// The frame size can change between frames (`fb_<x>_frame_size`).
     var variableSize: Bool
+    /// v1.3 `FB_DISPLAY_ASPECT_4_3`: every frame fills a 4:3 picture of the base height,
+    /// whatever its own size. It wins over `logicalSize` (UI-SPEC §14).
+    var aspect43 = false
 
     init(_ d: FbDisplay) {
         baseWidth = Int(d.base_width)
@@ -164,6 +188,7 @@ struct CoreDisplay: Equatable, Sendable {
         tvParNum = Int(max(d.tv_par_num, 1))
         tvParDen = Int(max(d.tv_par_den, 1))
         variableSize = d.flags & FB_DISPLAY_VARIABLE_SIZE.rawValue != 0
+        aspect43 = d.flags & UInt32(FB_DISPLAY_ASPECT_4_3) != 0
     }
 
     init(fixed info: CoreInfo) {
@@ -177,6 +202,16 @@ struct CoreDisplay: Equatable, Sendable {
     }
 
     var tvPar: Double { Double(tvParNum) / Double(tvParDen) }
+
+    /// The picture the renderer lays out, in base pixels plus a horizontal stretch: a 4:3
+    /// display is its base size stretched to 4:3 (PAL 320x288 by 1.2), whatever the frame's own
+    /// size; otherwise the frame's logical size and `par`.
+    func picture(frameWidth w: Int, frameHeight h: Int, par: Double) -> (native: (width: Int, height: Int), par: Double) {
+        guard aspect43 else { return (logicalSize(frameWidth: w, frameHeight: h), par) }
+        let bw = max(baseWidth, 1)
+        let bh = max(baseHeight, 1)
+        return ((bw, bh), 4.0 / 3.0 * Double(bh) / Double(bw))
+    }
 
     /// A frame's size in base pixels: 512-wide hi-res frames count as the base width, and
     /// interlaced frames (taller than any progressive one) as half their height.

@@ -2,15 +2,21 @@ import Foundation
 import Observation
 import UniformTypeIdentifiers
 
-/// A ROM in the app's Documents folder.
+/// A ROM in the app's Documents folder, or a PS1 game's folder (UI-SPEC §14).
 struct Game: Identifiable, Hashable, Sendable {
     let fruit: Fruit
     let url: URL
 
     var id: URL { url }
-    var title: String { url.deletingPathExtension().lastPathComponent }
-    /// The battery save beside the ROM (UI-SPEC §6): `.sav`, or `.srm` for Mulberry.
-    var saveURL: URL { url.deletingPathExtension().appendingPathExtension(fruit.saveExtension) }
+    /// A folder game (a PS1 disc set), not a single ROM file.
+    var isFolder: Bool { url.hasDirectoryPath }
+    /// The file name without its extension; a folder's whole name (it may contain dots).
+    var title: String { isFolder ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent }
+    /// The battery save beside the ROM (UI-SPEC §6): `.sav`, `.srm` for Mulberry, `.mcd` (memory
+    /// card 1) for Fig, beside the game folder: `Fig/games/<Title>.mcd`.
+    var saveURL: URL {
+        url.deletingLastPathComponent().appending(path: "\(title).\(fruit.saveExtension)")
+    }
     /// Documents-relative path, shown in the Game sheet and used to key the library index:
     /// "Strawberry/games/advance-wars.gba".
     var relativePath: String { "\(fruit.name)/games/\(url.lastPathComponent)" }
@@ -46,12 +52,20 @@ final class GameStore {
     }
 
     /// Picks up files dropped in through the Files app too (call on scenePhase == .active).
+    /// Fig also lists the folders that hold a playable disc set (UI-SPEC §14).
     func rescan() {
         games = Fruit.allCases.flatMap { fruit -> [Game] in
-            let urls = (try? fm.contentsOfDirectory(at: gamesFolder(fruit), includingPropertiesForKeys: nil)) ?? []
-            return urls
-                .filter { fruit.romExtensions.contains($0.pathExtension.lowercased()) }
-                .map { Game(fruit: fruit, url: $0) }
+            let urls = (try? fm.contentsOfDirectory(at: gamesFolder(fruit), includingPropertiesForKeys: [.isDirectoryKey],
+                                                    options: .skipsHiddenFiles)) ?? []
+            return urls.compactMap { url -> Game? in
+                if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                    guard fruit == .fig else { return nil }
+                    let folder = gamesFolder(fruit).appending(path: url.lastPathComponent, directoryHint: .isDirectory)
+                    guard case .success = DiscSet.load(folder: folder) else { return nil }
+                    return Game(fruit: fruit, url: folder)
+                }
+                return fruit.romExtensions.contains(url.pathExtension.lowercased()) ? Game(fruit: fruit, url: url) : nil
+            }
         }
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         colorGames = Set(games.filter { $0.fruit == .olive && GameBoyHeader.isColor(fileAt: $0.url) }.map(\.url))
@@ -67,23 +81,37 @@ final class GameStore {
         game.fruit == .olive && isColor(game) ? "GBC" : game.fruit.system
     }
 
-    /// Types the importer accepts: .gba, .nes, .gb, .gbc, .zip (UI-SPEC 6), plus generic data because
-    /// ROM extensions often have no registered UTType.
+    /// Types the importer accepts: .gba, .nes, .gb, .gbc, .zip (UI-SPEC 6), PS1 disc images and
+    /// game folders (UI-SPEC §14), plus generic data because ROM extensions often have no
+    /// registered UTType.
     static var importTypes: [UTType] {
-        Fruit.allCases.flatMap(\.romExtensions).compactMap { UTType(filenameExtension: $0) } + [.zip, .data]
+        (Fruit.allCases.flatMap(\.romExtensions) + DiscSet.discExtensions.sorted()).compactMap { UTType(filenameExtension: $0) }
+            + [.zip, .folder, .data]
     }
 
     /// Copies picked files into the matching fruit's games/ folder, by extension. A .zip is
     /// unpacked app-side and its first ROM entry (.gba/.nes/.sfc/.smc) imported (UI-SPEC 6). A clashing name
     /// gets " 2", " 3"... Anything else is skipped and reported.
+    ///
+    /// PS1 (UI-SPEC §14): picked .cue files take the files their FILE lines name into a folder
+    /// named after the cue; a lone .iso or .bin gets its own folder; a picked folder or a zip
+    /// holding disc images is copied whole. A cue missing one of its files is skipped whole and
+    /// named in the result ("Quest.cue: missing Quest (Track 2).bin").
     @discardableResult
     func importFiles(_ urls: [URL]) -> ImportResult {
         var result = ImportResult()
-        for src in urls {
-            let scoped = src.startAccessingSecurityScopedResource()
-            defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+        let scoped = urls.map { $0.startAccessingSecurityScopedResource() }
+        defer { for (url, s) in zip(urls, scoped) where s { url.stopAccessingSecurityScopedResource() } }
+        var rest = importDiscFiles(urls, into: &result)
+        rest.removeAll { src in
+            guard (try? src.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return false }
+            importDiscFolder(src, into: &result)
+            return true
+        }
+        for src in rest {
             do {
                 if src.pathExtension.lowercased() == "zip" {
+                    if try importDiscZip(src, into: &result) { continue }
                     if let name = try importZip(src) { result.imported.append(name) } else { result.skipped.append(src.lastPathComponent) }
                 } else if let fruit = Fruit.forExtension(src.pathExtension) {
                     let dest = uniqueDestination(for: src.lastPathComponent, in: gamesFolder(fruit))
@@ -114,11 +142,11 @@ final class GameStore {
     }
 
     /// Deletes a game; with `alsoSaves`, its `.sav` and save states too (UI-SPEC 3.2 Remove).
-    func remove(_ game: Game, alsoSaves: Bool, statesFolder: URL? = nil) {
+    func remove(_ game: Game, alsoSaves: Bool, statesFolders: [URL] = []) {
         try? fm.removeItem(at: game.url)
         if alsoSaves {
             try? fm.removeItem(at: game.saveURL)
-            if let statesFolder { try? fm.removeItem(at: statesFolder) }
+            for folder in statesFolders { try? fm.removeItem(at: folder) }
         }
         rescan()
     }
@@ -129,10 +157,145 @@ final class GameStore {
         var candidate = folder.appending(path: name)
         var n = 2
         while fm.fileExists(atPath: candidate.path(percentEncoded: false)) {
-            candidate = folder.appending(path: "\(base) \(n).\(ext)")
+            candidate = folder.appending(path: ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
             n += 1
         }
         return candidate
+    }
+
+    // MARK: PS1 imports (UI-SPEC §14)
+
+    /// A new, unused game folder `Fig/games/<name>/` (" 2", " 3"... on a clash).
+    private func newFigFolder(_ name: String) -> URL {
+        let games = gamesFolder(.fig)
+        var candidate = games.appending(path: name, directoryHint: .isDirectory)
+        var n = 2
+        while fm.fileExists(atPath: candidate.path(percentEncoded: false)) {
+            candidate = games.appending(path: "\(name) \(n)", directoryHint: .isDirectory)
+            n += 1
+        }
+        return candidate
+    }
+
+    /// Moves a file the app already owns (Documents, Inbox), copies anything else.
+    private func place(_ src: URL, at dest: URL) throws {
+        if src.standardizedFileURL.path.hasPrefix(documents.standardizedFileURL.path) {
+            try fm.moveItem(at: src, to: dest)
+        } else {
+            try fm.copyItem(at: src, to: dest)
+        }
+    }
+
+    /// Picked cues (with the picked files they name) and lone .iso/.bin files, each into its own
+    /// folder. Returns the picked URLs that weren't disc files.
+    private func importDiscFiles(_ urls: [URL], into result: inout ImportResult) -> [URL] {
+        let ext = { (url: URL) in url.pathExtension.lowercased() }
+        var used = Set<URL>()
+        for cue in urls where ext(cue) == "cue" {
+            used.insert(cue)
+            guard let names = CueSheet.fileNames(at: cue), !names.isEmpty else {
+                result.skipped.append(DiscError.unreadable(cue.lastPathComponent).description)
+                continue
+            }
+            var parts: [(name: String, url: URL)] = []
+            var missing: String?
+            for name in names {
+                if let match = urls.first(where: { $0.lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }) {
+                    parts.append((match.lastPathComponent, match))
+                    used.insert(match)
+                } else if missing == nil {
+                    missing = name
+                }
+            }
+            if let missing {
+                result.skipped.append(DiscError.missing(missing, cue: cue.lastPathComponent).description)
+                continue
+            }
+            let folder = newFigFolder(cue.deletingPathExtension().lastPathComponent)
+            do {
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                try place(cue, at: folder.appending(path: cue.lastPathComponent))
+                for part in parts where part.url != cue {
+                    try place(part.url, at: folder.appending(path: part.name))
+                }
+                result.imported.append(folder.lastPathComponent)
+            } catch {
+                try? fm.removeItem(at: folder)
+                result.skipped.append(cue.lastPathComponent)
+            }
+        }
+        for image in urls where ["iso", "bin"].contains(ext(image)) && !used.contains(image) {
+            used.insert(image)
+            let folder = newFigFolder(image.deletingPathExtension().lastPathComponent)
+            do {
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                try place(image, at: folder.appending(path: image.lastPathComponent))
+                result.imported.append(folder.lastPathComponent)
+            } catch {
+                try? fm.removeItem(at: folder)
+                result.skipped.append(image.lastPathComponent)
+            }
+        }
+        return urls.filter { !used.contains($0) && ext($0) != "m3u" }
+    }
+
+    /// A picked folder: copied whole (with its disc subfolders) if it holds a playable disc set.
+    private func importDiscFolder(_ src: URL, into result: inout ImportResult) {
+        let srcFolder = src.hasDirectoryPath ? src : src.appending(path: "", directoryHint: .isDirectory)
+        if case .failure(let error) = DiscSet.load(folder: srcFolder) {
+            result.skipped.append("\(src.lastPathComponent): \(error)")
+            return
+        }
+        let dest = newFigFolder(src.lastPathComponent)
+        do {
+            try place(src, at: dest)
+            result.imported.append(dest.lastPathComponent)
+        } catch {
+            result.skipped.append(src.lastPathComponent)
+        }
+    }
+
+    /// A zip holding disc images (.cue/.iso/.bin): unpacked whole into a folder named after the
+    /// zip, kept if it's a playable disc set. Returns false for a zip without disc images (the
+    /// caller then imports it as a ROM zip).
+    private func importDiscZip(_ src: URL, into result: inout ImportResult) throws -> Bool {
+        let zip = try ZipReader(data: Data(contentsOf: src, options: .mappedIfSafe))
+        let entries = zip.entries.filter { !$0.isDirectory && !$0.name.hasPrefix("__MACOSX/") && !$0.fileName.hasPrefix("._") }
+        guard entries.contains(where: { DiscSet.discExtensions.contains(($0.fileName as NSString).pathExtension.lowercased()) }) else {
+            return false
+        }
+        let folder = newFigFolder(src.deletingPathExtension().lastPathComponent)
+        do {
+            for entry in entries {
+                // Entry paths stay relative to the folder ("Disc 1/x.cue"); never outside it.
+                let parts = entry.name.split(separator: "/").filter { $0 != ".." && $0 != "." }
+                guard !parts.isEmpty else { continue }
+                let dest = parts.reduce(folder) { $0.appending(path: String($1)) }
+                try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try zip.extract(entry).write(to: dest, options: .atomic)
+            }
+        } catch {
+            try? fm.removeItem(at: folder)
+            throw error
+        }
+        // A zip with one top-level folder holding the game ("Quest/Quest.cue"): lift its
+        // contents up, unless that folder is itself a "Disc N".
+        let top = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+        if top.count == 1, (try? top[0].resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+           DiscSet.discNumber(top[0].lastPathComponent) == nil {
+            let inner = top[0]
+            for item in (try? fm.contentsOfDirectory(at: inner, includingPropertiesForKeys: nil)) ?? [] {
+                try? fm.moveItem(at: item, to: folder.appending(path: item.lastPathComponent))
+            }
+            try? fm.removeItem(at: inner)
+        }
+        if case .failure(let error) = DiscSet.load(folder: folder) {
+            try? fm.removeItem(at: folder)
+            result.skipped.append("\(src.lastPathComponent): \(error)")
+            return true
+        }
+        result.imported.append(folder.lastPathComponent)
+        return true
     }
 
     // MARK: Battery saves

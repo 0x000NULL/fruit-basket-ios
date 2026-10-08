@@ -46,9 +46,11 @@ final class GameLauncher {
 
     /// Remove… (UI-SPEC 3.2): the ROM, and optionally its .sav and save states.
     func remove(_ game: Game, alsoSaves: Bool) {
-        let sha1 = index.record(for: game).sha1
-        let states = sha1.map { StateStore.folder(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
-        store.remove(game, alsoSaves: alsoSaves, statesFolder: states)
+        // A PS1 disc game keeps one state folder per disc it has played (UI-SPEC §14).
+        var keys = [index.record(for: game).sha1].compactMap { $0 }
+        if game.fruit == .fig, game.isFolder { keys += FigLibrary.allDiscIDs(game).map { FigLibrary.statesKey($0) } }
+        let states = keys.map { StateStore.folder(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
+        store.remove(game, alsoSaves: alsoSaves, statesFolders: states)
         index.remove(game)
     }
 }

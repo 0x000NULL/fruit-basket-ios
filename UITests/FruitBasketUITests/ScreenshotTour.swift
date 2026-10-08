@@ -232,6 +232,57 @@ final class ScreenshotTour: XCTestCase {
         shot("40h-pear-library")
     }
 
+    /// Fig (PS1): the seeded test disc (a game folder: a cue and two bins) in portrait with the
+    /// PS1 overlay, the Analog key pressed, Pause, landscape, and the fruit library. Free test
+    /// assets only, never a commercial disc.
+    func testFigTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        let cover = element("library.cover.fig-test-disc")
+        for _ in 0..<4 where !cover.isHittable { app.swipeUp() }
+        tap("library.cover.fig-test-disc", expecting: "game.continue")
+        settle(0.5)
+        shot("50a-fig-game-sheet")
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.l2").waitForExistence(timeout: timeout), "L2 is on the overlay")
+        XCTAssertTrue(element("overlay.r2").exists, "R2 is on the overlay")
+        let analog = element("overlay.analog")
+        XCTAssertTrue(analog.exists, "Analog is on the overlay")
+        settle(2)
+        shot("50b-fig-portrait")
+        analog.tap() // the DualShock goes analog; the key stays lit while it is
+        settle(1)
+        shot("50c-fig-analog-on")
+
+        tap("play.pause", expecting: "pause.fastForward")
+        settle(0.7)
+        shot("50d-fig-pause")
+        XCTAssertFalse(element("pause.swapDisc").exists, "one disc: no Swap disc")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("50e-fig-landscape")
+        tap("overlay.pause", expecting: "pause.fastForward")
+        settle(0.5)
+        shot("50f-fig-pause-landscape")
+        tap("pause.resume", expecting: "overlay.pause")
+        settle(0.5)
+        tap("overlay.pause", expecting: "pause.quit")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.fig")
+        let figCard = element("basket.fruit.fig")
+        for _ in 0..<3 where !figCard.isHittable { app.swipeUp() }
+        tap("basket.fruit.fig", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("50g-fig-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)
