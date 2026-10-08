@@ -32,6 +32,7 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.4.0 | `20261007.0414` | `f5fed97` | All four re-pinned: Strawberry v1.7.1, Crabapple v0.12.1, Olive v0.3.0, Mulberry v0.3.1 |
 | 0.5.0 | `20261007.2302` | `78f16f3` | + Pear v0.1.1 (DS), Crabapple v1.0.0; tour 6/6 on `78f16f3`; VALID |
 | 0.6.0 | `20261008.1414` | `1358635` | + Fig v0.1.1 (PS1), Pear v0.2.0; tour 7/7 on `1358635`; VALID |
+| 0.7.0 | `20261008.1720` | `8be5b1d` | Pear v1.0.0, Fig v1.0.0 (Fig states from 0.6.0 reset, cards kept); tour 7/7 on `8be5b1d`; VALID |
 
 - **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
   the version TestFlight shows. It is `0.5.0` today, which is already on TestFlight. **Bump it on
@@ -45,9 +46,9 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
   Override it with `BUILD_NUMBER`.
 - **"What to Test"** isn't set by the script. Enter it in App Store Connect › TestFlight once the
   build shows as VALID (it was entered by hand for 0.2.0).
-  **For the next build (the one with fig-ffi v0.2.0 or later), it must say:** Fig resume
-  points and save-state slots from 0.6.0 reset (the state format changed), and memory cards
-  (`.mcd`) are kept. Remove this note once that build's text is entered.
+  From 0.7.0 it can be set through the App Store Connect API.
+  When a core's state version changes, the text says which states reset and that
+  battery saves and memory cards are kept (0.7.0 did this for Fig).
 
 ## One-time setup (done; kept for a new machine or a new key)
 
@@ -168,12 +169,11 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (branch `batch-v1`: Pear and Fig v1.0.0).** Every core is at its latest tag.
-TestFlight 0.6.0 (build `20261008.1414`, from `1358635`) has pear-ffi v0.2.0 and fig-ffi v0.1.1.
-The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
+**Current pins (main; TestFlight 0.7.0, build `20261008.1720`, ships exactly these).** Every
+core is at its latest tag. The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
 golden unchanged. Pear states carry over (STATE_VERSION 2 in both; a v0.2.0 state loads in v1.0.0
 and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0.2.0 or later
-(version 2): the app cold-boots and keeps the card (FigTests), and What to Test says so.
+(version 2): the app cold-boots and keeps the card (FigTests), and 0.7.0's What to Test said so.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
@@ -181,8 +181,8 @@ and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0
 | `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
-| `pear-ffi` (pear) | v1.0.0 | `af9fb81` | v0.2.0 `0610ea7` (TestFlight 0.6.0); v0.1.1 `bdeb233` (0.5.0) |
-| `fig-ffi` (fig) | v1.0.0 | `2521759` | v0.2.0 `14f6a23` (never shipped); v0.1.1 `535fb12` (TestFlight 0.6.0) |
+| `pear-ffi` (pear) | v1.0.0 | `af9fb81` | v0.2.0 `0610ea7` (0.6.0); v0.1.1 `bdeb233` (0.5.0) |
+| `fig-ffi` (fig) | v1.0.0 | `2521759` | v0.2.0 `14f6a23` (never shipped); v0.1.1 `535fb12` (0.6.0) |
 
 
 ## Adding a core
