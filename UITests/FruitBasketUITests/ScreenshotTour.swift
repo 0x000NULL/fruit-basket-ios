@@ -239,6 +239,11 @@ final class ScreenshotTour: XCTestCase {
         launch(seed: true)
         libraryIsUp()
 
+        // The Library scrolled down to the Fig cover: covers pass behind a Paper strip under the
+        // status bar, not under the clock.
+        reveal(element("library.cover.fig-test-disc"))
+        settle(0.5)
+        shot("50-library-scrolled")
         tap("library.cover.fig-test-disc", expecting: "game.continue")
         settle(0.5)
         shot("50a-fig-game-sheet")

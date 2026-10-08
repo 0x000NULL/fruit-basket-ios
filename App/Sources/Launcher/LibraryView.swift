@@ -35,6 +35,11 @@ struct LibraryView: View {
             }
         }
         .background(Ink.bg)
+        // Paper behind the status bar, as on the Basket: scrolled covers don't run under the
+        // clock, and the grid still scrolls to the very top.
+        .overlay(alignment: .top) {
+            Ink.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
+        }
         .toolbar(.hidden, for: .navigationBar)
         // At accessibility text sizes the sheet opens at full height (its content scrolls).
         .fbSheet(
