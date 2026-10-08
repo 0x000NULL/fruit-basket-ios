@@ -244,6 +244,10 @@ final class ScreenshotTour: XCTestCase {
         tap("library.cover.fig-test-disc", expecting: "game.continue")
         settle(0.5)
         shot("50a-fig-game-sheet")
+        // testFigTour runs first in the full tour, on a just-erased simulator. Its first Play tap
+        // once landed while the sheet was still settling and did nothing (8c5b9fa, 2026-10-08).
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1.5)
         tap("game.continue", expecting: "play.pause")
         XCTAssertTrue(element("overlay.l2").waitForExistence(timeout: timeout), "L2 is on the overlay")
         XCTAssertTrue(element("overlay.r2").exists, "R2 is on the overlay")
