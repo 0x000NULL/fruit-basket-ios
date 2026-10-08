@@ -242,6 +242,20 @@ final class FigTests: XCTestCase {
         XCTAssertFalse(ps1.contains(.select))
         XCTAssertEqual(ControllerMapping.axes(pad), [32767, -32767, -32767, 0], "Y positive down")
 
+        // A pad with Home: Options is Select and Menu is Start (Home pauses).
+        var home = PadSnapshot()
+        home.hasHome = true
+        home.options = true
+        XCTAssertEqual(ControllerMapping.mask(home, ps1: true), .select)
+        home.options = false
+        home.menu = true
+        XCTAssertEqual(ControllerMapping.mask(home, ps1: true), .start)
+        // Without Home, Options stays Start (Menu pauses) and Select is on screen only.
+        var plain = PadSnapshot()
+        plain.options = true
+        XCTAssertEqual(ControllerMapping.mask(plain, ps1: true), .start)
+        XCTAssertEqual(ControllerMapping.mask(home, ps1: false), [], "Menu is never a button outside PS1")
+
         let other = ControllerMapping.mask(pad)
         XCTAssertTrue(other.isSuperset(of: [.right, .up, .select]), "other fruits keep the stick as a d-pad and L3 as Select")
         XCTAssertTrue(other.isDisjoint(with: [.l2, .r2, .l3, .r3]))

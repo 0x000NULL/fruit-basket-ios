@@ -646,7 +646,9 @@ files through FbFile read callbacks, so the app never loads a disc into memory.
     "Quest.cue: missing Quest (Track 2).bin".
   - A lone `.iso` or `.bin` gets its own folder.
   - A picked folder is copied whole, if it holds a playable disc set.
-  - A zip holding disc images is unpacked whole into a folder named after the zip. A single
+  - A zip holding disc images is unpacked whole into a folder named after the zip. A zip over
+    1.5 GB is refused with "unzip it in Files, then add the folder", since iOS unpacks
+    entries in memory. A single
     top-level folder inside it, unless it's a "Disc N", is lifted up.
   - Inside a folder or zip, a missing file skips that one game. For a multi-disc game, one
     missing disc skips the whole game.
@@ -685,8 +687,16 @@ files through FbFile read callbacks, so the app never loads a disc into memory.
     lit while `pad_analog` says the pad is in analog mode. The game can switch that itself, so
     the app polls it about five times a second.
   - Controllers: the sticks go to `set_axes` (Y positive down), not to the d-pad; the triggers
-    are L2/R2; the stick clicks are L3/R3 (bits 14/15). Options is Start, Menu is Pause, so
-    Select has no controller button. Rumble comes later.
+    are L2/R2; the stick clicks are L3/R3 (bits 14/15), never Select. Select matters on PS1
+    (Metal Gear Solid's codec is Select):
+    - a pad with a Home button: Options (Share / View / −) is **Select**, Menu (≡) is
+      **Start**, and Home is Pause (the app asks iOS not to take Home as a system gesture);
+    - a pad without Home: Options is Start and Menu is Pause, as for the other fruits, and
+      Select is the on-screen key (a tap brings the touch controls back).
+    - Android: `KEYCODE_BUTTON_SELECT` is Select, `KEYCODE_BUTTON_START` is Start, and its
+      existing pause binding stays.
+
+    Rumble comes later.
 - **Fast forward 2×**, best effort, in the portrait top bar, the landscape overlay and Pause.
   No rewind.
 - **Pause:** the portrait sheet stays 520 pt, or 600 pt for a multi-disc game (Swap disc… adds a

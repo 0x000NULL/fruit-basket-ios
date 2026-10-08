@@ -111,6 +111,12 @@ final class GameStore {
         for src in rest {
             do {
                 if src.pathExtension.lowercased() == "zip" {
+                    // Entries are unpacked in memory; refuse a zip that could get the app killed.
+                    let size = (try? src.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    if size > Self.maxZipBytes {
+                        result.skipped.append("\(src.lastPathComponent): too big to unpack here (over 1.5 GB). Unzip it in Files, then add the folder.")
+                        continue
+                    }
                     if try importDiscZip(src, into: &result) { continue }
                     if let name = try importZip(src) { result.imported.append(name) } else { result.skipped.append(src.lastPathComponent) }
                 } else if let fruit = Fruit.forExtension(src.pathExtension) {
@@ -150,6 +156,9 @@ final class GameStore {
         }
         rescan()
     }
+
+    /// The largest zip the importer unpacks (entries are extracted in memory).
+    static let maxZipBytes = 1_500_000_000
 
     private func uniqueDestination(for name: String, in folder: URL) -> URL {
         let base = (name as NSString).deletingPathExtension

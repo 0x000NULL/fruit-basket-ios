@@ -23,6 +23,9 @@ struct PadSnapshot: Equatable, Sendable {
     var leftTrigger = false
     var rightTrigger = false
     var rightStickClick = false
+    /// PS1 only: Menu (≡) as a button, and whether the pad has a Home button to pause with.
+    var menu = false
+    var hasHome = false
 
     init() {}
 
@@ -44,6 +47,8 @@ struct PadSnapshot: Equatable, Sendable {
         leftTrigger = pad.leftTrigger.isPressed
         rightTrigger = pad.rightTrigger.isPressed
         rightStickClick = pad.rightThumbstickButton?.isPressed ?? false
+        menu = pad.buttonMenu.isPressed
+        hasHome = pad.buttonHome != nil
     }
 }
 
@@ -53,7 +58,9 @@ struct PadSnapshot: Equatable, Sendable {
 /// (L3) → Select. Menu is Pause and is handled separately.
 ///
 /// PS1 (`ps1`, UI-SPEC §14): the sticks are sticks (`axes`), not a d-pad; the triggers are
-/// L2/R2 and the stick clicks L3/R3, so Select has no controller button.
+/// L2/R2 and the stick clicks L3/R3. On a pad with a Home button, Options (Share/View/−) is
+/// Select, Menu is Start and Home is Pause; without one, Options stays Start, Menu stays Pause
+/// and Select is on screen only.
 enum ControllerMapping {
     static let stickThreshold: Float = 0.5
 
@@ -71,7 +78,12 @@ enum ControllerMapping {
         if p.west { m.insert(.y) }
         if p.leftShoulder { m.insert(.l) }
         if p.rightShoulder { m.insert(.r) }
-        if p.options { m.insert(.start) }
+        if ps1, p.hasHome {
+            if p.options { m.insert(.select) }
+            if p.menu { m.insert(.start) }
+        } else if p.options {
+            m.insert(.start)
+        }
         if ps1 {
             if p.leftTrigger { m.insert(.l2) }
             if p.rightTrigger { m.insert(.r2) }
@@ -157,9 +169,16 @@ final class ControllerInput {
             if ps1 { publishAxes([0, 0, 0, 0]) }
             return
         }
+        // PS1 pauses with Home, so Menu can be Start; ask iOS to hand Home to the app.
+        if ps1, let home = gamepad.buttonHome { home.preferredSystemGestureState = .disabled }
         gamepad.valueChangedHandler = { [weak self] pad, element in
             guard let self else { return }
-            if element == pad.buttonMenu {
+            let homePauses = self.ps1 && pad.buttonHome != nil
+            if homePauses, let home = pad.buttonHome, element == home {
+                if home.isPressed { self.onMenu?() }
+                return
+            }
+            if !homePauses, element == pad.buttonMenu {
                 if pad.buttonMenu.isPressed { self.onMenu?() }
                 return
             }
