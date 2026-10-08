@@ -15,19 +15,26 @@ enum LauncherTab: String, CaseIterable, Identifiable {
 struct RootView: View {
     @Environment(GameLauncher.self) private var launcher
     @State private var tab: LauncherTab = .library
+    @State private var shelf = ShelfTracker()
+
+    /// The dark shelf is on screen: the selected tab shows a fruit library and no game is up
+    /// (play hides the status bar itself).
+    private var shelfShowing: Bool { shelf.tabs.contains(tab) && launcher.playing == nil }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
                 // Keep each tab alive (and its navigation stack) while switching.
-                LibraryTab().tabVisible(tab == .library)
-                BasketTab().tabVisible(tab == .basket)
-                SettingsTab().tabVisible(tab == .settings)
+                LibraryTab().tabVisible(tab == .library).environment(\.launcherTab, .library)
+                BasketTab().tabVisible(tab == .basket).environment(\.launcherTab, .basket)
+                SettingsTab().tabVisible(tab == .settings).environment(\.launcherTab, .settings)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             tabBar
         }
         .background(Ink.bg.ignoresSafeArea())
+        .environment(shelf)
+        .onChange(of: shelfShowing, initial: true) { _, light in ShelfStatusBar.set(light: light) }
         .fullScreenCover(item: Binding(get: { launcher.playing }, set: { if $0 == nil { launcher.quit() } })) { session in
             PlayScreen(session: session) { launcher.quit() }
                 .fruitBasketAppearance()

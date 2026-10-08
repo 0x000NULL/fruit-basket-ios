@@ -10,6 +10,8 @@ struct FruitLibraryView: View {
     @Environment(LibraryIndex.self) private var index
     @Environment(GameLauncher.self) private var launcher
     @Environment(\.dismiss) private var dismiss
+    @Environment(ShelfTracker.self) private var shelfTracker: ShelfTracker?
+    @Environment(\.launcherTab) private var launcherTab
     @State private var selected: Game?
     @State private var importing = false
     /// Olive-Library: All / Game Boy / Color (from header byte 0x143).
@@ -39,6 +41,10 @@ struct FruitLibraryView: View {
         }
         .background(Ink.shelf.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        // The shelf is always dark: RootView shows a light status bar while it's on screen
+        // (ShelfStatusBar; it was dark-on-dark in Paper, tour shots 40h/50g, 0.7.0).
+        .onAppear { shelfTracker?.shelfAppeared(in: launcherTab) }
+        .onDisappear { shelfTracker?.shelfDisappeared(in: launcherTab) }
         .gameImporter(isPresented: $importing)
     }
 

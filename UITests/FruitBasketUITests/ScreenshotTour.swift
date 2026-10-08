@@ -281,7 +281,17 @@ final class ScreenshotTour: XCTestCase {
         // The sixth card sits below the fold; tap reveals it.
         tap("basket.fruit.fig", expecting: "fruitLibrary.back")
         settle(0.5)
-        shot("50g-fig-library")
+        shot("50g-fig-library") // light status bar on the dark shelf
+        // The shelf stays open in the Basket tab while another tab shows: the status bar follows
+        // the tab on screen (ShelfStatusBar), not the shelf's onAppear.
+        tap("tab.settings", expecting: "settings.appearance")
+        settle(0.5)
+        shot("50h-settings-with-fig-shelf-open") // dark status bar on Paper
+        tap("tab.basket", expecting: "fruitLibrary.back")
+        settle(0.5)
+        tap("fruitLibrary.back", expecting: "basket.fruit.fig")
+        settle(0.5)
+        shot("50i-fig-basket-after-shelf") // dark status bar again on Paper
     }
 
     /// First run: no games yet.
