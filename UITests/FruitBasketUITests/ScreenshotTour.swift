@@ -194,16 +194,18 @@ final class ScreenshotTour: XCTestCase {
         shot("40c-pear-pause")
         let lid = element("pause.lid")
         XCTAssertTrue(waitForHittable(lid), "Pause › Close lid")
+        settle(0.5) // the sheet settles before the tap (the lid step flaked in two full runs)
         lid.tap()
-        XCTAssertTrue(poll(timeout) { lid.label == "Open lid" }, "the lid is shut")
+        waitForLabel(lid, "Open lid", "the lid is shut")
         tap("pause.resume", expecting: "play.pause")
         settle(1)
         shot("40d-pear-lid-shut")
         tap("play.pause", expecting: "pause.lid")
         let open = element("pause.lid")
         XCTAssertTrue(waitForHittable(open))
+        settle(0.5)
         open.tap()
-        XCTAssertTrue(poll(timeout) { open.label == "Close lid" }, "the lid is open again")
+        waitForLabel(open, "Close lid", "the lid is open again")
         tap("pause.resume", expecting: "play.pause")
         settle(1)
 
@@ -497,6 +499,21 @@ final class ScreenshotTour: XCTestCase {
         let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.3))
         let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.7))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    /// Waits (generously) for a toggle's label after a tap. A real bug still fails, with the
+    /// label actually shown and the hierarchy at that moment attached.
+    private func waitForLabel(_ target: XCUIElement, _ label: String, _ what: String,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: target)
+        guard XCTWaiter().wait(for: [expectation], timeout: 20) != .completed else { return }
+        let shown = target.exists ? "\"\(target.label)\"" : "(gone)"
+        let attachment = XCTAttachment(string: "expected \"\(label)\", shown \(shown)\n\n" + app.debugDescription)
+        attachment.name = "label: \(what)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        add(XCTAttachment(screenshot: app.screenshot()))
+        XCTFail("\(what): expected label \"\(label)\", shown \(shown) after 20 s", file: file, line: line)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
