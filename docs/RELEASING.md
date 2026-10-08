@@ -235,9 +235,12 @@ Work on a branch named after the fruit.
 - [ ] `PrivacyInfo.xcprivacy` still lists every required-reason API in use (UserDefaults
       CA92.1, file timestamps C617.1). Add any new ones (disk space, boot time, …).
 - [ ] No test ROMs or commercial ROMs in the app bundle (the script checks `TestROMs/`).
-- [ ] Screenshot tour green on main's head (FruitBasketScreenshots, all 5 tests, a freshly
-      erased simulator, nothing else building on the Mac). The shots are reviewed. Compare
-      them with the previous release's. See WORKING-NOTES for the tour's flake history.
+- [ ] Screenshot tour green on main's head (FruitBasketUITests/ScreenshotTour, all 7 tests, a
+      freshly erased simulator, nothing else building on the Mac). The shots are reviewed.
+      Compare them with the previous release's. See WORKING-NOTES for the tour's flake history.
+- [ ] **No pushes to fruit-basket-ios while the tour runs.** CI runs on the same Mac, so a push
+      starts a job mid-tour, and the timing waits fail (0.6.0's first pre-release tour went 4/7
+      that way). Hold commits locally until the Mac reports.
 - [ ] App icon: the placeholder basket mark until replaced.
 
 ## CI (when cloud signing is proven)
