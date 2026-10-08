@@ -286,6 +286,42 @@ final class FigTests: XCTestCase {
         launcher.quit()
     }
 
+    /// An `auto.state` from an older fig-ffi (0.6.0 shipped STATE_VERSION 1; v0.2.0 is 2) is
+    /// refused: the boot discards it, cold-boots the disc and keeps memory card 1. Old slot
+    /// states are refused the same way, and the session reports that, not a crash.
+    func testAnOlderStateVersionFallsBackToAColdBootWithTheCard() throws {
+        let store = GameStore(documents: folder("docs"))
+        let bundled = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fig-test-disc", withExtension: nil))
+        try FileManager.default.copyItem(at: bundled, to: store.gamesFolder(.fig).appending(path: "fig-test-disc"))
+        store.rescan()
+        let game = try XCTUnwrap(store.games.first { $0.fruit == .fig })
+        defer {
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.contains(game.relativePath) {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+
+        // A real state from this disc, relabelled as version 1 (bytes 4-7, after the magic "FIG" and a NUL).
+        let disc = try DiscSet.load(folder: game.url).get().discs[0]
+        let core = try FigCore(disc: DiscFiles(disc))
+        for _ in 0..<10 { try core.runFrame() }
+        var old = try core.saveState()
+        XCTAssertEqual(Array(old.prefix(4)), Array("FIG\0".utf8))
+        old.replaceSubrange(4..<8, with: [1, 0, 0, 0])
+        XCTAssertThrowsError(try core.loadState(old)) { XCTAssertEqual($0 as? CoreError, .state) }
+
+        let states = StateStore(documents: store.documents, fruit: .fig, romSHA1: "HELLO.EXE")
+        try states.writeAuto(old)
+        let card = Data((0..<131_072).map { UInt8(truncatingIfNeeded: $0 &* 29) })
+        try store.writeSave(card, for: game)
+
+        let booted = try GameSession.bootDisc(game: game, store: store)
+        XCTAssertFalse(booted.resumed, "the old state isn't used")
+        XCTAssertNil(states.readAuto(), "and it's discarded")
+        XCTAssertEqual(booted.core.readSRAM(), card, "card 1 survives")
+        XCTAssertNoThrow(try booted.core.runFrame())
+    }
+
     /// A disc game boots its current disc, keys the game on disc 1's id, restores card 1 from
     /// `<Title>.mcd`, and keeps its states under the disc's id.
     func testDiscGameBootsWithItsCardAndKeys() throws {

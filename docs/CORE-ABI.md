@@ -29,7 +29,7 @@ through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag f
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.2.0 `0610ea7` |
-| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v0.1.1 `535fb12` |
+| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v0.2.0 `14f6a23` |
 
 `fbcore.h` declares 138 functions (106 before Fig, 83 before Pear). The release pins changed no signatures or
 layouts.
@@ -631,3 +631,7 @@ Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README
   goldens unchanged (hello.exe and the test disc are NTSC).
 - Shipped v1.3 (2026-10-08, TestFlight 0.6.0 build 20261008.1414, from `1358635`): fig-ffi
   v0.1.1 and pear-ffi v0.2.0 alongside the four earlier cores.
+- fig-ffi v0.2.0 (2026-10-08, `14f6a23`, branch `fig-020`): no ABI change; `fbcore.h` and the
+  goldens unchanged. Its state format is version 2, so states saved by TestFlight 0.6.0 (version
+  1) are `FB_ERR_STATE`: `auto.state` is discarded and the disc cold-boots with memory card 1, and
+  old slots report "couldn't be loaded" (FigTests).

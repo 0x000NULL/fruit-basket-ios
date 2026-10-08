@@ -179,7 +179,7 @@ the tour yet, so the next TestFlight build needs one.
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 | `pear-ffi` (pear) | v0.2.0 | `0610ea7` | v0.1.1 `bdeb233` (TestFlight 0.5.0) |
-| `fig-ffi` (fig) | v0.1.1 | `535fb12` | v0.1.0 `8363b62` (PAL ran at half speed; never shipped) |
+| `fig-ffi` (fig) | v0.2.0 | `14f6a23` | v0.1.1 `535fb12` (TestFlight 0.6.0); v0.1.0 `8363b62` never shipped |
 
 
 ## Adding a core
