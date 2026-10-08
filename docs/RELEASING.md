@@ -94,11 +94,11 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 8. **Repository secrets** (`0x000NULL/fruit-basket-ios` › Settings › Secrets and variables ›
    Actions):
    - `FB_DEPS_TOKEN` **is set** and CI is green. It needs read access to `GBA_Emulator`,
-     `crabapple`, `olive`, `mulberry` and `pear`. It was first set on 2026-10-05, and on
+     `crabapple`, `olive`, `mulberry`, `pear` and `fig`. It was first set on 2026-10-05, and on
      2026-10-06 it was replaced with a new **classic** PAT, which reaches every repo of the
-     account, `pear` included. Still owed: swap it for a fine-grained PAT with only Contents:
-     read on those five repos.
-     `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those five repos, so a new
+     account, `pear` and `fig` included. Still owed: swap it for a fine-grained PAT with only
+     Contents: read on those six repos.
+     `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those six repos, so a new
      core repo needs adding there and to the token's scope.
    - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for `testflight.yml`, and
      must hold the **Admin** key. For the last one:
@@ -152,7 +152,7 @@ The cores tag their releases. On Windows:
 4. Run `scripts/gen-header.sh --check`. If the ABI changed, regenerate and commit `fbcore.h`.
 5. Run `cargo build -p fbcore --release --locked --target aarch64-apple-ios` (and `-ios-sim`),
    then `scripts/check-symbols.sh rust/target/<target>/release/libfbcore.a`. Expect every
-   header function (106 today, 83 before Pear) to be exported.
+   header function (138 with Fig, 106 before it, 83 before Pear) to be exported.
 6. Commit, push the branch, and wait for green CI.
 7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
    required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
@@ -178,6 +178,7 @@ the tour yet, so the next TestFlight build needs one.
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 | `pear-ffi` (pear) | v0.2.0 | `0610ea7` | v0.1.1 `bdeb233` (TestFlight 0.5.0) |
+| `fig-ffi` (fig) | v0.1.0 | `8363b62` | new, on branch `fig` (not on main or TestFlight yet) |
 
 
 ## Adding a core

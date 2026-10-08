@@ -1,4 +1,4 @@
-# Core ABI (v1.2)
+# Core ABI (v1.3)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
 `GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
@@ -16,7 +16,11 @@ Crabapple) don't change. See [v1.1 additions](#v11-additions).
 touch screen and a lid for Pear (Nintendo DS, `fb_pear_`). It is additive in the same way: the
 v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 
-**Linked today (main; TestFlight 0.5.0, build 20261007.2302, has the same pins except pear-ffi v0.1.1):**
+**v1.3** (agreed 2026-10-07 with Fig and Android) adds disc images read
+through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag for Fig
+(PlayStation, `fb_fig_`). Additive again. See [v1.3 additions](#v13-additions).
+
+**Linked today (branch `fig`; TestFlight 0.5.0, build 20261007.2302, has the same pins except pear-ffi v0.1.1 and no Fig):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -25,13 +29,14 @@ v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.2.0 `0610ea7` |
+| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v0.1.0 `8363b62` |
 
-`fbcore.h` declares 106 functions (83 before Pear). The release pins changed no signatures or
+`fbcore.h` declares 138 functions (106 before Fig, 83 before Pear). The release pins changed no signatures or
 layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -44,7 +49,9 @@ layouts.
   then a types-only run for the v1.1 shared types `FbDisplay`/`FbDisplayFlags` on the first v1.1
   crate present, olive-ffi else snes-ffi; then `fb_gb_*` and `fb_snes_*`; then a types-only run
   for the v1.2 shared types `FB_MAX_SCREENS`/`FbScreenRect`/`FbScreens` on the first v1.2 crate,
-  pear-ffi; then `fb_pear_*` and `fbcore_*`, with the shared types excluded) and stitches
+  pear-ffi; then `fb_pear_*`; then a types-only run for the v1.3 shared types
+  `FB_DISPLAY_ASPECT_4_3`/`FbPadKind`/`FbFile` on the first v1.3 crate, fig-ffi; then `fb_fig_*`
+  and `fbcore_*`, with the shared types excluded) and stitches
   `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
   stale.
@@ -54,7 +61,8 @@ layouts.
   cbindgen renames the variants to `FB_OK`, `FB_ERR_*`. fbcore const-asserts that every crate
   agrees (`assert_v1_types!`, `assert_v1_1_types!` for `FbDisplay` and `FbDisplayFlags` in
   the v1.1 and v1.2 crates, and `assert_v1_2_types!` for the sizes and field offsets of
-  `FbScreenRect` and `FbScreens`), so drift fails to compile.
+  `FbScreenRect` and `FbScreens`, and `assert_v1_3_types!` for the v1.3 types), so drift fails
+  to compile.
 - **Targets that must build:** `aarch64-apple-ios` and `aarch64-apple-ios-sim`. Each FFI crate's
   owner checks both on Windows with `cargo build --target ... -p <crate>`.
 - **No cross-crate LTO in fbcore** (`lto = false`). With LTO, Cargo builds the FFI crates as
@@ -481,6 +489,107 @@ fbcore adds (`rust/fbcore/tests/golden.rs`, mirrored in `CoreTests.swift`): the 
 FNV-1a 64 = `c3f6e2006a48abcd`** over the whole 256 × 384 frame, with the screens and facts
 above; and an 8 KiB save restoring before the size is known, while an odd size is refused.
 
+## v1.3 additions
+
+Agreed on 2026-10-07 between fruit-basket-ios, fruit-basket-android and Fig (PlayStation,
+No. 4, `fb_fig_`). Fig's copy, `docs/ffi-v1.3.md` in the fig repo
+(frozen 2026-10-07), is the full text; this section is the summary the apps work from. The
+Rust names and `repr(C)` layouts are binding, and any change is a new revision.
+
+### Compatibility rule
+
+Additive, as before: no v1.0, v1.1 or v1.2 signature, layout or meaning changes, and the other
+cores stay where they are. A v1.3 core implements all of v1.0 and v1.1, **none of v1.2** (one
+screen, no touch, no lid), plus the calls below, and its `abi_minor()` returns 3. The calls are
+named generically because Pomegranate (PS2) will need the same shapes.
+
+### What v1.0 and v1.1 mean for Fig
+
+| Call | Fig |
+|---|---|
+| `create` | a **PS-X EXE** in memory (homebrew, the golden), direct-booted, NTSC, with the drive empty. `bios` is ignored (HLE kernel); pass NULL/0. Anything else is `FB_ERR_ROM`. Discs use `create_disc` |
+| `FbInfo` | 320 × 240 (PAL 288), NTSC `fps_num 645120`, `fps_den 10783` (≈59.8275 Hz; PAL 1411200/28103), 48000 Hz, **2 ports** |
+| `FbDisplay` | base 320 × 240 (PAL 320 × 288), max 640 × 512, `tv_par` 1/1, flags `FB_DISPLAY_VARIABLE_SIZE \| FB_DISPLAY_ASPECT_4_3` |
+| `frame_size` | 256, 320, 368, 512 or 640 wide; the display range's lines high, doubled in 480-line interlace; 1..512 |
+| input mask | ports 0 and 1; bits 0-11 by **position** (A = Circle east, B = Cross south, X = Triangle north, Y = Square west, L/R = L1/R1), plus bits 12-16 |
+| `audio_read` | 48 kHz stereo, paced by emulated cycles |
+| `sram_*` | memory card 1: always 131072 bytes, in from create |
+| `state_*` | Fig's own format (`FIG`, version, the disc's identity, the machine), about 3.3 MB. **No disc and no card contents.** Another game's, disc's or version's state, or garbage, is `FB_ERR_STATE` |
+
+The region comes from the disc at `create_disc` and never changes; `set_disc` to a disc of the
+other region is `FB_ERR_ROM`.
+
+### Additions
+
+```c
+// In FbDisplay.flags: every frame fills a 4:3 picture, whatever its size. A constant, not an
+// FbDisplayFlags variant (that enum comes from the first v1.1 crate).
+#define FB_DISPLAY_ASPECT_4_3 (1u << 1)
+
+// Input bits 12 L2, 13 R2, 14 L3, 15 R3, 16 Analog (the DualShock's mode button).
+
+typedef enum FbPadKind { FB_PAD_NONE = 0, FB_PAD_DIGITAL = 1, FB_PAD_DUALSHOCK = 2 } FbPadKind;
+void     fb_fig_set_pad(FbCore*, uint32_t port, uint32_t kind);   // default: port 0 DualShock (digital), port 1 none
+void     fb_fig_set_axes(FbCore*, uint32_t port, const int16_t* axes, uint32_t count); // LX, LY, RX, RY; Y positive down
+bool     fb_fig_pad_analog(const FbCore*, uint32_t port);          // the analog LED; the game can switch it
+void     fb_fig_rumble(const FbCore*, uint32_t port, uint8_t out[2]); // small 0/255, large 0-255
+
+typedef struct FbFile {
+    const char* name;   // the file name as a cue's FILE line names it, no directories
+    uint64_t    size;
+    void*       ctx;
+    int64_t   (*read)(void* ctx, uint64_t offset, uint8_t* buf, size_t len); // pure; len, less at EOF, <0 on error
+} FbFile;               // 32 bytes on 64-bit
+FbCore*  fb_fig_create_disc(const FbFile* files, size_t count, FbStatus* out);
+FbStatus fb_fig_set_disc(FbCore*, const FbFile* files, size_t count); // count 0 opens the lid
+size_t   fb_fig_disc_id(const FbCore*, char* out, size_t cap);        // snprintf style; "" for an EXE
+
+size_t   fb_fig_card_size(const FbCore*, uint32_t slot);   // slot 0 is sram_*
+size_t   fb_fig_card_read(const FbCore*, uint32_t slot, uint8_t* out, size_t cap);
+FbStatus fb_fig_card_write(FbCore*, uint32_t slot, const uint8_t* data, size_t len); // exactly 131072
+bool     fb_fig_card_dirty(const FbCore*, uint32_t slot);
+void     fb_fig_card_insert(FbCore*, uint32_t slot, bool inserted); // default: 0 in, 1 out
+```
+
+**Shared types.** `FbFile` (fields in that order, `read: Option<unsafe extern "C" fn(...)>`),
+`FbPadKind` and `FB_DISPLAY_ASPECT_4_3: u32 = 2` are defined in each v1.3 crate under these
+names. `gen-header.sh` takes them from the first v1.3 crate (`v13-types.toml`, which renames
+the variants `FB_PAD_*`), and fbcore's `assert_v1_3_types!` checks the constant, the enum's size
+and values, and `FbFile`'s size, field offsets and `read` type.
+
+### Rules
+
+- **The 4:3 flag wins** over v1.1's size heuristics: the app draws every frame into the 4:3
+  rectangle of the base size and never halves a frame it judges hi-res. "Integer · N×" is N
+  times the base height ([UI-SPEC](UI-SPEC.md) §14).
+- **Files and callbacks.** The array and names live only for the call; `ctx` and `read` stay
+  valid until destroy or a `set_disc` that replaces the disc returns. Reads come only from
+  inside a `fb_fig_` call, on its thread. On `FB_ERR_ROM` the core keeps nothing from that
+  call. A read error is a disc error to the game, never a crash. The iOS app serves `read` with
+  `pread` on an fd per file (`DiscFiles`).
+- **Swapping.** With the lid closed, `set_disc` holds it open for 60 emulated frames, then
+  closes it on the new disc. A swap made from Pause completes after resume. A refused disc
+  changes nothing.
+- **Cards** take exactly 131072 bytes at any time. Before the first frame that's the boot
+  restore; after it, a card swap.
+- **States hold the machine only.** `state_load` keeps the disc and the cards. A state loads
+  only with its own disc in, so apps keep states per `disc_id`. A card that differs from the one
+  the state was made with is flagged as new to the game, never rolled back.
+- **Host inputs** (pad kinds, axes, buttons, card insertion) survive `reset` and `state_load`,
+  as v1.2 rule (d).
+
+### Tests
+
+fig-ffi ships `fig-ffi/tests/abi.rs` (the list is in Fig's doc). fbcore adds
+(`rust/fbcore/tests/golden.rs`, mirrored in `CoreTests.swift`):
+- **`fig-hello.exe` (Fig's MIT `hello.exe`) after 60 frames with no input: FNV-1a 64 =
+  `be9af558b854715b`**, with the facts above;
+- **the test disc** (`fig-test-disc.cue` and two bins, MPL-2.0/MIT, NOTICE beside it) through
+  `create_disc` and a read callback, to the same frame, with `disc_id` "HELLO.EXE";
+- the audio pace and the state round trip.
+
+Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README.md`.
+
 ## Changes
 
 - v1 (2026-10-04): first version.
@@ -512,3 +621,8 @@ above; and an 8 KiB save restoring before the size is known, while an odd size i
   v0.1.1 alongside the four earlier cores (nes-ffi now v1.0.0).
 - pear-ffi v0.2.0 (2026-10-07, `0610ea7`): `create` validates the header (4096 zero bytes are
   now `FB_ERR_ROM`). No ABI change; `fbcore.h` and the golden unchanged.
+- **v1.3** (2026-10-07, agreed with Fig and Android; additive):
+  `FB_DISPLAY_ASPECT_4_3`, input bits 12-16, `FbPadKind`, `set_pad`, `set_axes`, `pad_analog`,
+  `rumble`, `FbFile`, `create_disc`, `set_disc`, `disc_id`, `card_size`/`read`/`write`/`dirty`/
+  `insert`; `abi_minor()` returns 3; states without disc or cards. First core: fig-ffi v0.1.0
+  (`8363b62`), on branch `fig`; `fbcore.h` has 138 functions.

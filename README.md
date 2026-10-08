@@ -1,8 +1,9 @@
 # Fruit Basket for iOS
 
-One iOS app with five Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
-**Crabapple** (NES / Famicom, No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game
-Boy / Game Boy Color, No. 9) and **Pear** (Nintendo DS, No. 10). The Rust cores are linked in-process behind a C ABI; the app is
+One iOS app with six Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
+**Fig** (PlayStation, No. 4, on branch `fig` until it lands), **Crabapple** (NES / Famicom,
+No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game Boy / Game Boy Color, No. 9) and
+**Pear** (Nintendo DS, No. 10). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
 **Status (2026-10-07):** on TestFlight as **0.5.0, build 20261007.2302** (App Store name "Fruit
@@ -36,6 +37,10 @@ the git history for the earlier milestones.
     enhancement chip. Battery saves are `.srm`.
   - **Pear:** both DS screens, stacked in portrait and Top large or Side by side in landscape.
     The bottom screen takes the stylus (a touch no control claims). Pause can close the lid.
+  - **Fig:** a PS1 game is a folder (a cue and its bins, or "Disc N" subfolders, or an `.m3u`),
+    read from its files, never loaded into memory. Every picture fills 4:3. The overlay has
+    L2/R2 and an Analog key; controller sticks are sticks. Multi-disc games swap discs from
+    Pause. Memory card 1 is `<Title>.mcd` beside the folder.
 - **Pause:**
   - Four save-state slots with thumbnails, and a Saved toast with Undo.
   - Integer/Fill, controls, Quit.
@@ -63,7 +68,7 @@ docs/               plan, ABI, UI spec, releasing, Mac setup, review notes, work
 ```
 
 The emulator cores live in their own private repos, `GBA_Emulator` (gba-ffi), `crabapple`
-(nes-ffi), `olive` (olive-ffi), `mulberry` (snes-ffi) and `pear` (pear-ffi). They're pinned by git rev, each at a release
+(nes-ffi), `olive` (olive-ffi), `mulberry` (snes-ffi), `pear` (pear-ffi) and `fig` (fig-ffi). They're pinned by git rev, each at a release
 tag's commit, in `rust/fbcore/Cargo.toml`.
 
 ## Build and test (macOS with Xcode only)
@@ -77,10 +82,10 @@ MetalToolchain`), Rust stable with `aarch64-apple-ios` and `aarch64-apple-ios-si
     xcodebuild test -project FruitBasket.xcodeproj -scheme FruitBasket \
       -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 
-- **FruitBasket** scheme: 104 unit tests, including golden framebuffer hashes for every core
+- **FruitBasket** scheme: 122 unit tests, including golden framebuffer hashes for every core
   (they match the Rust goldens in `rust/fbcore/tests/golden.rs`).
-- **FruitBasketScreenshots** scheme: the 6-test UI tour (first run, largest text, the full flow,
-  and the Olive, Mulberry and Pear tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
+- **FruitBasketScreenshots** scheme: the 7-test UI tour (first run, largest text, the full flow,
+  and the Olive, Mulberry, Pear and Fig tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
   writes the named PNGs. Run it on a freshly erased simulator with nothing else building; see
   the flake history in [docs/WORKING-NOTES.md](docs/WORKING-NOTES.md).
 - Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (14 tests, seven goldens).
@@ -106,9 +111,9 @@ Releases are cut and approved on the Mac. See
 ## Docs
 
 - [docs/CORE-ABI.md](docs/CORE-ABI.md): the C ABI every core implements (v1.0, plus v1.1 for Olive
-  and Mulberry and v1.2 for Pear)
+  and Mulberry, v1.2 for Pear and v1.3 for Fig)
 - [docs/UI-SPEC.md](docs/UI-SPEC.md): the screens; §10 lists what differs in the shipped build,
-  §11 is Olive, §12 is Mulberry and §13 is Pear
+  §11 is Olive, §12 is Mulberry, §13 is Pear and §14 is Fig
 - [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup, cutting a build, re-pinning or adding a core
 - [docs/APP-REVIEW.md](docs/APP-REVIEW.md): App Review notes and privacy answers (draft)
 - [test-roms/README.md](test-roms/README.md): test ROM sources and licences

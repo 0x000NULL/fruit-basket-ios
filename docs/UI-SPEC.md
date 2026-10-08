@@ -621,3 +621,76 @@ screen is. The app places the two screens itself; the core never changes its fra
   thumbnails are 2:3, both screens as the frame stacks them.
 - **Library:** No. 10, "DS". The Pear still-growing tile is gone from the Basket. The Basket
   card and the 16 px sprite come from Pear's branding (`docs/branding` in the pear repo).
+
+## 14. Fig (PlayStation)
+
+There is no phone mock for Fig; this section is the spec, and the Android app follows it too.
+The core is CORE-ABI v1.3 (`fb_fig_*`, [CORE-ABI.md](CORE-ABI.md#v13-additions)). It reads a disc from its
+files through FbFile read callbacks, so the app never loads a disc into memory.
+
+- **Games are folders.** A PS1 game is `Fig/games/<Title>/`. The folder's name is the title.
+  It holds one of:
+  - a `.cue` and the files its `FILE` lines name (matched without case);
+  - a single `.iso` or `.bin`;
+  - **multi-disc:** subfolders named "Disc N" (any name with "disc" and a number, sorted by
+    the number), each holding one disc as above;
+  - an `.m3u` playlist in the folder, which wins over everything else. Its lines name the
+    discs' cue or image files, relative to the folder.
+
+  A folder with a missing file, or two images and no cue, isn't listed. A loose `.exe` (a PS-X
+  EXE, homebrew) in `Fig/games/` is a game too. Loose `.cue`/`.bin`/`.iso` files at the top of
+  `Fig/games/` aren't listed; the importer wraps them.
+- **Import:**
+  - Picked `.cue` files take the picked files their `FILE` lines name into a new folder named
+    after the cue. A cue missing one of its files is skipped whole, and the result names it:
+    "Quest.cue: missing Quest (Track 2).bin".
+  - A lone `.iso` or `.bin` gets its own folder.
+  - A picked folder is copied whole, if it holds a playable disc set.
+  - A zip holding disc images is unpacked whole into a folder named after the zip. A single
+    top-level folder inside it, unless it's a "Disc N", is lifted up.
+  - Inside a folder or zip, a missing file skips that one game. For a multi-disc game, one
+    missing disc skips the whole game.
+  - Files the app already owns (Documents, Inbox) are moved, not copied. A clashing folder name
+    gets " 2", " 3"...
+- **Keys:**
+  - The game key (cover, play time) is **disc 1's `disc_id`**: SYSTEM.CNF's boot file, such as
+    "SCUS_941.63". For an `.exe` it's the file's SHA-1.
+  - State slots and `auto.state` are kept **per disc**, under the inserted disc's `disc_id`.
+    A state holds no disc, so it only loads with its own disc in.
+  - A disc without SYSTEM.CNF (`disc_id` "") is keyed "<Title>.disc<N>".
+  - The current disc is remembered per game (by its relative path), and the game boots on it.
+- **Memory cards:** card 1 is `Fig/games/<Title>.mcd`, beside the folder: the raw 128 KiB image
+  other PS1 emulators use, shared by every disc of the game. It's restored at boot and written
+  when the game changes it, and on Pause, Quit and backgrounding, like a battery save. Card 2
+  isn't exposed; the name `<Title>.2.mcd` is reserved for it.
+- **Swap disc…:** a Pause action for multi-disc games only. It lists the discs, the inserted
+  one marked and disabled. Picking one calls `set_disc`: the core holds the lid open for 60
+  frames and closes it on the new disc, so play carries on while it swaps. The states and slots
+  switch to the new disc's, and a notice says "Disc 2 inserted". A disc the core refuses
+  leaves the old one in, with a notice.
+- **Picture:** `FB_DISPLAY_ASPECT_4_3` wins over the frame's size. Every frame (256–640 wide,
+  interlaced up to 512 lines) fills the same rectangle: the base size (320×240, PAL 320×288)
+  stretched to 4:3, at integer scale on the base height, nearest-neighbour. There's no Aspect
+  row. On an iPhone 15 that's **3×** in portrait (960×720 px; 4× would be wider than the
+  screen) and **4×** in landscape between the controls. Covers and state thumbnails are 4:3.
+- **Controls** (DualShock; the face buttons by position, as CORE-ABI v1.3 maps them):
+  - Portrait: L2 (112×40) over L1 (112×44) at left, R2 over R1 at right; the 156 pt d-pad at
+    left 20; the four faces at 60 pt in a 184 pt diamond at right 16 (△ north = bit X, ○ east =
+    A, ✕ south = B, □ west = Y); Select, **Analog** and Start (72×36 each) centred below.
+  - Landscape: Pause + FF top left; L2 over L1 and R2 over R1 (120×40) below the top edge; the
+    132 pt d-pad and the face diamond (148 pt, 48 pt faces) at the sides; Select bottom left,
+    Analog + Start bottom right. Everything is inside the symmetric inset and at most 148 pt in
+    from it.
+  - **Analog** is the DualShock's mode button (bit 16), pressed while held. The key stays
+    lit while `pad_analog` says the pad is in analog mode. The game can switch that itself, so
+    the app polls it about five times a second.
+  - Controllers: the sticks go to `set_axes` (Y positive down), not to the d-pad; the triggers
+    are L2/R2; the stick clicks are L3/R3 (bits 14/15). Options is Start, Menu is Pause, so
+    Select has no controller button. Rumble comes later.
+- **Fast forward 2×**, best effort, in the portrait top bar, the landscape overlay and Pause.
+  No rewind.
+- **Pause:** the portrait sheet stays 520 pt, or 600 pt for a multi-disc game (Swap disc… adds a
+  third row of actions). The footer says "`.mcd` written".
+- **Library:** No. 4, "PS1". The Fig still-growing tile is gone from the Basket. The Basket
+  card is fig's 256 px icon. The 16 px sprite is fig's 16 px favicon, for Paper and Night alike:
+  fig's branding has no sprite or night favicon at 16 px yet.
