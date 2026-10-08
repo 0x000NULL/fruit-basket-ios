@@ -168,12 +168,12 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (main, after the Pear v0.2.0 re-pin).** Every core is at its latest tag.
-TestFlight 0.5.0 (build `20261007.2302`, tour 6/6 on `78f16f3`) ships the same pins except
-pear-ffi v0.1.1. The v0.2.0 re-pin moved only pear's three packages and left `fbcore.h` and the
-golden unchanged; the garbage tests went back to 4096 zero bytes (pear now validates the
-header) and `test-roms/nds/NOTICE` is pear's own `tests/roms/NOTICE`. It hasn't been through
-the tour yet, so the next TestFlight build needs one.
+**Current pins (branch `batch-v1`: Pear and Fig v1.0.0).** Every core is at its latest tag.
+TestFlight 0.6.0 (build `20261008.1414`, from `1358635`) has pear-ffi v0.2.0 and fig-ffi v0.1.1.
+The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
+golden unchanged. Pear states carry over (STATE_VERSION 2 in both; a v0.2.0 state loads in v1.0.0
+and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0.2.0 or later
+(version 2): the app cold-boots and keeps the card (FigTests), and What to Test says so.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
@@ -181,8 +181,8 @@ the tour yet, so the next TestFlight build needs one.
 | `nes-ffi` (crabapple) | v1.0.0 | `a1e3fab` | v0.12.1 `489e702` (0.12.0 `6f71cbb` before) |
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
-| `pear-ffi` (pear) | v0.2.0 | `0610ea7` | v0.1.1 `bdeb233` (TestFlight 0.5.0) |
-| `fig-ffi` (fig) | v0.2.0 | `14f6a23` | v0.1.1 `535fb12` (TestFlight 0.6.0); v0.1.0 `8363b62` never shipped |
+| `pear-ffi` (pear) | v1.0.0 | `af9fb81` | v0.2.0 `0610ea7` (TestFlight 0.6.0); v0.1.1 `bdeb233` (0.5.0) |
+| `fig-ffi` (fig) | v1.0.0 | `2521759` | v0.2.0 `14f6a23` (never shipped); v0.1.1 `535fb12` (TestFlight 0.6.0) |
 
 
 ## Adding a core

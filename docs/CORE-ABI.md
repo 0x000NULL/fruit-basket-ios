@@ -20,7 +20,7 @@ v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag for Fig
 (PlayStation, `fb_fig_`). Additive again. See [v1.3 additions](#v13-additions).
 
-**Linked today (main; TestFlight 0.6.0, build 20261008.1414, ships exactly these):**
+**Linked today (branch `batch-v1`; TestFlight 0.6.0, build 20261008.1414, has pear-ffi v0.2.0 and fig-ffi v0.1.1):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -28,8 +28,8 @@ through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag f
 | Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | v1.0.0 `a1e3fab` |
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
-| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v0.2.0 `0610ea7` |
-| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v0.2.0 `14f6a23` |
+| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `af9fb81` |
+| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.0 `2521759` |
 
 `fbcore.h` declares 138 functions (106 before Fig, 83 before Pear). The release pins changed no signatures or
 layouts.
@@ -635,3 +635,6 @@ Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README
   goldens unchanged. Its state format is version 2, so states saved by TestFlight 0.6.0 (version
   1) are `FB_ERR_STATE`: `auto.state` is discarded and the disc cold-boots with memory card 1, and
   old slots report "couldn't be loaded" (FigTests).
+- pear-ffi v1.0.0 (`af9fb81`) and fig-ffi v1.0.0 (`2521759`), 2026-10-08, branch `batch-v1`:
+  no ABI change; `fbcore.h` and every golden unchanged. Both keep state version 2, so Pear
+  states from 0.6.0 carry over.
