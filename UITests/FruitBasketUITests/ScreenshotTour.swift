@@ -224,9 +224,7 @@ final class ScreenshotTour: XCTestCase {
         quitToLibrary()
 
         tap("tab.basket", expecting: "basket.fruit.pear")
-        // The fifth card can sit below the fold.
-        let pearCard = element("basket.fruit.pear")
-        for _ in 0..<3 where !pearCard.isHittable { app.swipeUp() }
+        // The fifth card can sit below the fold; tap reveals it.
         tap("basket.fruit.pear", expecting: "fruitLibrary.back")
         settle(0.5)
         shot("40h-pear-library")
@@ -239,8 +237,6 @@ final class ScreenshotTour: XCTestCase {
         launch(seed: true)
         libraryIsUp()
 
-        let cover = element("library.cover.fig-test-disc")
-        for _ in 0..<4 where !cover.isHittable { app.swipeUp() }
         tap("library.cover.fig-test-disc", expecting: "game.continue")
         settle(0.5)
         shot("50a-fig-game-sheet")
@@ -280,8 +276,7 @@ final class ScreenshotTour: XCTestCase {
         settle(1)
 
         tap("tab.basket", expecting: "basket.fruit.fig")
-        let figCard = element("basket.fruit.fig")
-        for _ in 0..<3 where !figCard.isHittable { app.swipeUp() }
+        // The sixth card sits below the fold; tap reveals it.
         tap("basket.fruit.fig", expecting: "fruitLibrary.back")
         settle(0.5)
         shot("50g-fig-library")
@@ -405,7 +400,7 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ identifier: String, expecting next: String, retry: Bool = true,
                      file: StaticString = #filePath, line: UInt = #line) {
         let target = element(identifier)
-        if identifier.hasPrefix("library.cover.") { reveal(target) }
+        if identifier.hasPrefix("library.cover.") || identifier.hasPrefix("basket.fruit.") { reveal(target) }
         if !waitForHittable(target) {
             // Record the state at the moment of failure; the hierarchy XCTest attaches later is
             // taken after teardown has turned the device back to portrait.
@@ -480,16 +475,28 @@ final class ScreenshotTour: XCTestCase {
     /// Scrolls the Library until `target` is hittable. Its cover grid is lazy, so a cover below
     /// the fold doesn't exist until scrolled to, and the grid keeps its scroll position across
     /// visits, so the target may also be above.
+    /// Scrolls a Library cover or a Basket card into view. Uses held drags, not `swipeUp()`: a
+    /// swipe is a fling from the app's centre, and twice (2026-10-08) six of them in a row left a
+    /// cover or card below the fold (frame y 942 or 993 in an 874 pt window).
     private func reveal(_ target: XCUIElement) {
         if poll(1, { target.exists && target.isHittable }) { return }
-        for _ in 0..<6 where !target.isHittable {
-            app.swipeUp()
-            _ = poll(0.5) { target.exists && target.isHittable }
+        for _ in 0..<8 where !(target.exists && target.isHittable) {
+            drag(up: true)
+            _ = poll(1) { target.exists && target.isHittable }
         }
-        for _ in 0..<10 where !target.isHittable {
-            app.swipeDown()
-            _ = poll(0.5) { target.exists && target.isHittable }
+        for _ in 0..<12 where !(target.exists && target.isHittable) {
+            drag(up: false)
+            _ = poll(1) { target.exists && target.isHittable }
         }
+    }
+
+    /// One controlled scroll: press at 70% of the window's height, drag slowly to 30% (or back),
+    /// and hold, so the list stops where the finger does instead of flinging.
+    private func drag(up: Bool) {
+        let window = app.windows.firstMatch
+        let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.3))
+        let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.3 : 0.7))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
