@@ -65,6 +65,11 @@ struct BasketView: View {
             .padding(Spacing.s16)
         }
         .background(Ink.bg)
+        // Paper behind the status bar, so scrolled cards don't run under the clock. A backing,
+        // not an inset: the list still scrolls to the very top (tour shot 50i).
+        .overlay(alignment: .top) {
+            Ink.bg.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false)
+        }
         .toolbar(.hidden, for: .navigationBar)
     }
 
