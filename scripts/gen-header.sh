@@ -15,6 +15,9 @@
 #   <first v1.2 core>  v1.2 shared types (FB_MAX_SCREENS, FbScreenRect, FbScreens), types only
 #                      (v12-types.toml)
 #   pear-ffi           fb_pear_*
+#   <first v1.3 core>  v1.3 shared types (FB_DISPLAY_ASPECT_4_3, FbPadKind, FbFile), types only
+#                      (v13-types.toml)
+#   fig-ffi            fb_fig_*
 #   fbcore             fbcore_*
 # Shared types are excluded from every other fragment; fbcore const-asserts that all crates agree.
 # The crate sources are found through `cargo metadata` (git checkouts of the pinned revs).
@@ -105,6 +108,22 @@ for v12 in pear-ffi; do
 done
 
 [[ -z "$(crate_dir pear-ffi)" ]] || add_section pear-ffi "$cfg/pear.toml" "Pear (Nintendo DS), from pear-ffi" "$work/pear.h"
+
+# v1.3 shared types from the first v1.3 core present.
+for v13 in fig-ffi; do
+    if [[ -n "$(crate_dir "$v13")" ]]; then
+        add_section "$v13" "$cfg/v13-types.toml" "v1.3 shared types, from $v13" "$work/v13.h"
+        prefix_fb FbPadKind "$work/v13.h"
+        for v in FB_PAD_NONE FB_PAD_DIGITAL FB_PAD_DUALSHOCK; do
+            grep -q "^  $v = " "$work/v13.h" || { echo "fbcore.h: FbPadKind has no $v" >&2; exit 1; }
+        done
+        grep -q "^#define FB_DISPLAY_ASPECT_4_3 " "$work/v13.h" || { echo "fbcore.h: FB_DISPLAY_ASPECT_4_3 missing" >&2; exit 1; }
+        grep -q "^typedef struct FbFile {" "$work/v13.h" || { echo "fbcore.h: FbFile missing" >&2; exit 1; }
+        break
+    fi
+done
+
+[[ -z "$(crate_dir fig-ffi)" ]] || add_section fig-ffi "$cfg/fig.toml" "Fig (PlayStation), from fig-ffi" "$work/fig.h"
 add_section fbcore "$cfg/fbcore.toml" "build info, from fbcore" "$work/fbcore.h"
 
 {

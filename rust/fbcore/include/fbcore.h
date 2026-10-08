@@ -574,6 +574,221 @@ FbStatus fb_pear_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_pear_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- v1.3 shared types, from fig-ffi ---- */
+
+/**
+ * v1.3. In `FbDisplay.flags`: every frame fills a 4:3 picture, whatever its size.
+ */
+#define FB_DISPLAY_ASPECT_4_3 2
+
+/**
+ * v1.3: what is plugged into a port.
+ */
+typedef enum FbPadKind {
+  /**
+   * Nothing plugged in.
+   */
+  FB_PAD_NONE = 0,
+  /**
+   * SCPH-1080: ID 41h.
+   */
+  FB_PAD_DIGITAL = 1,
+  /**
+   * SCPH-1200: digital (41h) or analog (73h).
+   */
+  FB_PAD_DUALSHOCK = 2,
+} FbPadKind;
+
+/**
+ * v1.3 `FbFile`: one file of a disc image, read through the app's callback.
+ */
+typedef struct FbFile {
+  /**
+   * UTF-8 file name without directories, as a cue's FILE line names it.
+   */
+  const char *name;
+  /**
+   * Bytes.
+   */
+  uint64_t size;
+  /**
+   * The app's handle.
+   */
+  void *ctx;
+  /**
+   * Reads `len` bytes at `offset` into `buf`; returns the bytes read (fewer only at the end
+   * of the file), or a negative value on an I/O error.
+   */
+  int64_t (*read)(void*, uint64_t, uint8_t*, size_t);
+} FbFile;
+
+/* ---- Fig (PlayStation), from fig-ffi ---- */
+
+uint32_t fb_fig_abi_version(void);
+
+/**
+ * v1.1+: 3.
+ */
+uint32_t fb_fig_abi_minor(void);
+
+/**
+ * Create a core from a PS-X EXE in memory, direct-booted, NTSC, with the drive empty. `bios` is
+ * ignored (HLE kernel only, never a BIOS); anything that is not a PS-X EXE is `FB_ERR_ROM`.
+ */
+FbCore *fb_fig_create(const uint8_t *rom,
+                      size_t rom_len,
+                      const uint8_t *_bios,
+                      size_t _bios_len,
+                      FbStatus *out);
+
+/**
+ * v1.3. Create a core from a disc's files (a cue and every file it names, or one lone .iso or
+ * .bin) and direct-boot it. The region is the disc's, fixed for the core's lifetime.
+ */
+FbCore *fb_fig_create_disc(const FbFile *files, size_t count, FbStatus *out);
+
+void fb_fig_destroy(FbCore *core);
+
+/**
+ * 320 x 240 (PAL 288), NTSC 645120/10783 fps (PAL 1411200/28103), 48 kHz, two ports.
+ */
+FbInfo fb_fig_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base 320 x 240 (PAL 288), max 640 x 512, pixel aspect 1/1, variable size and
+ * always 4:3 (`FB_DISPLAY_ASPECT_4_3`).
+ */
+FbDisplay fb_fig_display(const FbCore *core);
+
+/**
+ * v1.1. The frame `fb_fig_framebuffer` holds now; a NULL or poisoned core writes 0 x 0. NULL
+ * pointers are skipped.
+ */
+void fb_fig_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power cycle: the inserted disc (or the EXE) boots again. The cards keep their contents and
+ * insertion; buttons, pads and axes stay as the app last set them.
+ */
+FbStatus fb_fig_reset(FbCore *core);
+
+FbStatus fb_fig_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, `frame_size` pixels, row stride width * 4. The pointer is the same for
+ * the core's lifetime (a 640 x 512 buffer).
+ */
+const uint8_t *fb_fig_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R (silence until the SPU).
+ */
+size_t fb_fig_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Ports 0 and 1: bits 0-11 by position (A Circle, B Cross, Select, Start, Right, Left, Up,
+ * Down, R1, L1, X Triangle, Y Square), 12-15 L2 R2 L3 R3, 16 the DualShock's Analog button
+ * (a press toggles its mode). A host input: kept across reset and state load.
+ */
+void fb_fig_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * v1.3. What is plugged into a port (`FbPadKind`); other values are ignored. Defaults: port 0
+ * a DualShock in digital mode, port 1 nothing. A new pad starts in digital mode. A host input.
+ */
+void fb_fig_set_pad(FbCore *core, uint32_t port, uint32_t kind);
+
+/**
+ * v1.3. `count` axes for a port: left X, left Y, right X, right Y (Fig reads 4); -32768..32767,
+ * 0 = centre, Y positive down. Values past `count` are left as they were. A host input.
+ */
+void fb_fig_set_axes(FbCore *core, uint32_t port, const int16_t *axes, uint32_t count);
+
+/**
+ * v1.3. True while the pad's analog LED is lit: the Analog button (mask bit 16) unless the game
+ * locked it, or the game's own choice (config command 44h).
+ */
+bool fb_fig_pad_analog(const FbCore *core, uint32_t port);
+
+/**
+ * v1.3. The DualShock's motors after the last frame: [small 0/255, large 0-255]; zero for other
+ * pads and until the game turns them on.
+ */
+void fb_fig_rumble(const FbCore *core, uint32_t port, uint8_t *out);
+
+/**
+ * v1.3. Swaps the disc: count 0 opens the lid and leaves the drive empty; with files the core
+ * inserts that disc and closes the lid (holding it open 60 frames first if it was closed; a
+ * second call during the hold replaces the waiting disc; after a count-0 open it closes at
+ * once). A disc of the other region, or one `create_disc` would refuse, is `FB_ERR_ROM` and
+ * changes nothing.
+ */
+FbStatus fb_fig_set_disc(FbCore *core, const FbFile *files, size_t count);
+
+/**
+ * v1.3. The inserted disc's boot file (e.g. "SCUS_941.63"), snprintf style: the full length
+ * without the NUL is returned whatever `cap` is; at most cap - 1 bytes are copied and the
+ * string is NUL-terminated when cap > 0. 0 with no disc or an EXE.
+ */
+size_t fb_fig_disc_id(const FbCore *core, char *out, size_t cap);
+
+/**
+ * v1.3. 131072 while a card is in `slot` (0 or 1), else 0.
+ */
+size_t fb_fig_card_size(const FbCore *core, uint32_t slot);
+
+/**
+ * v1.3. Copies the card in `slot` (up to `cap` bytes) and clears its dirty flag.
+ */
+size_t fb_fig_card_read(const FbCore *core, uint32_t slot, uint8_t *out, size_t cap);
+
+/**
+ * v1.3. Replaces the card in `slot` with exactly 131072 bytes (`FB_ERR_SAVE` otherwise). Before
+ * the first frame it is the boot restore (the card in its power-on state); after it, a swap
+ * the game sees as a new card. Insertion is unchanged.
+ */
+FbStatus fb_fig_card_write(FbCore *core, uint32_t slot, const uint8_t *data, size_t len);
+
+/**
+ * v1.3. True if the game wrote the card in `slot` since the app last read it.
+ */
+bool fb_fig_card_dirty(const FbCore *core, uint32_t slot);
+
+/**
+ * v1.3. Plugs a card into `slot` (the game sees a new card) or pulls it out. A host input:
+ * kept across reset and state load.
+ */
+void fb_fig_card_insert(FbCore *core, uint32_t slot, bool inserted);
+
+/**
+ * Memory card 1 (slot 0): 131072 while it is in.
+ */
+size_t fb_fig_sram_size(const FbCore *core);
+
+size_t fb_fig_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Memory card 1: exactly 131072 bytes, as `fb_fig_card_write`.
+ */
+FbStatus fb_fig_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+bool fb_fig_sram_dirty(const FbCore *core);
+
+/**
+ * Fig's own versioned state (magic `FIG`, version, the inserted disc's identity, the machine):
+ * no disc and no card contents. Free it with `fb_fig_buffer_free`.
+ */
+FbStatus fb_fig_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_fig_state_save`. A state from another game, another disc or another version, or
+ * garbage, is `FB_ERR_STATE` and changes nothing. The disc and the cards stay (a card that
+ * differs from the state's reads as newly inserted); the host inputs are re-applied.
+ */
+FbStatus fb_fig_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_fig_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -606,6 +821,11 @@ const char *fbcore_snes_version(void);
  * The linked pear-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_pear_version(void);
+
+/**
+ * The linked fig-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_fig_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

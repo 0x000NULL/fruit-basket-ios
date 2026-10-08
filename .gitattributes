@@ -8,3 +8,8 @@
 *.gb binary
 *.gbc binary
 *.nds binary
+*.exe binary
+*.bin binary
+# Fig test disc: exact bytes (CRLF), pinned by sha256
+*.cue -text
+test-roms/ps1/*.NOTICE.txt -text

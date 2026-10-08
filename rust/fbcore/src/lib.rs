@@ -1,15 +1,16 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
-//! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1) and
-//! `pear-ffi` (v1.2) as rlibs and re-exports them. Their `#[unsafe(no_mangle)] extern "C"`
-//! functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`, `fb_pear_*`) are kept in
-//! `libfbcore.a` because the crates are linked here.
+//! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1),
+//! `pear-ffi` (v1.2) and `fig-ffi` (v1.3) as rlibs and re-exports them. Their
+//! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`,
+//! `fb_pear_*`, `fb_fig_*`) are kept in `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
 
 use std::ffi::c_char;
 
+pub use fig_ffi;
 pub use gba_ffi;
 pub use nes_ffi;
 pub use olive_ffi;
@@ -83,9 +84,43 @@ macro_rules! assert_v1_2_types {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi);
-assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi);
+/// v1.3 shared types: `FbFile` (a name pointer, a u64 size, a ctx pointer and a read callback, 32
+/// bytes on 64-bit targets), `FbPadKind` and the `FB_DISPLAY_ASPECT_4_3` flag (a constant, not a
+/// `FbDisplayFlags` variant). The header takes them from the first v1.3 crate present; every
+/// v1.3 crate is listed.
+macro_rules! assert_v1_3_types {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::ffi::{c_char, c_void};
+            use std::mem::{align_of, offset_of, size_of};
+            $(
+                assert!($krate::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
+                assert!(size_of::<$krate::FbPadKind>() == size_of::<u32>());
+                assert!($krate::FbPadKind::PadNone as u32 == 0);
+                assert!($krate::FbPadKind::PadDigital as u32 == 1);
+                assert!($krate::FbPadKind::PadDualshock as u32 == 2);
+                assert!(offset_of!($krate::FbFile, name) == 0);
+                assert!(offset_of!($krate::FbFile, size) == size_of::<*const c_char>());
+                assert!(offset_of!($krate::FbFile, ctx) == size_of::<*const c_char>() + 8);
+                assert!(offset_of!($krate::FbFile, read) == size_of::<*const c_char>() + 8 + size_of::<*mut c_void>());
+                assert!(size_of::<$krate::FbFile>() == 8 + 3 * size_of::<*const c_void>());
+                assert!(align_of::<$krate::FbFile>() == align_of::<u64>());
+                // The read callback's exact type: (ctx, offset, buf, len) -> bytes read or < 0.
+                {
+                    #[allow(dead_code)]
+                    const fn read(f: &$krate::FbFile) -> Option<unsafe extern "C" fn(*mut c_void, u64, *mut u8, usize) -> i64> {
+                        f.read
+                    }
+                }
+            )+
+        };
+    };
+}
+
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi);
+assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi);
 assert_v1_2_types!(pear_ffi);
+assert_v1_3_types!(fig_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -124,6 +159,12 @@ pub extern "C" fn fbcore_pear_version() -> *const c_char {
     versions::PEAR_FFI.as_ptr().cast()
 }
 
+/// The linked fig-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_fig_version() -> *const c_char {
+    versions::FIG_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +179,7 @@ mod tests {
             fbcore_gb_version(),
             fbcore_snes_version(),
             fbcore_pear_version(),
+            fbcore_fig_version(),
         ] {
             let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
             // All are pinned by git rev, so all carry "+<short sha>".
@@ -155,6 +197,12 @@ mod tests {
     fn pear_is_v1_2() {
         assert_eq!(pear_ffi::fb_pear_abi_version(), 1);
         assert_eq!(pear_ffi::fb_pear_abi_minor(), 2);
+    }
+
+    #[test]
+    fn fig_is_v1_3() {
+        assert_eq!(fig_ffi::fb_fig_abi_version(), 1);
+        assert_eq!(fig_ffi::fb_fig_abi_minor(), 3);
     }
 
     #[test]
@@ -188,6 +236,17 @@ mod tests {
             let p = pear_ffi::fb_pear_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(p.is_null());
             assert_eq!(st, pear_ffi::FbStatus::ErrRom);
+
+            // Not a PS-X EXE.
+            let mut st = fig_ffi::FbStatus::Ok;
+            let f = fig_ffi::fb_fig_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(f.is_null());
+            assert_eq!(st, fig_ffi::FbStatus::ErrRom);
+            // No files at all: no cue and no image.
+            let mut st = fig_ffi::FbStatus::Ok;
+            let d = fig_ffi::fb_fig_create_disc(ptr::null(), 0, &mut st);
+            assert!(d.is_null());
+            assert_ne!(st, fig_ffi::FbStatus::Ok);
         }
     }
 
@@ -216,6 +275,11 @@ mod tests {
             pear_ffi::fb_pear_set_touch(ptr::null_mut(), true, 0, 0);
             pear_ffi::fb_pear_set_lid(ptr::null_mut(), true);
             pear_ffi::fb_pear_destroy(ptr::null_mut());
+            assert_eq!(fig_ffi::fb_fig_disc_id(ptr::null(), ptr::null_mut(), 0), 0);
+            assert_eq!(fig_ffi::fb_fig_card_size(ptr::null(), 0), 0);
+            assert!(!fig_ffi::fb_fig_pad_analog(ptr::null(), 0));
+            fig_ffi::fb_fig_set_axes(ptr::null_mut(), 0, ptr::null(), 0);
+            fig_ffi::fb_fig_destroy(ptr::null_mut());
         }
     }
 }

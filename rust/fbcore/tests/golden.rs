@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{gba_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
+use fbcore::{fig_ffi, gba_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -353,5 +353,182 @@ fn nds_save_restores_before_the_size_is_known() {
         );
         assert_eq!(back, save);
         pear_ffi::fb_pear_destroy(core);
+    }
+}
+
+// Fig (PlayStation, CORE-ABI v1.3): fig's own MIT hello.exe (the release asset, vendored as
+// fig-hello.exe so its title doesn't clash with hello.gba) through fb_fig_create, and fig's test
+// disc (a cue and two bins built from the same EXE) through fb_fig_create_disc and the FbFile
+// read callback. The hash is fig's golden (docs/ffi-v1.3.md, "The golden").
+pub const PS1_HELLO_FRAMES: usize = 60;
+pub const PS1_HELLO_HASH: u64 = 0xbe9a_f558_b854_715b;
+
+/// The vendored files, pinned (FNV-1a 64 of their bytes; test-roms/README.md has the sha256 of
+/// each, as published with fig v0.1.0).
+const PS1_FILES: [(&str, u64); 4] = [
+    ("fig-hello.exe", 0x62cd_fbfb_080f_957a),
+    ("fig-test-disc/fig-test-disc.cue", 0x8586_11a8_940c_75b3),
+    (
+        "fig-test-disc/fig-test-disc.track1.bin",
+        0xcd2e_0dd6_b04a_64b4,
+    ),
+    (
+        "fig-test-disc/fig-test-disc.track2.bin",
+        0xf1c1_dcb3_74bf_e9b5,
+    ),
+];
+
+fn ps1_file(name: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/../../test-roms/ps1/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+/// The frame after `PS1_HELLO_FRAMES` frames: (hash, width, height).
+unsafe fn ps1_frame(core: *mut fig_ffi::FbCore) -> (u64, u32, u32) {
+    unsafe {
+        for _ in 0..PS1_HELLO_FRAMES {
+            assert_eq!(fig_ffi::fb_fig_run_frame(core), fig_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        fig_ffi::fb_fig_frame_size(core, &mut w, &mut h);
+        let px =
+            std::slice::from_raw_parts(fig_ffi::fb_fig_framebuffer(core), (w * h * 4) as usize);
+        (fnv1a64(px), w, h)
+    }
+}
+
+#[test]
+fn ps1_files_are_the_pinned_ones() {
+    for (name, want) in PS1_FILES {
+        let got = fnv1a64(&ps1_file(name));
+        eprintln!("{name}: {got:#018x}");
+        assert_eq!(got, want, "{name} changed");
+    }
+}
+
+#[test]
+fn ps1_hello_exe_framebuffer_hash() {
+    let exe = ps1_file("fig-hello.exe");
+    unsafe {
+        let mut st = fig_ffi::FbStatus::ErrPanic;
+        let core = fig_ffi::fb_fig_create(exe.as_ptr(), exe.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        // CORE-ABI facts for the PlayStation (NTSC: an EXE core always is).
+        let info = fig_ffi::fb_fig_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (320, 240, 645_120, 10_783, 48_000, 2)
+        );
+        let d = fig_ffi::fb_fig_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den
+            ),
+            (320, 240, 640, 512, 1, 1)
+        );
+        assert_eq!(
+            d.flags,
+            fig_ffi::FbDisplayFlags::DisplayVariableSize as u32 | fig_ffi::FB_DISPLAY_ASPECT_4_3
+        );
+        // Card 1 is in from the start; an EXE core has no disc.
+        assert_eq!(fig_ffi::fb_fig_sram_size(core), 131_072);
+        assert_eq!(fig_ffi::fb_fig_card_size(core, 1), 0);
+        assert_eq!(fig_ffi::fb_fig_disc_id(core, std::ptr::null_mut(), 0), 0);
+
+        let (hash, w, h) = ps1_frame(core);
+        fig_ffi::fb_fig_destroy(core);
+        eprintln!("fig-hello.exe after {PS1_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+        assert_eq!((w, h), (320, 240));
+        assert_eq!(hash, PS1_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+/// One file served to the core from memory, as the apps serve theirs from a file handle.
+struct MemFile {
+    bytes: Vec<u8>,
+    reads: std::cell::Cell<usize>,
+}
+
+unsafe extern "C" fn mem_read(
+    ctx: *mut std::ffi::c_void,
+    offset: u64,
+    buf: *mut u8,
+    len: usize,
+) -> i64 {
+    let file = unsafe { &*(ctx as *const MemFile) };
+    file.reads.set(file.reads.get() + 1);
+    let start = (offset as usize).min(file.bytes.len());
+    let n = len.min(file.bytes.len() - start);
+    unsafe { std::ptr::copy_nonoverlapping(file.bytes.as_ptr().add(start), buf, n) };
+    n as i64
+}
+
+#[test]
+fn ps1_test_disc_boots_through_the_read_callback() {
+    let names = [
+        "fig-test-disc.cue",
+        "fig-test-disc.track1.bin",
+        "fig-test-disc.track2.bin",
+    ];
+    let files: Vec<MemFile> = names
+        .iter()
+        .map(|n| MemFile {
+            bytes: ps1_file(&format!("fig-test-disc/{n}")),
+            reads: std::cell::Cell::new(0),
+        })
+        .collect();
+    let cnames: Vec<std::ffi::CString> = names
+        .iter()
+        .map(|n| std::ffi::CString::new(*n).unwrap())
+        .collect();
+    let fb_files: Vec<fig_ffi::FbFile> = files
+        .iter()
+        .zip(&cnames)
+        .map(|(f, n)| fig_ffi::FbFile {
+            name: n.as_ptr(),
+            size: f.bytes.len() as u64,
+            ctx: f as *const MemFile as *mut std::ffi::c_void,
+            read: Some(mem_read),
+        })
+        .collect();
+    unsafe {
+        let mut st = fig_ffi::FbStatus::ErrPanic;
+        let core = fig_ffi::fb_fig_create_disc(fb_files.as_ptr(), fb_files.len(), &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        drop(fb_files); // the array need only live for the call
+        let mut id = [0 as std::ffi::c_char; 32];
+        let n = fig_ffi::fb_fig_disc_id(core, id.as_mut_ptr(), id.len());
+        let id = std::ffi::CStr::from_ptr(id.as_ptr())
+            .to_str()
+            .unwrap()
+            .to_owned();
+        assert_eq!((n, id.as_str()), (9, "HELLO.EXE"));
+        let (hash, w, h) = ps1_frame(core);
+        let reads = files[1].reads.get();
+        fig_ffi::fb_fig_destroy(core);
+        eprintln!(
+            "fig-test-disc after {PS1_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h}), {reads} reads of track 1"
+        );
+        assert!(reads > 0, "the data track came through the callback");
+        assert_eq!(
+            hash, PS1_HELLO_HASH,
+            "the disc boots hello to the same picture; got {hash:#018x}"
+        );
     }
 }

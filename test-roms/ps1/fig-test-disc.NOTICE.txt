@@ -1,0 +1,10 @@
+fig-test-disc: a test disc for Fig (a PlayStation emulator) and the Fruit Basket apps' CI.
+
+fig-test-disc.cue and its two bins: track 1 (MODE2/2352) is an ISO9660 volume holding
+SYSTEM.CNF and HELLO.EXE; track 2 (audio) is 5 seconds of a 441 Hz tone. Built by
+fig-test's fig-make-test-disc from Fig's tests/roms/bin/hello.exe.
+
+HELLO.EXE is Fig's own test program (tests/roms/hello), MIT licensed (LICENSE.txt). It
+links libpsn00b from PSn00bSDK v0.24 unmodified; libpsn00b is under the Mozilla Public
+License 2.0, and its source is at https://github.com/Lameguy64/PSn00bSDK (tag v0.24).
+The disc contains no Sony software or data.

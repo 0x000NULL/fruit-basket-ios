@@ -1,0 +1,25 @@
+# The CORE-ABI v1.3 shared types (FB_DISPLAY_ASPECT_4_3, FbPadKind, FbFile), types only.
+# gen-header.sh runs this on the first v1.3 core present (fig-ffi). The 4:3 flag is a constant,
+# not a FbDisplayFlags variant: that enum comes from the first v1.1 crate and stays as it is.
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[export]
+include = ["FbFile", "FbPadKind"]
+exclude = [
+    "FbCore", "FbStatus", "FbInfo", "FbDisplay", "FbDisplayFlags",
+    # fig-ffi's other pub consts are its own facts, not CORE-ABI; only FB_DISPLAY_ASPECT_4_3 is
+    # shared.
+    "ABI_VERSION", "ABI_MINOR", "VERSION", "SAMPLE_RATE", "AUDIO_CAP", "MAX_WIDTH", "MAX_HEIGHT",
+    "MAX_FRAME_BYTES", "BASE_WIDTH", "BASE_HEIGHT_NTSC", "BASE_HEIGHT_PAL", "FPS_NTSC", "FPS_PAL",
+    "CARD_BYTES", "STATE_MAGIC", "STATE_VERSION", "MASK_ANALOG",
+]
+item_types = ["structs", "enums", "constants"]
+
+[enum]
+# Rust spells the kinds PadNone, ...; this gives PAD_NONE and gen-header.sh adds CORE-ABI's FB_
+# prefix (FB_PAD_NONE, FB_PAD_DIGITAL, FB_PAD_DUALSHOCK).
+rename_variants = "ScreamingSnakeCase"

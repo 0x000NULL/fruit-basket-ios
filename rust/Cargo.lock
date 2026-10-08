@@ -15,11 +15,29 @@ dependencies = [
 name = "fbcore"
 version = "0.1.0"
 dependencies = [
+ "fig-ffi",
  "gba-ffi",
  "nes-ffi",
  "olive-ffi",
  "pear-ffi",
  "snes-ffi",
+]
+
+[[package]]
+name = "fig-core"
+version = "0.1.0"
+source = "git+https://github.com/0x000NULL/fig?rev=0b225f551becaaa6f0dc68017ba21f9dd2897b24#0b225f551becaaa6f0dc68017ba21f9dd2897b24"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "fig-ffi"
+version = "0.1.0"
+source = "git+https://github.com/0x000NULL/fig?rev=0b225f551becaaa6f0dc68017ba21f9dd2897b24#0b225f551becaaa6f0dc68017ba21f9dd2897b24"
+dependencies = [
+ "fig-core",
 ]
 
 [[package]]
