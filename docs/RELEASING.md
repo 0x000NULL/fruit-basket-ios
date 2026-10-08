@@ -45,6 +45,9 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
   Override it with `BUILD_NUMBER`.
 - **"What to Test"** isn't set by the script. Enter it in App Store Connect › TestFlight once the
   build shows as VALID (it was entered by hand for 0.2.0).
+  **For the next build (the one with fig-ffi v0.2.0 or later), it must say:** Fig resume
+  points and save-state slots from 0.6.0 reset (the state format changed), and memory cards
+  (`.mcd`) are kept. Remove this note once that build's text is entered.
 
 ## One-time setup (done; kept for a new machine or a new key)
 
