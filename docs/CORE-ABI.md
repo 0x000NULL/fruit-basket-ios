@@ -1,4 +1,4 @@
-# Core ABI (v1.3)
+# Core ABI (v1.4)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
 `GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
@@ -19,6 +19,11 @@ v1.0 and v1.1 cores don't change. See [v1.2 additions](#v12-additions).
 **v1.3** (agreed 2026-10-07 with Fig and Android) adds disc images read
 through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag for Fig
 (PlayStation, `fb_fig_`). Additive again. See [v1.3 additions](#v13-additions).
+
+**v1.4** (frozen 2026-10-12 with Durian and Android) adds games made of
+several files (zip sets, with a clone's parent), the machine and region, a calendar and the
+arcade cabinet's settings for Durian (Neo Geo, `fb_durian_`). Additive again; no core in the
+app implements it yet. See [v1.4 additions](#v14-additions).
 
 **Linked today (main; TestFlight 0.7.0, build 20261008.1720, ships exactly these):**
 
@@ -83,8 +88,8 @@ layouts.
 - **Strings.** UTF-8, NUL-terminated, borrowed only for the duration of the call.
 - **Version.** `fb_<x>_abi_version()` returns the major version, `1`. Bump it only on a breaking
   signature or semantic change, and record the change below. Additive revisions raise the minor:
-  v1.1 cores also export `fb_<x>_abi_minor()` returning `1`, v1.2 cores return `2`. A core
-  without it is v1.0.
+  v1.1 cores also export `fb_<x>_abi_minor()` returning `1`, v1.2 cores return `2`, v1.3 cores
+  `3` and v1.4 cores `4`. A core without it is v1.0.
 
 ## Types (shared, defined once in fbcore.h)
 
@@ -195,6 +200,11 @@ added in v2.
 
 As shipped, the app doesn't use `fb_nes_set_zapper` or `fb_gba_set_sun_level` yet; there is no
 UI for them. `fb_nes_set_cheats` is used, through the Game sheet's per-game Settings.
+
+Durian adds one extra outside CORE-ABI: `fb_durian_set_name(const FbFile*, char* out, size_t
+cap)`, core-less, which reads only a zip's central directory and returns the canonical set name
+(as `game_id`), or "" for an unknown set. The apps use it to index each zip once and pass the
+right parent ([v1.4](#v14-additions)). Its contract is §5 of Durian's `docs/ffi-v1.4.md`.
 
 ## Tests each FFI crate ships (on Windows, no commercial ROMs)
 
@@ -590,6 +600,143 @@ fig-ffi ships `fig-ffi/tests/abi.rs` (the list is in Fig's doc). fbcore adds
 
 Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README.md`.
 
+## v1.4 additions
+
+Frozen on 2026-10-12 at durian `05d9419`, agreed between fruit-basket-ios, fruit-basket-android
+and Durian (Neo Geo MVS/AES, No. 21, `fb_durian_`). Durian's copy,
+`docs/ffi-v1.4.md` in the durian repo (`9c30a37`), is the full text; this section is the summary
+the apps work from. First core: durian-ffi at `3ac8632` (`abi_minor` 4). The Rust names and
+`repr(C)` layouts are binding, and any change is a new revision.
+
+### Compatibility rule
+
+Additive, as before: no v1.0-v1.3 signature, layout or meaning changes, and the other cores stay
+where they are. A v1.4 core implements all of v1.0 and v1.1, **none of v1.2**, and of v1.3 the
+`FB_DISPLAY_ASPECT_4_3` flag, input bits 12-16 and the `FbFile` type, plus the calls below. Its
+`abi_minor()` returns 4. `create_files` is named generically because a later fruit whose game is
+a set of files (another arcade board) needs the same shape; the other calls are Durian's.
+
+### What v1.0, v1.1 and v1.3 mean for Durian
+
+| Call | Durian |
+|---|---|
+| `create` | a **`.neo`** in memory (Durian's own test programs, the golden, NeoSD conversions). `bios` is ignored (HLE BIOS only; the ABI never takes a BIOS); pass NULL/0. Anything else is `FB_ERR_ROM`, 4096 zero bytes included. Zip sets use `create_files` |
+| `FbInfo` | 304 × 224 (the middle 304 of the LSPC's 320 columns), `fps_num 15625`, `fps_den 264` (≈59.1856 Hz), 48000 Hz, **2 ports** |
+| `FbDisplay` | base = max = 304 × 224, `tv_par` 56/57 (so a v1.1 app that ignores the v1.3 flag still shows 4:3), flags `FB_DISPLAY_ASPECT_4_3` (fixed size) |
+| `frame_size` | always 304 × 224 |
+| input mask | ports 0 and 1 (player and coin slot 1 and 2), by **position**: A (east) = Neo Geo B, B (south) = A, X (north) = D, Y (west) = C, Select, Start, the D-pad, **L = COIN**, **L3 (bit 14) = SERVICE**. An AES ignores COIN, an MVS ignores Select; bits 8, 12, 13, 15 and 16 are ignored |
+| `audio_read` | 48 kHz stereo, resampled from the YM2610 mix, paced by emulated cycles |
+| `sram_*` | always **67584 bytes**: the 2 KiB memory card, then the MVS's 64 KiB backup RAM, exactly the desktop's `<set>.sav`. `sram_write` takes exactly that size, after create and before the first frame |
+| `state_*` | Durian's format (`DURN`, version, the cart's identity, the machine), about **285 KB: no cart ROM and no memory card**. The backup RAM loads with the state; the card never rolls back. Another game's, version's or garbage state is `FB_ERR_STATE` |
+| `reset` | a power-on with the same cart; the save, the buttons and the v1.4 settings stay, and the power-on applies the settings |
+
+### Additions
+
+```c
+// Games made of several files. files[0] is the game: a zip set or a .neo (by content, never by
+// name). files[1..] are only candidates for its parent; the core uses at most one and ignores
+// the rest. NULL files, count 0 or an FbFile with a NULL read is FB_ERR_ARG. NULL and
+// FB_ERR_ROM for: not a zip or .neo, a damaged zip, an unknown zip with no P ROM, a protected
+// set (CMC, PCM2, SMA, PVC), a missing chip (a clone whose parent isn't among the candidates),
+// a CRC mismatch, the BIOS set (neogeo.zip), or a cart over the 96 MB budget.
+FbCore*  fb_<x>_create_files(const FbFile* files, size_t count, FbStatus* out);
+
+// Core-less. The set name of the parent a zip needs ("mslug" for a clone of Metal Slug), so the
+// app can flag a missing parent first. "" when the zip needs no other file (not a clone, an
+// unknown set, or a merged clone that holds every chip). Reads only the central directory.
+// snprintf style; 0 for a NULL file or a non-zip.
+size_t   fb_durian_parent_set(const FbFile* file, char* out, size_t cap);
+
+size_t   fb_durian_title(const FbCore* core, char* out, size_t cap);    // the set database's title, or the .neo header's; UTF-8, snprintf style
+size_t   fb_durian_game_id(const FbCore* core, char* out, size_t cap);  // what apps key saves and states on; snprintf style
+
+// The machine: system 0 = MVS (arcade), 1 = AES (home); region 0 = Japan, 1 = USA, 2 = Europe.
+// Default MVS, USA. A power-on setting: before the first run_frame it applies at once, after
+// that at the next reset. An unknown value is FB_ERR_ARG and changes nothing.
+FbStatus fb_durian_set_machine(FbCore* core, uint32_t system, uint32_t region);
+
+// The MVS calendar (uPD4990A), set to local time; same contract as fb_gba_set_rtc and
+// fb_gb_set_rtc (after create and after every state_load). Does nothing on an AES.
+void     fb_durian_set_rtc(FbCore* core, int64_t local_unix_secs);
+
+typedef struct FbDurianCab {
+    uint32_t free_play;     // 1: START needs no credit
+    uint32_t coins[2];      // coins for a credit, slot 1 and slot 2 (1-9)
+    uint32_t credits[2];    // credits those coins buy (1-9)
+    uint32_t demo_sound;    // 1: games play sound in their attract demo
+} FbDurianCab;              // 24 bytes
+// The operator's settings, written into the backup RAM before the boot reads it. Default: no
+// free play, slot 1 one coin one credit, slot 2 one coin two credits, demo sound on. A power-on
+// setting, as set_machine. Out of range is FB_ERR_ARG and changes nothing. On an AES only
+// free_play has an effect.
+FbStatus fb_durian_set_cab(FbCore* core, const FbDurianCab* cab);
+```
+
+**Shared types.** `FbFile` is v1.3's, defined in durian-ffi under the same name and layout, so
+`assert_v1_3_types!` covers it. `FbDurianCab` is Durian's own (fbcore asserts its 24 bytes when
+it links durian-ffi).
+
+### Rules
+
+- **FbFile in v1.4 is stricter than v1.3's discs.** Every read happens on the calling thread,
+  inside `create_files` or `parent_set`. Nothing is retained (not the array, the names, the ctx
+  or the read function): when the call returns, the app may close every file. On any failure the
+  core holds nothing. A read error or short read is a damaged file, `FB_ERR_ROM`, never a crash.
+- **The game and its parent are found by CRC, never by file name.** The game is the set that
+  files[0]'s member CRCs (from the central directory) identify. A clone's parent is the first
+  candidate whose CRCs hold the missing chips, so a renamed parent ("Metal Slug 2.zip",
+  "MSLUG.ZIP") still works. **An unused candidate has only its central directory read, never its
+  chips**, so an app may pass `[game, the named parent if found, every other Neo Geo zip]`. A
+  game that needs no parent reads no candidate. Where a name is compared at all (a tie between
+  sets, and the BIOS set), it is ASCII case-insensitive, without directories or ".zip", and an
+  import-rename suffix (" 2", " (2)", "-2") is ignored. An unknown zip is assembled from its chip
+  names (homebrew) and never uses a parent.
+- **`game_id`** is ASCII `[a-z0-9_-]`, at most 32 bytes, stable across runs and devices. For a
+  known set it is the **canonical set name, never the file name** ("mslug", even from "Metal
+  Slug (1996).zip"), so the app's save must be named `<game_id>.sav` to match the desktop's
+  `<set>.sav`. Anything else (a `.neo`, a homebrew zip) is `neo-<NGH, 4 hex>-<FNV-1a 32 of the P
+  ROM, 8 hex>`, e.g. "neo-0999-eb6fa13e". Apps key states on it, as Fig's on `disc_id`.
+- **The budget.** A cart over 96 MB is refused before anything is allocated (from the database's
+  sizes, or the central directory's for an unknown zip). Every unencrypted commercial cart fits
+  (the largest, KOF '96, is about 45 MB). The peak during `create_files` is the cart, one chip
+  and a 64 KiB window, and everything but the cart is freed before it returns. The core's own
+  use beyond the cart is about 2 MB.
+- **(a) Power-on settings** (`set_machine`, `set_cab`) survive `reset` and `state_load`. A
+  loaded state runs as the machine it was made on until the next reset brings the app's
+  settings back.
+- **(b) Host inputs** (the mask) survive `reset` and `state_load`, as v1.2 rule (d).
+- **(c) States never roll the memory card back**; the backup RAM loads with the state.
+- **(d) The ABI never takes a BIOS.** The BIOS set is refused by name, member names and CRC.
+- **Telling a Neo Geo zip apart** in an app's library: a zip with a P-ROM member name (`*.p1`,
+  `*.sp2`, `*.ep1`, `*-p1.*`) is a Neo Geo set. Keep it whole (never offer its members), and
+  skip `neogeo.zip`.
+- **Not in v1.4:** the soft DIPs (per-game settings menus), the memory card as its own slot, the
+  second player's controller kind.
+
+### Decisions (2026-10-12)
+
+- **The apps' default machine is MVS, USA**, as the desktop.
+- **Free play is off by default**, and a per-game toggle in the apps (`set_cab`).
+- **Zip sets go through `FbFile`**: nothing has to fit in memory twice,
+  and it covers clones.
+
+### Tests
+
+durian-ffi ships `durian-ffi/tests/abi.rs` and `tests/files.rs` (the list is in Durian's doc).
+The goldens are the FNV-1a 64 of the 304 × 224 × 4 frame after 60 frames with no input, with the
+defaults (MVS, USA). The release assets, each with a `.sha256`:
+
+| Asset | Through | `game_id` | Golden |
+|---|---|---|---|
+| `durian-hello.neo` (Durian's MIT `hello.neo`) | `create` | `neo-0999-eb6fa13e` | `fef1117855f638ce` |
+| `durian-hello.zip` (set `durianhello`) | `create_files` | `durianhello` | `fef1117855f638ce` |
+| `durian-helloc.zip` (clone `durianhelloc`, parent `durianhello`) | `create_files`, with `durian-hello.zip` as `files[1]` | `durianhelloc` | `b2801006ca10cdde` |
+
+(The clone's golden and the `.neo`'s `game_id` were pinned after the freeze, at durian
+`57e4757`.) When Durian is pinned, fbcore adds the three in `rust/fbcore/tests/golden.rs`,
+mirrored in `CoreTests.swift`, with `parent_set` "durianhello" for the clone and the clone alone
+refused.
+
 ## Changes
 
 - v1 (2026-10-04): first version.
@@ -640,3 +787,9 @@ Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README
   states from 0.6.0 carry over.
 - Shipped (2026-10-08, TestFlight 0.7.0 build 20261008.1720, from `8be5b1d`): pear-ffi v1.0.0
   and fig-ffi v1.0.0.
+- **v1.4** (frozen 2026-10-12 at durian `05d9419`, agreed with Durian and Android;
+  additive): `create_files` (files[0] the game, parent candidates found by CRC,
+  stricter `FbFile` lifetimes, a 96 MB cart budget), the core-less `parent_set`, `title`,
+  `game_id`, `set_machine`, `set_rtc`, `FbDurianCab` and `set_cab`; `abi_minor()` returns 4;
+  rules a-d. First core: durian-ffi `3ac8632`. Not linked in the app yet; `fbcore.h` unchanged
+  until Durian is pinned. Durian's `fb_durian_set_name` is an extra outside the ABI.
