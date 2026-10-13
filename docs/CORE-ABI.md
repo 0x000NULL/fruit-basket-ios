@@ -35,13 +35,14 @@ app implements it yet. See [v1.4 additions](#v14-additions).
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `af9fb81` |
 | Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.0 `2521759` |
+| Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` (branch `coconut`; not on TestFlight yet) |
 
-`fbcore.h` declares 138 functions (106 before Fig, 83 before Pear). The release pins changed no signatures or
+`fbcore.h` declares 159 functions with Coconut (138 before it, 106 before Fig, 83 before Pear). The release pins changed no signatures or
 layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -56,7 +57,7 @@ layouts.
   for the v1.2 shared types `FB_MAX_SCREENS`/`FbScreenRect`/`FbScreens` on the first v1.2 crate,
   pear-ffi; then `fb_pear_*`; then a types-only run for the v1.3 shared types
   `FB_DISPLAY_ASPECT_4_3`/`FbPadKind`/`FbFile` on the first v1.3 crate, fig-ffi; then `fb_fig_*`
-  and `fbcore_*`, with the shared types excluded) and stitches
+  and `fb_coconut_*`, then `fbcore_*`, with the shared types excluded) and stitches
   `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
   stale.
@@ -67,7 +68,8 @@ layouts.
   agrees (`assert_v1_types!`, `assert_v1_1_types!` for `FbDisplay` and `FbDisplayFlags` in
   the v1.1 and v1.2 crates, and `assert_v1_2_types!` for the sizes and field offsets of
   `FbScreenRect` and `FbScreens`, and `assert_v1_3_types!` for the v1.3 types), so drift fails
-  to compile.
+  to compile. Coconut is v1.3 without `FbFile` or `FbPadKind`, so fbcore checks only its
+  `FB_DISPLAY_ASPECT_4_3`; the header takes the v1.3 types from fig-ffi.
 - **Targets that must build:** `aarch64-apple-ios` and `aarch64-apple-ios-sim`. Each FFI crate's
   owner checks both on Windows with `cargo build --target ... -p <crate>`.
 - **No cross-crate LTO in fbcore** (`lto = false`). With LTO, Cargo builds the FFI crates as
@@ -787,6 +789,10 @@ refused.
   states from 0.6.0 carry over.
 - Shipped (2026-10-08, TestFlight 0.7.0 build 20261008.1720, from `8be5b1d`): pear-ffi v1.0.0
   and fig-ffi v1.0.0.
+- coconut-ffi v1.0.0 (`52e57fb`, 2026-10-13, branch `coconut`): a v1.3 core with no new ABI,
+  using only the 4:3 flag and `set_axes` (coconut `docs/ffi-v1.3.md`). Golden
+  `coconut-hello.a26` after 60 frames: FNV-1a 64 = `cabe7fa3072195f8` (160x206). 4096 zero
+  bytes are `FB_ERR_ROM`. `fbcore.h` has 159 functions.
 - **v1.4** (frozen 2026-10-12 at durian `05d9419`, agreed with Durian and Android;
   additive): `create_files` (files[0] the game, parent candidates found by CRC,
   stricter `FbFile` lifetimes, a 96 MB cart budget), the core-less `parent_set`, `title`,

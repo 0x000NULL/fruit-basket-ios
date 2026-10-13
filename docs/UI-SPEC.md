@@ -706,3 +706,45 @@ files through FbFile read callbacks, so the app never loads a disc into memory.
 - **Library:** No. 4, "PS1". The Fig still-growing tile is gone from the Basket. The Basket
   card is fig's 256 px icon. The 16 px sprite is fig's 16 px favicon, for Paper and Night alike:
   fig's branding has no sprite or night favicon at 16 px yet.
+
+## 15. Coconut (Atari 2600)
+
+There is no phone mock for Coconut; this section is the spec, and the Android app follows it
+too. The core is CORE-ABI v1.3 with only the 4:3 flag and `set_axes` (`fb_coconut_*`; coconut's
+`docs/ffi-v1.3.md`). There's no new ABI.
+
+- **Games:** `.a26` files in `Coconut/games/`. A `.bin` is not Coconut's: a lone `.bin` is a PS1
+  disc image (§14). A zip holding an `.a26` imports it, as for the other cartridge fruits.
+- **Picture:** the fixed 160×206 window a television shows (PAL 160×250), with
+  `FB_DISPLAY_ASPECT_4_3`. Every frame fills the same 4:3 rectangle of the base height, at
+  integer scale, nearest-neighbour. There's no Aspect row: the 4:3 flag wins over `tv_par`
+  (103/60). On an iPhone 15 that's **4×** in portrait (1099×824 px). Covers and state thumbnails
+  are 4:3.
+- **Controls** (the CX40 joystick has one button):
+  - Portrait: the 156 pt d-pad at left 20; one round **Fire** button (96 pt, bit A) level with
+    it at right 20; **Select** and **Reset** (72×36, bits Select and Start: GAME SELECT and GAME
+    RESET, pressed while held) centred below. Offsets as Olive's.
+  - Landscape: the 150 pt d-pad and Fire (88 pt) at the sides; Pause + Select bottom left,
+    Reset + FF bottom right, inside the symmetric inset.
+  - **Paddles:** a game that polls the paddle ports switches the core to paddle mode by itself.
+    The d-pad's Left/Right then turn the knob and Fire is the paddle's button. Nothing else
+    changes on screen.
+  - Controllers: the usual mapping (§4.6). The d-pad and left stick are the joystick, east and
+    south fire, Options is Reset (Start), L3 is Select, Menu is Pause. The left stick also goes
+    to `set_axes` (left X), so in paddle mode a stick sets the knob outright.
+- **Console switches** (the difficulties and TV TYPE) are in **Pause only**: a "Console" row
+  of three toggle buttons, each naming its switch's position: "Left B"/"Left A", "Right
+  B"/"Right A", "Colour"/"B&W". The lit state means A, or B&W.
+  - Play input never carries L, R or X for Coconut (touch or controller), so a shoulder press
+    can't flip a switch by accident. A Pause button presses its bit once on port 0, on top of
+    the held buttons, and lets it go; the core flips on the press.
+  - The app mirrors the positions. A session starts at the core's defaults (both B, Colour);
+    reset and state loads keep them (host inputs).
+- **Fast forward 2×**, in the portrait top bar, the landscape overlay and Pause. No rewind.
+- **No saves:** `sram_size` is 0, so there's no save file; the Pause footer says "no battery
+  save". States are about 51 KB.
+- **Pause:** the portrait sheet is 600 pt, for the Console row.
+- **Library:** No. 22, "2600". The Basket card is coconut's 256 px icon. The 16 px sprite is
+  coconut's 16 px favicon, for Paper and Night alike, as for Fig.
+- **Test ROM:** coconut's own `hello.a26`, vendored as `coconut-hello.a26` so its title doesn't
+  clash with `hello.gba`.
