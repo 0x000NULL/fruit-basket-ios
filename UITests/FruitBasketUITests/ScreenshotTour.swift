@@ -474,6 +474,49 @@ final class ScreenshotTour: XCTestCase {
         shot("90f-durian-library")
     }
 
+    /// Plum (Genesis): Plum's own test ROM plum-hello.md (a 3-button cart) in portrait with A B C
+    /// and Start, Pause, landscape, and the fruit library.
+    func testPlumTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.plum-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("95a-plum-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.y").waitForExistence(timeout: timeout), "A is on the overlay")
+        XCTAssertTrue(element("overlay.a").exists, "C is on the overlay")
+        XCTAssertTrue(element("overlay.start").exists, "Start is on the overlay")
+        XCTAssertFalse(element("overlay.l").exists, "no X on a 3-button pad")
+        XCTAssertFalse(element("overlay.select").exists, "no Mode on a 3-button pad")
+        settle(2)
+        shot("95b-plum-portrait")
+
+        tap("play.pause", expecting: "pause.fastForward")
+        XCTAssertFalse(element("pause.aspect").exists, "every Genesis frame fills 4:3")
+        settle(0.7)
+        shot("95c-plum-pause")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("95d-plum-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
+        shot("95e-plum-pause-landscape")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.plum")
+        tap("basket.fruit.plum", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("95f-plum-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)

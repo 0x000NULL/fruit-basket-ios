@@ -106,10 +106,11 @@ final class OverlayLayoutTests: XCTestCase {
             (.kiwi, portraitSize, portraitSafe), (.kiwi, landscapeSize, cutoutLeft),
             (.cherry, portraitSize, portraitSafe), (.cherry, landscapeSize, cutoutLeft),
             (.durian, portraitSize, portraitSafe), (.durian, landscapeSize, cutoutLeft),
+            (.plum, portraitSize, portraitSafe), (.plum, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
-            // Kiwi is checked with the Avenue Pad 6's two rows too.
-            for sixButton in fruit == .kiwi ? [false, true] : [false] {
+            // Kiwi and Plum are checked with their 6-button rows too.
+            for sixButton in fruit == .kiwi || fruit == .plum ? [false, true] : [false] {
                 let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe, sixButton: sixButton)
                 let screen = CGRect(origin: .zero, size: size)
                 for (i, a) in layout.items.enumerated() {

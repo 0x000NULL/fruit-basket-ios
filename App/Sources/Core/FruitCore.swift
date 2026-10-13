@@ -27,6 +27,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// Neo Geo MVS / AES (CORE-ABI v1.4, `fb_durian_*`): zip sets read through FbFile callbacks,
     /// saves and states keyed on the set name, a per-game machine.
     case durian
+    /// Genesis / Mega Drive (CORE-ABI v1.3, `fb_plum_*`): 256 or 320 wide, every frame 4:3, a
+    /// six-face pad when the cart's header lists one.
+    case plum
 
     var id: String { rawValue }
 
@@ -42,6 +45,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .kiwi: "Kiwi"
         case .cherry: "Cherry"
         case .durian: "Durian"
+        case .plum: "Plum"
         }
     }
 
@@ -59,6 +63,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .kiwi: "PCE"
         case .cherry: "SMS"
         case .durian: "Neo Geo"
+        case .plum: "Genesis"
         }
     }
 
@@ -68,6 +73,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .olive: "GB · GBC"
         case .kiwi: "PCE · TG16"
         case .cherry: "SMS · GG"
+        case .plum: "Genesis · Mega Drive"
         default: system
         }
     }
@@ -85,6 +91,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .kiwi: 18
         case .cherry: 17
         case .durian: 21
+        case .plum: 11
         }
     }
 
@@ -105,6 +112,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         // Loose .neo files. Zip sets are routed by the importer (a P-ROM member), never by
         // extension alone (UI-SPEC §18).
         case .durian: ["neo"]
+        // Not .bin: a lone .bin is a PS1 disc image (UI-SPEC §14).
+        case .plum: ["md", "gen", "smd"]
         }
     }
 
@@ -132,6 +141,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .kiwi: String(cString: fbcore_kiwi_version())
         case .cherry: String(cString: fbcore_cherry_version())
         case .durian: String(cString: fbcore_durian_version())
+        case .plum: String(cString: fbcore_plum_version())
         }
     }
 
@@ -158,6 +168,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .cherry: try CherryCore(rom: rom, fileName: game?.url.lastPathComponent)
         // A .neo in memory; Library games boot through their files (GameSession.bootDurian).
         case .durian: try DurianCore(rom: rom)
+        case .plum: try PlumCore(rom: rom)
         }
     }
 }

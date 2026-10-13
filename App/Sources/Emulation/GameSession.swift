@@ -87,7 +87,8 @@ final class GameSession {
     var isGameGear: Bool { (loop.core as? CherryCore)?.isGameGear ?? false }
 
     /// Kiwi: the Avenue Pad 6 is plugged in (Game sheet › Settings…), so the overlay shows III-VI.
-    var sixButton: Bool { (loop.core as? KiwiCore)?.sixButton ?? false }
+    /// Plum: the cart's header lists a 6-button pad, so the overlay shows X, Y, Z and Mode.
+    var sixButton: Bool { (loop.core as? KiwiCore)?.sixButton ?? (loop.core as? PlumCore)?.sixButton ?? false }
 
     /// Mulberry: 8:7 square pixels or 4:3 TV (Settings default, changeable in Pause).
     var aspect: PixelAspect = .square {

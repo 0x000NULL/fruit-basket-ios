@@ -246,7 +246,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian:
+            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

@@ -145,6 +145,8 @@ struct OverlayLayout: Sendable {
         case (.cherry, true): return cherryLandscape(size, safe, gameGear: gameGear)
         case (.durian, false): return durianPortrait(size, safe, aes: neoAES)
         case (.durian, true): return durianLandscape(size, safe, aes: neoAES)
+        case (.plum, false): return plumPortrait(size, safe, sixButton: sixButton)
+        case (.plum, true): return plumLandscape(size, safe, sixButton: sixButton)
         }
     }
 
@@ -610,6 +612,70 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .button(.start), frame: CGRect(x: r - 76, y: bottomRow, width: 76, height: 36), shape: .rect, label: "Start"),
         ]
         return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// Plum (Genesis) portrait (UI-SPEC §19): the d-pad (156) at left 20; the pad's bottom row A
+    /// B C (bits Y, B, A: west, south, east) at right 20, 56 pt with 6 pt gaps, and with a
+    /// 6-button pad X Y Z above it (bits L, X, R). Start centred below, and Mode (bit Select)
+    /// beside it on a 6-button pad. Offsets as Olive's.
+    private static func plumPortrait(_ s: CGSize, _ safe: Safe, sixButton: Bool) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 20
+        let r = s.width - safe.trailing - 20
+        let dpad = CGRect(x: l, y: sb - 154 - 156, width: 156, height: 156)
+        let ssY = sb - 114 - 18
+        var items: [OverlayItem] = [OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: "")]
+        items += genesisRows(right: r, bottomY: sixButton ? dpad.maxY - 56 : dpad.midY - 28, button: 56, gap: 6, sixButton: sixButton)
+        if sixButton {
+            items += [
+                OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Mode"),
+                OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
+            ]
+        } else {
+            items.append(OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 - 36, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"))
+        }
+        return OverlayLayout(items: items, reservedBottom: 146 + 170 + 8)
+    }
+
+    /// Plum landscape: the d-pad (150) and the rows (52 pt) at the sides, Pause (+ Mode) bottom
+    /// left, Start + FF bottom right, inside the symmetric inset.
+    private static func plumLandscape(_ s: CGSize, _ safe: Safe, sixButton: Bool) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let dpad = CGRect(x: l, y: 112, width: 150, height: 150)
+        var items: [OverlayItem] = [OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: "")]
+        items += genesisRows(right: r, bottomY: sixButton ? dpad.maxY - 52 : dpad.midY - 26, button: 52, gap: 6, sixButton: sixButton)
+        items += [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Start"),
+        ]
+        if sixButton {
+            items.append(OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Mode"))
+        }
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// The Genesis pad's buttons ending at `right`: A B C on the bottom row (top at `bottomY`),
+    /// and with a 6-button pad X Y Z above it.
+    private static func genesisRows(right r: CGFloat, bottomY: CGFloat, button d: CGFloat, gap g: CGFloat, sixButton: Bool) -> [OverlayItem] {
+        func x(_ column: Int) -> CGFloat { r - CGFloat(3 - column) * d - CGFloat(2 - column) * g }
+        var items = [
+            OverlayItem(control: .button(.y), frame: CGRect(x: x(0), y: bottomY, width: d, height: d), shape: .circle, label: "A"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: x(1), y: bottomY, width: d, height: d), shape: .circle, label: "B"),
+            OverlayItem(control: .button(.a), frame: CGRect(x: x(2), y: bottomY, width: d, height: d), shape: .circle, label: "C"),
+        ]
+        if sixButton {
+            let topY = bottomY - d - g
+            items += [
+                OverlayItem(control: .button(.l), frame: CGRect(x: x(0), y: topY, width: d, height: d), shape: .circle, label: "X"),
+                OverlayItem(control: .button(.x), frame: CGRect(x: x(1), y: topY, width: d, height: d), shape: .circle, label: "Y"),
+                OverlayItem(control: .button(.r), frame: CGRect(x: x(2), y: topY, width: d, height: d), shape: .circle, label: "Z"),
+            ]
+        }
+        return items
     }
 
     /// Neo Geo face labels in diamond order (north, east, south, west): the pad's arc by position.

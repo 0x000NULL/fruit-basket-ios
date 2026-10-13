@@ -37,6 +37,9 @@ final class CoreTests: XCTestCase {
     static let neoHelloFrames = 60
     static let neoHelloHash: UInt64 = 0xfef1_1178_55f6_38ce
     static let neoCloneHash: UInt64 = 0xb280_1006_ca10_cdde
+    // Plum: plum's own golden (docs/ffi-v1.3.md), MD_HELLO_HASH in golden.rs.
+    static let mdHelloFrames = 60
+    static let mdHelloHash: UInt64 = 0x01aa_248b_2266_abdd
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -81,6 +84,26 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_durian_abi_version(), 1)
         XCTAssertEqual(fb_durian_abi_minor(), 4, "Durian is a CORE-ABI v1.4 core")
         XCTAssertTrue(Fruit.durian.coreVersion.contains("+"), Fruit.durian.coreVersion)
+        XCTAssertEqual(fb_plum_abi_version(), 1)
+        XCTAssertEqual(fb_plum_abi_minor(), 3, "Plum is a CORE-ABI v1.3 core")
+        XCTAssertTrue(Fruit.plum.coreVersion.contains("+"), Fruit.plum.coreVersion)
+    }
+
+    /// Plum: 320x224 filling 4:3, a variable size, two ports, no save on hello.
+    func testMDHelloFramebufferHash() throws {
+        let core = try PlumCore(rom: rom("plum-hello", "md"))
+        XCTAssertEqual(core.info.width, 320)
+        XCTAssertEqual(core.info.height, 224)
+        XCTAssertEqual(core.info.ports, 2)
+        XCTAssertTrue(core.display.variableSize)
+        XCTAssertTrue(core.display.aspect43)
+        XCTAssertFalse(core.sixButton, "hello's header lists a 3-button pad")
+        XCTAssertEqual(core.sramSize, 0)
+        try run(core, frames: Self.mdHelloFrames)
+        XCTAssertEqual(core.frameSize.width, 320)
+        XCTAssertEqual(core.frameSize.height, 224)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.mdHelloHash, String(format: "got %016llx", hash(core)))
     }
 
     /// Durian: a .neo from memory; 304x224 filling 4:3, two ports, the 67584-byte save.
@@ -302,7 +325,8 @@ final class CoreTests: XCTestCase {
                      try CoconutCore(rom: rom("coconut-hello", "a26")),
                      try KiwiCore(rom: rom("kiwi-hello", "pce")),
                      try CherryCore(rom: rom("cherry-hello", "sms")),
-                     try DurianCore(rom: rom("durian-hello", "neo"))] {
+                     try DurianCore(rom: rom("durian-hello", "neo")),
+                     try PlumCore(rom: rom("plum-hello", "md"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -331,7 +355,8 @@ final class CoreTests: XCTestCase {
                      try CoconutCore(rom: rom("coconut-hello", "a26")),
                      try KiwiCore(rom: rom("kiwi-hello", "pce")),
                      try CherryCore(rom: rom("cherry-hello", "sms")),
-                     try DurianCore(rom: rom("durian-hello", "neo"))] {
+                     try DurianCore(rom: rom("durian-hello", "neo")),
+                     try PlumCore(rom: rom("plum-hello", "md"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -405,6 +430,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try CherryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         // Not a .neo.
         XCTAssertThrowsError(try DurianCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // No "SEGA" at $100.
+        XCTAssertThrowsError(try PlumCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

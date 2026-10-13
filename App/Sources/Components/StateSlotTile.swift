@@ -73,6 +73,7 @@ extension Fruit {
         case .kiwi: 256.0 / 240.0 // 16:15, the base size (every dot clock squeezes into it)
         case .cherry: 256.0 / 224.0 // 8:7, the Master System's TV picture (a Game Gear's: Game.slotAspect)
         case .durian: 4.0 / 3.0 // the Neo Geo's 304x224 fills 4:3
+        case .plum: 4.0 / 3.0 // every Genesis frame fills 4:3
         }
     }
 }

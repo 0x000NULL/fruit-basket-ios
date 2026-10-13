@@ -139,7 +139,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian:
+        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
