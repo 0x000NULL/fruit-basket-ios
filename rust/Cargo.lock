@@ -35,6 +35,7 @@ dependencies = [
  "coconut-ffi",
  "fig-ffi",
  "gba-ffi",
+ "kiwi-ffi",
  "nes-ffi",
  "olive-ffi",
  "pear-ffi",
@@ -73,6 +74,23 @@ version = "1.7.1"
 source = "git+https://github.com/0x000NULL/strawberry?rev=d79e86a9bbc8dea5c58c637dffcef5ade5766e73#d79e86a9bbc8dea5c58c637dffcef5ade5766e73"
 dependencies = [
  "gba-core",
+]
+
+[[package]]
+name = "kiwi-core"
+version = "1.0.0"
+source = "git+https://github.com/0x000NULL/kiwi?rev=120ded9c33d8aeaee2118a477a488c28ca012864#120ded9c33d8aeaee2118a477a488c28ca012864"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "kiwi-ffi"
+version = "1.0.0"
+source = "git+https://github.com/0x000NULL/kiwi?rev=120ded9c33d8aeaee2118a477a488c28ca012864#120ded9c33d8aeaee2118a477a488c28ca012864"
+dependencies = [
+ "kiwi-core",
 ]
 
 [[package]]

@@ -14,3 +14,4 @@
 *.cue -text
 test-roms/ps1/*.NOTICE.txt -text
 *.a26 binary
+*.pce binary

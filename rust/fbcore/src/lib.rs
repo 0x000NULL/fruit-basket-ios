@@ -1,9 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
 //! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1),
-//! `pear-ffi` (v1.2), `fig-ffi` and `coconut-ffi` (v1.3) as rlibs and re-exports them. Their
+//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi` and `kiwi-ffi` (v1.3) as rlibs and re-exports them. Their
 //! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`,
-//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`) are kept in `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
@@ -13,6 +13,7 @@ use std::ffi::c_char;
 pub use coconut_ffi;
 pub use fig_ffi;
 pub use gba_ffi;
+pub use kiwi_ffi;
 pub use nes_ffi;
 pub use olive_ffi;
 pub use pear_ffi;
@@ -118,8 +119,8 @@ macro_rules! assert_v1_3_types {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi);
-assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi);
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi);
+assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi);
 assert_v1_2_types!(pear_ffi);
 assert_v1_3_types!(fig_ffi);
 // Coconut is v1.3 with only the 4:3 flag of its shared types (no discs, so no FbFile; no pad kinds).
@@ -174,6 +175,12 @@ pub extern "C" fn fbcore_coconut_version() -> *const c_char {
     versions::COCONUT_FFI.as_ptr().cast()
 }
 
+/// The linked kiwi-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_kiwi_version() -> *const c_char {
+    versions::KIWI_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +197,7 @@ mod tests {
             fbcore_pear_version(),
             fbcore_fig_version(),
             fbcore_coconut_version(),
+            fbcore_kiwi_version(),
         ] {
             let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
             // All are pinned by git rev, so all carry "+<short sha>".
@@ -219,6 +227,12 @@ mod tests {
     fn coconut_is_v1_3() {
         assert_eq!(coconut_ffi::fb_coconut_abi_version(), 1);
         assert_eq!(coconut_ffi::fb_coconut_abi_minor(), 3);
+    }
+
+    #[test]
+    fn kiwi_is_v1_3() {
+        assert_eq!(kiwi_ffi::fb_kiwi_abi_version(), 1);
+        assert_eq!(kiwi_ffi::fb_kiwi_abi_minor(), 3);
     }
 
     #[test]
@@ -269,6 +283,12 @@ mod tests {
             let c = coconut_ffi::fb_coconut_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(c.is_null());
             assert_eq!(st, coconut_ffi::FbStatus::ErrRom);
+
+            // The same 4096 zero bytes: not whole 8 KB banks.
+            let mut st = kiwi_ffi::FbStatus::Ok;
+            let k = kiwi_ffi::fb_kiwi_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(k.is_null());
+            assert_eq!(st, kiwi_ffi::FbStatus::ErrRom);
         }
     }
 
@@ -305,6 +325,10 @@ mod tests {
             assert_eq!(coconut_ffi::fb_coconut_sram_size(ptr::null()), 0);
             coconut_ffi::fb_coconut_set_axes(ptr::null_mut(), 0, ptr::null(), 0);
             coconut_ffi::fb_coconut_destroy(ptr::null_mut());
+            kiwi_ffi::fb_kiwi_set_region(ptr::null_mut(), false);
+            kiwi_ffi::fb_kiwi_set_six_button(ptr::null_mut(), true);
+            assert_eq!(kiwi_ffi::fb_kiwi_sram_size(ptr::null()), 0);
+            kiwi_ffi::fb_kiwi_destroy(ptr::null_mut());
         }
     }
 }

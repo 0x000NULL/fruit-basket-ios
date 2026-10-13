@@ -1,0 +1,17 @@
+# Kiwi (PC Engine), CORE-ABI v1.3: fb_kiwi_* only. It uses v1.0 and v1.1 types only, plus two
+# extras (set_region, set_six_button); the shared types come from their own fragments (gba.toml,
+# v11-types.toml, v13-types.toml); fbcore const-asserts that every crate agrees.
+language = "C"
+no_includes = true
+style = "both"
+usize_is_size_t = true
+documentation = true
+
+[export]
+exclude = ["FbCore", "FbStatus", "FbInfo", "FbDisplay", "FbDisplayFlags"]
+# Functions only: no types (they come from the shared fragments) and no constants (the crate's
+# pub consts would become clashing C macros).
+item_types = ["functions"]
+
+[fn]
+sort_by = "None"

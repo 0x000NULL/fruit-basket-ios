@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{coconut_ffi, fig_ffi, gba_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
+use fbcore::{coconut_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -724,5 +724,145 @@ fn a26_audio_rate_and_state_round_trip() {
             "a loaded state replays the same frames"
         );
         coconut_ffi::fb_coconut_destroy(core);
+    }
+}
+
+// Kiwi (PC Engine, CORE-ABI v1.3 mapped with v1.0 and v1.1 calls plus two extras): kiwi's own
+// MIT hello.pce (the release asset of v1.0.0, vendored as kiwi-hello.pce so its title doesn't
+// clash with hello.gba). The hash is kiwi's golden (docs/ffi-v1.3.md, "The golden").
+pub const PCE_HELLO_FRAMES: usize = 60;
+pub const PCE_HELLO_HASH: u64 = 0xd43d_374f_f677_d59d;
+/// FNV-1a 64 of the vendored file's bytes (sha256 in test-roms/README.md).
+const PCE_HELLO_FILE_HASH: u64 = 0x16a3_0cf4_d88a_f71c;
+
+fn pce_hello() -> Vec<u8> {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/pce/kiwi-hello.pce"
+    ))
+    .unwrap();
+    assert_eq!(fnv1a64(&rom), PCE_HELLO_FILE_HASH, "kiwi-hello.pce changed");
+    rom
+}
+
+#[test]
+fn pce_hello_framebuffer_hash() {
+    let rom = pce_hello();
+    unsafe {
+        let mut st = kiwi_ffi::FbStatus::ErrPanic;
+        let core = kiwi_ffi::fb_kiwi_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        // CORE-ABI facts for the PC Engine: base 256x240, 8:7 pixels, variable size.
+        let info = kiwi_ffi::fb_kiwi_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (256, 240, 715_909, 11_921, 48_000, 1)
+        );
+        let d = kiwi_ffi::fb_kiwi_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (
+                256,
+                240,
+                512,
+                263,
+                8,
+                7,
+                kiwi_ffi::FbDisplayFlags::DisplayVariableSize as u32
+            )
+        );
+        // The 2 KB backup RAM is always there.
+        assert_eq!(kiwi_ffi::fb_kiwi_sram_size(core), 2048);
+
+        for _ in 0..PCE_HELLO_FRAMES {
+            assert_eq!(kiwi_ffi::fb_kiwi_run_frame(core), kiwi_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        kiwi_ffi::fb_kiwi_frame_size(core, &mut w, &mut h);
+        let px =
+            std::slice::from_raw_parts(kiwi_ffi::fb_kiwi_framebuffer(core), (w * h * 4) as usize);
+        let hash = fnv1a64(px);
+        kiwi_ffi::fb_kiwi_destroy(core);
+        eprintln!("kiwi-hello.pce after {PCE_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+        assert_eq!((w, h), (256, 240));
+        assert_eq!(hash, PCE_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+/// CORE-ABI tests 3 and 4 for Kiwi, which the Swift CoreTests also run: about 48000 audio
+/// frames per emulated second after a warm-up, and save, run, hash; load, run, the same hash.
+#[test]
+fn pce_audio_rate_and_state_round_trip() {
+    let rom = pce_hello();
+    unsafe {
+        let mut st = kiwi_ffi::FbStatus::ErrPanic;
+        let core = kiwi_ffi::fb_kiwi_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(kiwi_ffi::fb_kiwi_run_frame(core), kiwi_ffi::FbStatus::Ok);
+            loop {
+                let n = kiwi_ffi::fb_kiwi_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 11_921.0 / 715_909.0;
+        eprintln!("kiwi audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let hash_after = |core: *mut kiwi_ffi::FbCore| {
+            for _ in 0..60 {
+                assert_eq!(kiwi_ffi::fb_kiwi_run_frame(core), kiwi_ffi::FbStatus::Ok);
+            }
+            let (mut w, mut h) = (0u32, 0u32);
+            kiwi_ffi::fb_kiwi_frame_size(core, &mut w, &mut h);
+            fnv1a64(std::slice::from_raw_parts(
+                kiwi_ffi::fb_kiwi_framebuffer(core),
+                (w * h * 4) as usize,
+            ))
+        };
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            kiwi_ffi::fb_kiwi_state_save(core, &mut out, &mut len),
+            kiwi_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        kiwi_ffi::fb_kiwi_buffer_free(out, len);
+        let first = hash_after(core);
+        assert_eq!(
+            kiwi_ffi::fb_kiwi_state_load(core, state.as_ptr(), state.len()),
+            kiwi_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            hash_after(core),
+            first,
+            "a loaded state replays the same frames"
+        );
+        kiwi_ffi::fb_kiwi_destroy(core);
     }
 }

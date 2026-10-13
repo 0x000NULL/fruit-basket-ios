@@ -899,6 +899,123 @@ FbStatus fb_coconut_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_coconut_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- Kiwi (PC Engine), from kiwi-ffi ---- */
+
+uint32_t fb_kiwi_abi_version(void);
+
+/**
+ * v1.1+: 3.
+ */
+uint32_t fb_kiwi_abi_minor(void);
+
+/**
+ * Create a core from a HuCard image in memory (`.pce`: a 512-byte copier header is stripped, a
+ * raw TurboGrafx dump is turned around). `bios` is ignored (HuCards need none); pass NULL/0. An
+ * empty image, one over 2.5 MB or one that is not whole 8 KB banks is `FB_ERR_ROM`. The core
+ * starts as a TurboGrafx-16 (US) with the 2-button pad; see `fb_kiwi_set_region` and
+ * `fb_kiwi_set_six_button`.
+ */
+FbCore *fb_kiwi_create(const uint8_t *rom,
+                       size_t rom_len,
+                       const uint8_t *_bios,
+                       size_t _bios_len,
+                       FbStatus *out);
+
+void fb_kiwi_destroy(FbCore *core);
+
+/**
+ * 256 x 240 (the base picture), 715909/11921 fps (about 60.054 Hz), 48 kHz, one port.
+ */
+FbInfo fb_kiwi_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base 256 x 240, max 512 x 263, TV pixel aspect 8/7, variable size.
+ */
+FbDisplay fb_kiwi_display(const FbCore *core);
+
+/**
+ * v1.1. The frame `fb_kiwi_framebuffer` holds now: 256, 341 or 512 wide (the dot clock) by the
+ * last frame's display lines. A NULL or poisoned core writes 0 x 0. NULL pointers are skipped.
+ */
+void fb_kiwi_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power cycle. The backup RAM, the buttons, the region and the pad stay as they were.
+ */
+FbStatus fb_kiwi_reset(FbCore *core);
+
+FbStatus fb_kiwi_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, `frame_size` pixels, row stride width * 4. The pointer is the same for
+ * the core's lifetime (a 512 x 263 buffer).
+ */
+const uint8_t *fb_kiwi_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_kiwi_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Port 0: bit 0 A = I, 1 B = II, 2 Select, 3 Start = RUN, 4-7 the D-pad, and for the Avenue
+ * Pad 6 bit 8 R = VI, 9 L = V, 10 X = III, 11 Y = IV. Other ports and bits are ignored. A host
+ * input: kept across reset and state load.
+ */
+void fb_kiwi_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * Kiwi. Port $1000 bit 6: true for a TurboGrafx-16 (US, the default), false for a PC Engine
+ * (Japan). US cards check it and lock out on a PC Engine (COMPAT "Region"); the app takes it from
+ * the file name ("(USA)", "(Japan)") as the desktop frontend does. A host input: kept across
+ * reset and state load; takes effect at once (games read it at boot, so set it before the first
+ * frame or reset after).
+ */
+void fb_kiwi_set_region(FbCore *core, bool us);
+
+/**
+ * Kiwi. Plugs the Avenue Pad 6 (true) or the 2-button pad (false, the default) into port 0
+ * (COMPAT "Avenue Pad 6"): III-VI read from mask bits 10, 11, 9, 8. Games not made for it can
+ * misread it, so it is a per-game choice. A host input: kept across reset and state load.
+ */
+void fb_kiwi_set_six_button(FbCore *core, bool on);
+
+/**
+ * The backup RAM: 2048 bytes, always present (the Tennokoe 2 / TurboBooster Plus / CD unit's).
+ */
+size_t fb_kiwi_sram_size(const FbCore *core);
+
+/**
+ * Copies the backup RAM (up to `cap` bytes) and clears its dirty flag.
+ */
+size_t fb_kiwi_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Replaces the backup RAM with exactly 2048 bytes (`FB_ERR_SAVE` otherwise). Call after create,
+ * before the first frame.
+ */
+FbStatus fb_kiwi_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+/**
+ * True if the game wrote the backup RAM since the app last read it.
+ */
+bool fb_kiwi_sram_dirty(const FbCore *core);
+
+/**
+ * Kiwi's own versioned state (magic `KIWI`, version, the card's identity, the machine), about
+ * 80 KB. Free it with `fb_kiwi_buffer_free`.
+ */
+FbStatus fb_kiwi_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_kiwi_state_save`. A state from another card or another version, or garbage, is
+ * `FB_ERR_STATE` and changes nothing. The backup RAM stays as it is (a load never rolls a save
+ * back); the host inputs are re-applied.
+ */
+FbStatus fb_kiwi_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_kiwi_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -941,6 +1058,11 @@ const char *fbcore_fig_version(void);
  * The linked coconut-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_coconut_version(void);
+
+/**
+ * The linked kiwi-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_kiwi_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */
