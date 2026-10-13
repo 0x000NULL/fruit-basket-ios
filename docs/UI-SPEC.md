@@ -748,3 +748,43 @@ too. The core is CORE-ABI v1.3 with only the 4:3 flag and `set_axes` (`fb_coconu
   coconut's 16 px favicon, for Paper and Night alike, as for Fig.
 - **Test ROM:** coconut's own `hello.a26`, vendored as `coconut-hello.a26` so its title doesn't
   clash with `hello.gba`.
+
+## 16. Kiwi (PC Engine / TurboGrafx-16)
+
+There is no phone mock for Kiwi; this section is the spec, and the Android app follows it too.
+The core is mapped against CORE-ABI v1.3 but uses only v1.0 and v1.1 calls, plus two Kiwi
+extras, `fb_kiwi_set_region` and `fb_kiwi_set_six_button` (kiwi's `docs/ffi-v1.3.md`).
+
+- **Games:** `.pce` HuCard images in `Kiwi/games/` (a copier header and bit-reversed
+  TurboGrafx dumps are handled by the core). A zip holding a `.pce` imports it.
+- **Region, from the file name** (a card's bytes don't say where it was sold, and US cards lock
+  out on a PC Engine). It's a PC Engine (Japan) when one of the name's parenthesised groups
+  lists "Japan" or "J", and no group lists USA, U, World or W: "(Japan)", "(J)". Anything else
+  is a TurboGrafx-16 (US): "(USA)", "(Japan, USA)", no tag. Case-insensitive, items split on
+  commas. It's set right after create, before the save restore and the first frame.
+- **6-button pad:** a per-game toggle, "6-button pad", in the Game sheet's Settings… (a
+  "Controller" section). Off by default: games not made for the Avenue Pad 6 can misread it.
+  It's applied when the game starts.
+- **Picture:** Mulberry's path (§12). Every dot clock (256, 341 or 512 wide) and line count is
+  drawn into the rectangle of the base 256×240, at integer scale on the base. Pause's **Aspect**
+  row applies (`tv_par` 8/7, no 4:3 flag), titled **Square** and **TV** for Kiwi (Square is
+  16:15 at 256×240, TV about 1.22:1; "8:7" and "4:3" are SNES numbers). Kiwi keeps its own
+  choice (default Square) and has no Settings row. Covers and thumbnails are 256:240.
+- **Controls:**
+  - Portrait, 2-button pad: the 156 pt d-pad at left 20; **II** (bit B) and **I** (bit A), 76 pt,
+    side by side at right 20 (I on the right, a little higher); **Select** and **Run** (bit
+    Start) centred below. Offsets as Olive's.
+  - Portrait, 6-button pad: the Avenue Pad's two rows of three, 56 pt with 6 pt gaps, at right
+    20: **III II I** on the bottom row and **IV V VI** above it (III = X, IV = Y, V = L, VI =
+    R).
+  - Landscape: the 150 pt d-pad, and II and I (68 pt) or the two rows (52 pt) at the sides;
+    Pause + Select bottom left, Run + FF bottom right, inside the symmetric inset.
+  - Controllers: the usual mapping (§4.6). East is I, south is II; with the 6-button pad,
+    north is III, west IV, and the shoulders V and VI.
+- **Fast forward 2×**, in the portrait top bar, the landscape overlay and Pause. No rewind.
+- **Saves:** the 2 KB backup RAM, always present, as `<Title>.sav`. A state load or reset keeps
+  the live backup RAM.
+- **Pause:** the portrait sheet is 600 pt, for the Aspect row.
+- **Library:** No. 18, "PCE" ("PCE · TG16" in the Basket). The Basket card is kiwi's 256 px
+  icon; the 16 px sprite is kiwi's, with its night variant.
+- **Test ROM:** kiwi's own `hello.pce`, vendored as `kiwi-hello.pce`.

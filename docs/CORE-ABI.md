@@ -36,13 +36,15 @@ app implements it yet. See [v1.4 additions](#v14-additions).
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `af9fb81` |
 | Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.0 `2521759` |
 | Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` (branch `coconut`; not on TestFlight yet) |
+| Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` (branch `kiwi`; not on TestFlight yet) |
 
-`fbcore.h` declares 159 functions with Coconut (138 before it, 106 before Fig, 83 before Pear). The release pins changed no signatures or
+`fbcore.h` declares 181 functions with Kiwi (159 with Coconut, 138 before it, 106 before Fig, 83
+before Pear). The release pins changed no signatures or
 layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -57,7 +59,7 @@ layouts.
   for the v1.2 shared types `FB_MAX_SCREENS`/`FbScreenRect`/`FbScreens` on the first v1.2 crate,
   pear-ffi; then `fb_pear_*`; then a types-only run for the v1.3 shared types
   `FB_DISPLAY_ASPECT_4_3`/`FbPadKind`/`FbFile` on the first v1.3 crate, fig-ffi; then `fb_fig_*`
-  and `fb_coconut_*`, then `fbcore_*`, with the shared types excluded) and stitches
+  `fb_coconut_*` and `fb_kiwi_*`, then `fbcore_*`, with the shared types excluded) and stitches
   `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
   stale.
@@ -202,6 +204,10 @@ added in v2.
 
 As shipped, the app doesn't use `fb_nes_set_zapper` or `fb_gba_set_sun_level` yet; there is no
 UI for them. `fb_nes_set_cheats` is used, through the Game sheet's per-game Settings.
+
+Kiwi adds two: `fb_kiwi_set_region(FbCore*, bool us)` (TurboGrafx-16 or PC Engine; the app takes
+it from the file name) and `fb_kiwi_set_six_button(FbCore*, bool on)` (the Avenue Pad 6, a
+per-game choice). Both are host inputs set before the first frame ([UI-SPEC](UI-SPEC.md) §16).
 
 Durian adds one extra outside CORE-ABI: `fb_durian_set_name(const FbFile*, char* out, size_t
 cap)`, core-less, which reads only a zip's central directory and returns the canonical set name
@@ -793,6 +799,11 @@ refused.
   using only the 4:3 flag and `set_axes` (coconut `docs/ffi-v1.3.md`). Golden
   `coconut-hello.a26` after 60 frames: FNV-1a 64 = `cabe7fa3072195f8` (160x206). 4096 zero
   bytes are `FB_ERR_ROM`. `fbcore.h` has 159 functions.
+- kiwi-ffi v1.0.0 (`c5e4afd`, 2026-10-13, branch `kiwi`): `abi_minor` 3, using only v1.0 and
+  v1.1 calls, plus the core-specific extras `fb_kiwi_set_region(core, bool us)` and
+  `fb_kiwi_set_six_button(core, bool on)` (host inputs, kept across reset and state loads;
+  kiwi `docs/ffi-v1.3.md`). Golden `kiwi-hello.pce` after 60 frames: FNV-1a 64 =
+  `d43d374ff677d59d` (256x240). `fbcore.h` has 181 functions.
 - **v1.4** (frozen 2026-10-12 at durian `05d9419`, agreed with Durian and Android;
   additive): `create_files` (files[0] the game, parent candidates found by CRC,
   stricter `FbFile` lifetimes, a 96 MB cart budget), the core-less `parent_set`, `title`,
