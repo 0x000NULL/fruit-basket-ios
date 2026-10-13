@@ -1016,6 +1016,123 @@ FbStatus fb_kiwi_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_kiwi_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- Cherry (Master System / Game Gear), from cherry-ffi ---- */
+
+uint32_t fb_cherry_abi_version(void);
+
+/**
+ * v1.1+: 3.
+ */
+uint32_t fb_cherry_abi_minor(void);
+
+/**
+ * Create a core from a cart image in memory (`.sms` / `.gg`; a 512-byte copier header is
+ * dropped). The header decides the system (region codes 5-7 are a Game Gear) and the region; a
+ * cart without one is an export Master System. `fb_cherry_create_named` takes the file name
+ * instead, as the desktop does. `bios` is ignored (Cherry never uses one); pass NULL/0. An image
+ * under 8 KB, over 4 MB or not whole 8 KB banks is `FB_ERR_ROM`.
+ */
+FbCore *fb_cherry_create(const uint8_t *rom,
+                         size_t rom_len,
+                         const uint8_t *_bios,
+                         size_t _bios_len,
+                         FbStatus *out);
+
+/**
+ * Cherry. `fb_cherry_create` with the image's file name (UTF-8, no directories needed): its
+ * extension picks the system (`.gg` a Game Gear, `.sms` a Master System, any case; otherwise
+ * the header), its tags the region (a name tagged Japan only, "(Japan)", "(JP)", "(J)", is
+ * Japan; any other leaves the header's region), exactly as the desktop frontend. A Japanese
+ * Master System has the FM unit. A NULL name is `fb_cherry_create`.
+ */
+FbCore *fb_cherry_create_named(const uint8_t *rom,
+                               size_t rom_len,
+                               const char *file_name,
+                               FbStatus *out);
+
+void fb_cherry_destroy(FbCore *core);
+
+/**
+ * The picture (256 x 224, or the Game Gear's 160 x 144), 3579545/59736 fps (about 59.92 Hz),
+ * 48 kHz, two ports on a Master System, one on a Game Gear.
+ */
+FbInfo fb_cherry_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: a Master System is 256 x 224 (base and max: every frame), TV pixel aspect
+ * 8/7; a Game Gear is 160 x 144, square. Both fixed size.
+ */
+FbDisplay fb_cherry_display(const FbCore *core);
+
+/**
+ * v1.1. The frame `fb_cherry_framebuffer` holds: always 256 x 224 (Master System) or 160 x 144
+ * (Game Gear). A NULL or poisoned core writes 0 x 0. NULL pointers are skipped.
+ */
+void fb_cherry_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power cycle. Cart RAM and the buttons stay as they were.
+ */
+FbStatus fb_cherry_reset(FbCore *core);
+
+FbStatus fb_cherry_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, `frame_size` pixels, row stride width * 4. The pointer is the same for
+ * the core's lifetime (a 256 x 224 buffer).
+ */
+const uint8_t *fb_cherry_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_cherry_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Port 0 is pad 1, port 1 pad 2 (Master System only). By position: bit 0 A = button 2 (the
+ * right-hand one), 1 B = button 1, 3 Start = Pause (Master System, an NMI on the press) or the
+ * Game Gear's Start (port 0), 4-7 the D-pad. Other ports and bits are ignored. A host input:
+ * kept across reset and state load.
+ */
+void fb_cherry_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * Cart RAM: 32768 bytes, always reported (a cart's battery RAM is 8K or 16K at its start; the
+ * game decides whether it uses it).
+ */
+size_t fb_cherry_sram_size(const FbCore *core);
+
+/**
+ * Copies cart RAM (up to `cap` bytes) and clears its dirty flag.
+ */
+size_t fb_cherry_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Replaces cart RAM with exactly 32768 bytes (`FB_ERR_SAVE` otherwise). Call after create,
+ * before the first frame.
+ */
+FbStatus fb_cherry_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+/**
+ * True if the game wrote cart RAM (or a state load changed it) since the app last read it.
+ */
+bool fb_cherry_sram_dirty(const FbCore *core);
+
+/**
+ * Cherry's own versioned state (magic `CHRY`, version, the cart's identity, the machine with its
+ * cart RAM), about 90 KB. Free it with `fb_cherry_buffer_free`.
+ */
+FbStatus fb_cherry_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_cherry_state_save`. A state from another cart or another version, or garbage, is
+ * `FB_ERR_STATE` and changes nothing. **Cart RAM comes back as the state had it** (a load rolls a
+ * battery save back; `sram_dirty` turns true when that changed it); the buttons are re-applied.
+ */
+FbStatus fb_cherry_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_cherry_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -1063,6 +1180,11 @@ const char *fbcore_coconut_version(void);
  * The linked kiwi-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_kiwi_version(void);
+
+/**
+ * The linked cherry-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_cherry_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

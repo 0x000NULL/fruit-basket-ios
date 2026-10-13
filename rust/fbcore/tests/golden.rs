@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{coconut_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
+use fbcore::{cherry_ffi, coconut_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -864,5 +864,157 @@ fn pce_audio_rate_and_state_round_trip() {
             "a loaded state replays the same frames"
         );
         kiwi_ffi::fb_kiwi_destroy(core);
+    }
+}
+
+// Cherry (Master System / Game Gear, CORE-ABI v1.3 mapped with v1.0 and v1.1 calls plus
+// create_named): cherry's own MIT hello.sms (the release asset of v1.0.0, vendored as
+// cherry-hello.sms so its title doesn't clash with hello.gba). The frame is the 256x224 TV
+// picture: the 192 VDP lines between two 16-line border bands. The hash is cherry's golden
+// (docs/ffi-v1.3.md, "The golden").
+pub const SMS_HELLO_FRAMES: usize = 60;
+pub const SMS_HELLO_HASH: u64 = 0x8617_a352_0516_c09d;
+/// FNV-1a 64 of the vendored file's bytes (sha256 in test-roms/README.md).
+const SMS_HELLO_FILE_HASH: u64 = 0x43c3_9e1d_59fd_68f8;
+
+fn sms_hello() -> Vec<u8> {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/sms/cherry-hello.sms"
+    ))
+    .unwrap();
+    assert_eq!(fnv1a64(&rom), SMS_HELLO_FILE_HASH, "cherry-hello.sms changed");
+    rom
+}
+
+#[test]
+fn sms_hello_framebuffer_hash() {
+    let rom = sms_hello();
+    unsafe {
+        let mut st = cherry_ffi::FbStatus::ErrPanic;
+        let core = cherry_ffi::fb_cherry_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        // CORE-ABI facts for the Master System: a fixed 256x224 TV picture, 8:7 pixels.
+        let info = cherry_ffi::fb_cherry_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (256, 224, 3_579_545, 59_736, 48_000, 2)
+        );
+        let d = cherry_ffi::fb_cherry_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (256, 224, 256, 224, 8, 7, 0)
+        );
+        // Cart RAM is always 32 KB; the game decides whether it is a battery save.
+        assert_eq!(cherry_ffi::fb_cherry_sram_size(core), 32_768);
+
+        for _ in 0..SMS_HELLO_FRAMES {
+            assert_eq!(cherry_ffi::fb_cherry_run_frame(core), cherry_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        cherry_ffi::fb_cherry_frame_size(core, &mut w, &mut h);
+        let px = std::slice::from_raw_parts(
+            cherry_ffi::fb_cherry_framebuffer(core),
+            (w * h * 4) as usize,
+        );
+        let hash = fnv1a64(px);
+        cherry_ffi::fb_cherry_destroy(core);
+        eprintln!("cherry-hello.sms after {SMS_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+        assert_eq!((w, h), (256, 224));
+        assert_eq!(hash, SMS_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+/// create_named: a ".gg" name makes the same cart a Game Gear (160x144, one port).
+#[test]
+fn sms_hello_named_gg_is_a_game_gear() {
+    let rom = sms_hello();
+    let name = c"Hello (World).gg";
+    unsafe {
+        let mut st = cherry_ffi::FbStatus::ErrPanic;
+        let core =
+            cherry_ffi::fb_cherry_create_named(rom.as_ptr(), rom.len(), name.as_ptr(), &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        let info = cherry_ffi::fb_cherry_info(core);
+        assert_eq!((info.width, info.height, info.ports), (160, 144, 1));
+        let d = cherry_ffi::fb_cherry_display(core);
+        assert_eq!((d.tv_par_num, d.tv_par_den), (1, 1));
+        cherry_ffi::fb_cherry_destroy(core);
+    }
+}
+
+/// CORE-ABI tests 3 and 4 for Cherry, which the Swift CoreTests also run: about 48000 audio
+/// frames per emulated second after a warm-up, and save, run, hash; load, run, the same hash.
+#[test]
+fn sms_audio_rate_and_state_round_trip() {
+    let rom = sms_hello();
+    unsafe {
+        let mut st = cherry_ffi::FbStatus::ErrPanic;
+        let core = cherry_ffi::fb_cherry_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(cherry_ffi::fb_cherry_run_frame(core), cherry_ffi::FbStatus::Ok);
+            loop {
+                let n = cherry_ffi::fb_cherry_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 59_736.0 / 3_579_545.0;
+        eprintln!("cherry audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let hash_after = |core: *mut cherry_ffi::FbCore| {
+            for _ in 0..60 {
+                assert_eq!(cherry_ffi::fb_cherry_run_frame(core), cherry_ffi::FbStatus::Ok);
+            }
+            fnv1a64(std::slice::from_raw_parts(
+                cherry_ffi::fb_cherry_framebuffer(core),
+                256 * 224 * 4,
+            ))
+        };
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            cherry_ffi::fb_cherry_state_save(core, &mut out, &mut len),
+            cherry_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        cherry_ffi::fb_cherry_buffer_free(out, len);
+        let first = hash_after(core);
+        assert_eq!(
+            cherry_ffi::fb_cherry_state_load(core, state.as_ptr(), state.len()),
+            cherry_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            hash_after(core),
+            first,
+            "a loaded state replays the same frames"
+        );
+        cherry_ffi::fb_cherry_destroy(core);
     }
 }
