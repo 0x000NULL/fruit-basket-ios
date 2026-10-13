@@ -22,10 +22,10 @@ through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag f
 
 **v1.4** (frozen 2026-10-12 with Durian and Android) adds games made of
 several files (zip sets, with a clone's parent), the machine and region, a calendar and the
-arcade cabinet's settings for Durian (Neo Geo, `fb_durian_`). Additive again; no core in the
-app linked it until Durian (branch `durian`). See [v1.4 additions](#v14-additions).
+arcade cabinet's settings for Durian (Neo Geo, `fb_durian_`). Additive again; Durian is the
+first core in the app to link it (TestFlight 0.8.0). See [v1.4 additions](#v14-additions).
 
-**Linked today (main; TestFlight 0.7.0, build 20261008.1720, ships exactly these):**
+**Linked today (main; TestFlight 0.8.0, build 20261013.0351, ships exactly these):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -35,11 +35,11 @@ app linked it until Durian (branch `durian`). See [v1.4 additions](#v14-addition
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `af9fb81` |
 | Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.0 `2521759` |
-| Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` (branch `coconut`; not on TestFlight yet) |
-| Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` (branch `kiwi`; not on TestFlight yet) |
-| Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `1d5a162` (branch `cherry`; not on TestFlight yet) |
-| Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` (branch `durian`; not on TestFlight yet) |
-| Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `8731c2e` (branch `plum`; not on TestFlight yet) |
+| Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` |
+| Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` |
+| Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `1d5a162` |
+| Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` |
+| Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `8731c2e` |
 
 `fbcore.h` declares 250 functions with Plum (230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
 before Pear). The release pins changed no signatures or

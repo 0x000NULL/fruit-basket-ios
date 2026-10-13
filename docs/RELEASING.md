@@ -33,9 +33,10 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.5.0 | `20261007.2302` | `78f16f3` | + Pear v0.1.1 (DS), Crabapple v1.0.0; tour 6/6 on `78f16f3`; VALID |
 | 0.6.0 | `20261008.1414` | `1358635` | + Fig v0.1.1 (PS1), Pear v0.2.0; tour 7/7 on `1358635`; VALID |
 | 0.7.0 | `20261008.1720` | `8be5b1d` | Pear v1.0.0, Fig v1.0.0 (Fig states from 0.6.0 reset, cards kept); tour 7/7 on `8be5b1d`; VALID |
+| 0.8.0 | `20261013.0351` | `6ce1859` | + Plum (Genesis), Cherry (SMS / GG), Kiwi (PCE), Durian (Neo Geo), Coconut (2600), all v1.0.0; tour 12/12 on `a2081f9` (same code); VALID |
 
 - **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
-  the version TestFlight shows. It is `0.5.0` today, which is already on TestFlight. **Bump it on
+  the version TestFlight shows. It is `0.8.0` today, which is already on TestFlight. **Bump it on
   main, in its own commit, before cutting the next release**; the version number is chosen then. `release.sh` uses it by default,
   prints it in the preflight, and fails if the archived app's `CFBundleShortVersionString`
   doesn't match. `--marketing X.Y.Z` overrides it for one build without editing the file (0.2.0,
@@ -170,7 +171,7 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (main; TestFlight 0.7.0, build `20261008.1720`, ships exactly these).** Every
+**Current pins (main; TestFlight 0.8.0, build `20261013.0351`, ships exactly these).** Every
 core is at its latest tag. The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
 golden unchanged. Pear states carry over (STATE_VERSION 2 in both; a v0.2.0 state loads in v1.0.0
 and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0.2.0 or later
@@ -184,11 +185,11 @@ and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 | `pear-ffi` (pear) | v1.0.0 | `af9fb81` | v0.2.0 `0610ea7` (0.6.0); v0.1.1 `bdeb233` (0.5.0) |
 | `fig-ffi` (fig) | v1.0.0 | `2521759` | v0.2.0 `14f6a23` (never shipped); v0.1.1 `535fb12` (0.6.0) |
-| `coconut-ffi` (coconut) | v1.0.0 | `52e57fb` | new, on branch `coconut` (not on main or TestFlight yet) |
-| `kiwi-ffi` (kiwi) | v1.0.0 | `c5e4afd` | new, on branch `kiwi` (stacked on `coconut`) |
-| `cherry-ffi` (cherry) | v1.0.0 | `1d5a162` | new, on branch `cherry` (stacked on `kiwi`) |
-| `durian-ffi` (durian) | v1.0.0 | `aba5862` | new, on branch `durian` (stacked on `cherry`) |
-| `plum-ffi` (plum) | v1.0.0 | `8731c2e` | new, on branch `plum` (stacked on `durian`) |
+| `coconut-ffi` (coconut) | v1.0.0 | `52e57fb` | new in 0.8.0 |
+| `kiwi-ffi` (kiwi) | v1.0.0 | `c5e4afd` | new in 0.8.0 |
+| `cherry-ffi` (cherry) | v1.0.0 | `1d5a162` | new in 0.8.0 |
+| `durian-ffi` (durian) | v1.0.0 | `aba5862` | new in 0.8.0 |
+| `plum-ffi` (plum) | v1.0.0 | `8731c2e` | new in 0.8.0 |
 
 
 ## Adding a core
