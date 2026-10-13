@@ -239,11 +239,13 @@ struct CoreDisplay: Equatable, Sendable {
     }
 
     /// A frame's size in base pixels: 512-wide hi-res frames count as the base width, and
-    /// interlaced frames (taller than any progressive one) as half their height.
+    /// interlaced frames (over 1.5x the base height) as half their height.
     func logicalSize(frameWidth w: Int, frameHeight h: Int) -> (width: Int, height: Int) {
         guard variableSize else { return (max(w, 1), max(h, 1)) }
         let width = w > baseWidth ? baseWidth : w
-        let height = h > maxHeight / 2 + 1 ? h / 2 : h
+        // Interlaced only when over 1.5x the base height: SNES 448/478 over 224 halve, but
+        // Kiwi's 224-242 lines over 240 (max 263 is overscan, not interlace) don't.
+        let height = h * 2 > baseHeight * 3 ? h / 2 : h
         return (max(width, 1), max(height, 1))
     }
 }

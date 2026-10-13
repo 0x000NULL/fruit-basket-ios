@@ -47,6 +47,19 @@ final class KiwiTests: XCTestCase {
         XCTAssertTrue(KiwiRegion.isUS(fileName: "Jackie Chan (Unl).pce"), "only whole items count")
     }
 
+    // MARK: Picture
+
+    /// Every dot clock lands in the base width, and a 224-242-line frame keeps its height: max
+    /// 263 is overscan, not interlace (an Android CI catch; the old rule halved them).
+    func testFramesKeepTheirLinesAndSqueezeToTheBaseWidth() throws {
+        let display = try KiwiCore(rom: hello()).display
+        for (w, h, lw, lh) in [(256, 240, 256, 240), (341, 224, 256, 224), (512, 242, 256, 242), (256, 263, 256, 263)] {
+            let l = display.logicalSize(frameWidth: w, frameHeight: h)
+            XCTAssertEqual(l.width, lw, "\(w)x\(h)")
+            XCTAssertEqual(l.height, lh, "\(w)x\(h)")
+        }
+    }
+
     // MARK: Aspect
 
     /// tv_par 8/7 and no 4:3 flag: the Aspect row shows, with Kiwi's own titles and default key.
