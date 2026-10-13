@@ -788,3 +788,44 @@ extras, `fb_kiwi_set_region` and `fb_kiwi_set_six_button` (kiwi's `docs/ffi-v1.3
 - **Library:** No. 18, "PCE" ("PCE · TG16" in the Basket). The Basket card is kiwi's 256 px
   icon; the 16 px sprite is kiwi's, with its night variant.
 - **Test ROM:** kiwi's own `hello.pce`, vendored as `kiwi-hello.pce`.
+
+## 17. Cherry (Master System / Game Gear)
+
+There is no phone mock for Cherry; this section is the spec, and the Android app follows it too.
+The core is mapped against CORE-ABI v1.3 but uses only v1.0 and v1.1 calls, plus one Cherry
+extra, `fb_cherry_create_named` (cherry's `docs/ffi-v1.3.md`).
+
+- **Games:** `.sms` and `.gg` files in `Cherry/games/`. The system label is per game, like
+  Olive's: "GG" for a `.gg` file, "SMS" otherwise. Consoles "SMS · GG".
+- **Create:** always `fb_cherry_create_named` with the file name. Its extension picks the system
+  (".gg" a Game Gear), and its tags the region (a Japan-only name is a Japanese Master System,
+  with the FM unit). The app then reads the system from the core: 160×144 and one port is a
+  Game Gear. That, not the extension, decides the overlay and the picture.
+- **Picture:** a Master System frame is the 256×224 TV picture: the 192 VDP lines between two
+  16-line bands of the border colour (a 224-line game fills it). Pause's **Aspect** row applies
+  (`tv_par` 8/7) with Mulberry's titles, 8:7 and 4:3 · TV, and Cherry keeps its own choice
+  (default 8:7, no Settings row). A Game Gear is 160×144 with square pixels and no Aspect row.
+  Thumbnails and covers use the game's own base: 8:7, or 10:9 for a Game Gear.
+- **Controls** (by position; there's no Select):
+  - Portrait: the 156 pt d-pad at left 20; **1** (bit B) and **2** (bit A), 76 pt, side by side
+    at right 20 (2 on the right, a little higher); one key, 72×36, centred below on bit Start:
+    **Pause** on a Master System (the console's button, an NMI on the press) or **Start** on a
+    Game Gear.
+  - Landscape: the 150 pt d-pad, and 1 and 2 (68 pt) at the sides; the app's Pause bottom left;
+    the console key and FF bottom right.
+  - Controllers: the usual mapping (§4.6). East is 2, south is 1, Options is the console key.
+- **Saves.** Cart RAM is always 32 KB, and a cart can't say whether it has a battery: the game
+  decides by writing it.
+  - `<Title>.sav` is written only once `sram_dirty` has turned true, or when a `.sav` already
+    existed (it's restored at boot, 32768 bytes). Until then Pause says "no battery save".
+  - **States carry cart RAM, and loading one rolls the save back** to what it was then. Every
+    slot load and every resume from `auto.state` arms a one-generation backup: the first battery
+    write after it first copies the current `.sav` to `<Title>.sav.bak`. Remove (with saves)
+    deletes it too.
+  - Pause says so under the state slots: "Loading a state also restores the game's save from
+    that moment."
+- **Fast forward 2×**, in the portrait top bar, the landscape overlay and Pause. No rewind.
+- **Pause:** the portrait sheet is 600 pt on a Master System (the Aspect row).
+- **Library:** No. 17. The Basket card is cherry's 256 px icon; the 16 px sprite is cherry's,
+  with its night variant.
+- **Test ROM:** cherry's own `hello.sms`, vendored as `cherry-hello.sms`.

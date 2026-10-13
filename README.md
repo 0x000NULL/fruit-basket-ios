@@ -1,10 +1,11 @@
 # Fruit Basket for iOS
 
-One iOS app with eight Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
+One iOS app with nine Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
 **Fig** (PlayStation, No. 4), **Crabapple** (NES / Famicom,
 No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game Boy / Game Boy Color, No. 9),
-**Pear** (Nintendo DS, No. 10), **Kiwi** (PC Engine, No. 18) and **Coconut** (Atari 2600, No.
-22); Coconut and Kiwi are on branches `coconut` and `kiwi` until they land. The Rust cores are linked in-process behind a C ABI; the app is
+**Pear** (Nintendo DS, No. 10), **Cherry** (Master System / Game Gear, No. 17), **Kiwi** (PC
+Engine, No. 18) and **Coconut** (Atari 2600, No. 22); the last three are on branches `coconut`,
+`kiwi` and `cherry` until they land. The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
 **Status (2026-10-08):** on TestFlight as **0.7.0, build 20261008.1720** (App Store name "Fruit
@@ -50,6 +51,9 @@ the git history for the earlier milestones.
   - **Kiwi:** `.pce` HuCards; the region comes from the file name ("(Japan)" is a PC Engine).
     II and I, or the Avenue Pad 6's six buttons as a per-game choice. Square or TV pixels.
     The 2 KB backup RAM is the `.sav`.
+  - **Cherry:** `.sms` and `.gg`, created with the file name (system and region). 1, 2 and the
+    console's Pause (or the Game Gear's Start). The `.sav` appears once the game writes cart
+    RAM; a state load rolls it back, so the app keeps a `.sav.bak`.
 - **Pause:**
   - Four save-state slots with thumbnails, and a Saved toast with Undo.
   - Integer/Fill, controls, Quit.
@@ -77,7 +81,7 @@ docs/               plan, ABI, UI spec, releasing, Mac setup, review notes, work
 ```
 
 The emulator cores live in their own private repos, `GBA_Emulator` (gba-ffi), `crabapple`
-(nes-ffi), `olive` (olive-ffi), `mulberry` (snes-ffi), `pear` (pear-ffi), `fig` (fig-ffi), `coconut` (coconut-ffi) and `kiwi` (kiwi-ffi). They're pinned by git rev, each at a release
+(nes-ffi), `olive` (olive-ffi), `mulberry` (snes-ffi), `pear` (pear-ffi), `fig` (fig-ffi), `coconut` (coconut-ffi), `kiwi` (kiwi-ffi) and `cherry` (cherry-ffi). They're pinned by git rev, each at a release
 tag's commit, in `rust/fbcore/Cargo.toml`.
 
 ## Build and test (macOS with Xcode only)
@@ -91,13 +95,13 @@ MetalToolchain`), Rust stable with `aarch64-apple-ios` and `aarch64-apple-ios-si
     xcodebuild test -project FruitBasket.xcodeproj -scheme FruitBasket \
       -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 
-- **FruitBasket** scheme: 138 unit tests, including golden framebuffer hashes for every core
+- **FruitBasket** scheme: 145 unit tests, including golden framebuffer hashes for every core
   (they match the Rust goldens in `rust/fbcore/tests/golden.rs`).
-- **FruitBasketScreenshots** scheme: the 9-test UI tour (first run, largest text, the full flow,
-  and the Olive, Mulberry, Pear, Fig, Coconut and Kiwi tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
+- **FruitBasketScreenshots** scheme: the 10-test UI tour (first run, largest text, the full
+  flow, and the Olive, Mulberry, Pear, Fig, Coconut, Kiwi and Cherry tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
   writes the named PNGs. Run it on a freshly erased simulator with nothing else building; see
   the flake history in [docs/WORKING-NOTES.md](docs/WORKING-NOTES.md).
-- Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (25 tests, eleven goldens).
+- Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (29 tests, twelve goldens).
 
 CI (`.github/workflows/ci.yml`) runs all of it except the tour on the self-hosted Mac runner,
 and is green on main. The `FB_DEPS_TOKEN` secret is set; it is a classic PAT for now, and a
@@ -122,7 +126,7 @@ Releases are cut and approved on the Mac. See
 - [docs/CORE-ABI.md](docs/CORE-ABI.md): the C ABI every core implements (v1.0, plus v1.1 for Olive
   and Mulberry, v1.2 for Pear, v1.3 for Fig and Coconut, and v1.4 for Durian)
 - [docs/UI-SPEC.md](docs/UI-SPEC.md): the screens; §10 lists what differs in the shipped build,
-  §11 is Olive, §12 is Mulberry, §13 is Pear, §14 is Fig, §15 is Coconut and §16 is Kiwi
+  §11 is Olive, §12 is Mulberry, §13 is Pear, §14 is Fig, §15 is Coconut, §16 is Kiwi and §17 is Cherry
 - [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup, cutting a build, re-pinning or adding a core
 - [docs/APP-REVIEW.md](docs/APP-REVIEW.md): App Review notes and privacy answers (draft)
 - [test-roms/README.md](test-roms/README.md): test ROM sources and licences
