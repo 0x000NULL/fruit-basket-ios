@@ -789,6 +789,116 @@ FbStatus fb_fig_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_fig_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- Coconut (Atari 2600), from coconut-ffi ---- */
+
+uint32_t fb_coconut_abi_version(void);
+
+/**
+ * v1.1+: 3.
+ */
+uint32_t fb_coconut_abi_minor(void);
+
+/**
+ * Create a core from a cartridge image in memory (.a26 bytes; unzipping is the app's job). The
+ * bankswitching scheme is detected from the size and signatures, and the standard (NTSC or PAL)
+ * from the frames the game draws (`host::probe_standard`). `bios` is ignored (the
+ * 2600 has none); pass NULL/0. An image no scheme fits, or one whose reset vector points
+ * outside the cartridge, is `FB_ERR_ROM`.
+ */
+FbCore *fb_coconut_create(const uint8_t *rom,
+                          size_t rom_len,
+                          const uint8_t *_bios,
+                          size_t _bios_len,
+                          FbStatus *out);
+
+void fb_coconut_destroy(FbCore *core);
+
+/**
+ * NTSC 160 x 206 at 3579545/59736 fps (about 59.923); PAL 160 x 250 at 45473/912 (about
+ * 49.861); 48 kHz, two ports.
+ */
+FbInfo fb_coconut_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base and max 160 x 206 (PAL 250), pixel aspect 103/60 (PAL 25/12), always 4:3
+ * (`FB_DISPLAY_ASPECT_4_3`).
+ */
+FbDisplay fb_coconut_display(const FbCore *core);
+
+/**
+ * v1.1. The frame `fb_coconut_framebuffer` holds (160 x 206, PAL 250); a NULL or poisoned core writes
+ * 0 x 0. NULL pointers are skipped.
+ */
+void fb_coconut_frame_size(const FbCore *core,
+                           uint32_t *width,
+                           uint32_t *height);
+
+/**
+ * Power cycle. Buttons, axes, the switch positions and paddle mode stay as the app left them.
+ */
+FbStatus fb_coconut_reset(FbCore *core);
+
+/**
+ * Runs to the next VSYNC.
+ */
+FbStatus fb_coconut_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, `frame_size` pixels, row stride width * 4. The pointer is the same for
+ * the core's lifetime.
+ */
+const uint8_t *fb_coconut_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R (the TIA's two channels mixed; both sides alike).
+ */
+size_t fb_coconut_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Ports 0 (the left joystick) and 1 (the right): A and B fire, the d-pad is the stick. Port 0
+ * also holds the console: Select = GAME SELECT and Start = GAME RESET while held; each press
+ * of R / L flips the right / left difficulty, and of X flips TV TYPE (colour / B&W). In paddle
+ * mode port p's fire is paddle p's button and its left / right turn the knob. A host input:
+ * kept across reset and state load.
+ */
+void fb_coconut_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * v1.3. `count` axes for a port: left X, left Y, right X, right Y. Coconut reads the left X
+ * (-32768..32767, 0 = centre, positive right) as paddle `port`'s knob in paddle mode: pushed
+ * past the dead zone it sets the knob outright (right = clockwise); centred, the knob stays
+ * where the d-pad turned it. Values past `count` are ignored. A host input.
+ */
+void fb_coconut_set_axes(FbCore *core, uint32_t port, const int16_t *axes, uint32_t count);
+
+/**
+ * The 2600 keeps no saves: 0.
+ */
+size_t fb_coconut_sram_size(const FbCore *_core);
+
+size_t fb_coconut_sram_read(const FbCore *_core, uint8_t *_out, size_t _cap);
+
+/**
+ * `FB_ERR_SAVE`: no cartridge has save RAM (`FB_ERR_ARG` for NULL).
+ */
+FbStatus fb_coconut_sram_write(FbCore *core, const uint8_t *data, size_t _len);
+
+bool fb_coconut_sram_dirty(const FbCore *_core);
+
+/**
+ * Coconut's own versioned state (magic `CCNT`, version, the cartridge's FNV-1a, the machine);
+ * no ROM. Free it with `fb_coconut_buffer_free`.
+ */
+FbStatus fb_coconut_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_coconut_state_save`. Another cartridge's state, another version's, or garbage, is
+ * `FB_ERR_STATE` and changes nothing. The host inputs are re-applied.
+ */
+FbStatus fb_coconut_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_coconut_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -826,6 +936,11 @@ const char *fbcore_pear_version(void);
  * The linked fig-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_fig_version(void);
+
+/**
+ * The linked coconut-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_coconut_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

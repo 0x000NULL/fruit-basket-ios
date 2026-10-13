@@ -2,7 +2,7 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{fig_ffi, gba_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
+use fbcore::{coconut_ffi, fig_ffi, gba_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -592,5 +592,137 @@ fn ps1_audio_rate_and_state_round_trip() {
             "a loaded state replays the same frames"
         );
         fig_ffi::fb_fig_destroy(core);
+    }
+}
+
+// Coconut (Atari 2600, CORE-ABI v1.3 with the 4:3 flag and set_axes only): coconut's own MIT
+// hello.a26 (the release asset of v1.0.0, vendored as coconut-hello.a26 so its title doesn't
+// clash with hello.gba). The hash is coconut's golden (docs/ffi-v1.3.md, "The golden").
+pub const A26_HELLO_FRAMES: usize = 60;
+pub const A26_HELLO_HASH: u64 = 0xcabe_7fa3_0721_95f8;
+/// FNV-1a 64 of the vendored file's bytes (sha256 in test-roms/README.md).
+const A26_HELLO_FILE_HASH: u64 = 0xfa35_5b6d_260c_3b77;
+
+fn a26_hello() -> Vec<u8> {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/a26/coconut-hello.a26"
+    ))
+    .unwrap();
+    assert_eq!(fnv1a64(&rom), A26_HELLO_FILE_HASH, "coconut-hello.a26 changed");
+    rom
+}
+
+#[test]
+fn a26_hello_framebuffer_hash() {
+    let rom = a26_hello();
+    unsafe {
+        let mut st = coconut_ffi::FbStatus::ErrPanic;
+        let core = coconut_ffi::fb_coconut_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        // CORE-ABI facts for the 2600 (NTSC): the television's fixed 160x206 window, 4:3.
+        let info = coconut_ffi::fb_coconut_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (160, 206, 3_579_545, 59_736, 48_000, 2)
+        );
+        let d = coconut_ffi::fb_coconut_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (160, 206, 160, 206, 103, 60, coconut_ffi::FB_DISPLAY_ASPECT_4_3)
+        );
+        // No saves on a 2600.
+        assert_eq!(coconut_ffi::fb_coconut_sram_size(core), 0);
+
+        for _ in 0..A26_HELLO_FRAMES {
+            assert_eq!(coconut_ffi::fb_coconut_run_frame(core), coconut_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        coconut_ffi::fb_coconut_frame_size(core, &mut w, &mut h);
+        let px = std::slice::from_raw_parts(
+            coconut_ffi::fb_coconut_framebuffer(core),
+            (w * h * 4) as usize,
+        );
+        let hash = fnv1a64(px);
+        coconut_ffi::fb_coconut_destroy(core);
+        eprintln!("coconut-hello.a26 after {A26_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+        assert_eq!((w, h), (160, 206));
+        assert_eq!(hash, A26_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+/// CORE-ABI tests 3 and 4 for Coconut, which the Swift CoreTests also run: about 48000 audio
+/// frames per emulated second after a warm-up, and save, run, hash; load, run, the same hash.
+#[test]
+fn a26_audio_rate_and_state_round_trip() {
+    let rom = a26_hello();
+    unsafe {
+        let mut st = coconut_ffi::FbStatus::ErrPanic;
+        let core = coconut_ffi::fb_coconut_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(coconut_ffi::fb_coconut_run_frame(core), coconut_ffi::FbStatus::Ok);
+            loop {
+                let n = coconut_ffi::fb_coconut_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 59_736.0 / 3_579_545.0;
+        eprintln!("coconut audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let hash_after = |core: *mut coconut_ffi::FbCore| {
+            for _ in 0..60 {
+                assert_eq!(coconut_ffi::fb_coconut_run_frame(core), coconut_ffi::FbStatus::Ok);
+            }
+            fnv1a64(std::slice::from_raw_parts(
+                coconut_ffi::fb_coconut_framebuffer(core),
+                160 * 206 * 4,
+            ))
+        };
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            coconut_ffi::fb_coconut_state_save(core, &mut out, &mut len),
+            coconut_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        coconut_ffi::fb_coconut_buffer_free(out, len);
+        let first = hash_after(core);
+        assert_eq!(
+            coconut_ffi::fb_coconut_state_load(core, state.as_ptr(), state.len()),
+            coconut_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            hash_after(core),
+            first,
+            "a loaded state replays the same frames"
+        );
+        coconut_ffi::fb_coconut_destroy(core);
     }
 }

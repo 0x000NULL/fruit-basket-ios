@@ -18,6 +18,7 @@
 #   <first v1.3 core>  v1.3 shared types (FB_DISPLAY_ASPECT_4_3, FbPadKind, FbFile), types only
 #                      (v13-types.toml)
 #   fig-ffi            fb_fig_*
+#   coconut-ffi        fb_coconut_* (v1.3 without FbFile or FbPadKind: the 4:3 flag comes from fig-ffi)
 #   fbcore             fbcore_*
 # Shared types are excluded from every other fragment; fbcore const-asserts that all crates agree.
 # The crate sources are found through `cargo metadata` (git checkouts of the pinned revs).
@@ -124,6 +125,7 @@ for v13 in fig-ffi; do
 done
 
 [[ -z "$(crate_dir fig-ffi)" ]] || add_section fig-ffi "$cfg/fig.toml" "Fig (PlayStation), from fig-ffi" "$work/fig.h"
+[[ -z "$(crate_dir coconut-ffi)" ]] || add_section coconut-ffi "$cfg/coconut.toml" "Coconut (Atari 2600), from coconut-ffi" "$work/coconut.h"
 add_section fbcore "$cfg/fbcore.toml" "build info, from fbcore" "$work/fbcore.h"
 
 {

@@ -1,0 +1,5 @@
+hello.a26: Coconut's own test ROM (MIT, see hello.a26.LICENSE.txt), the golden
+of coconut-ffi (CORE-ABI v1.3, docs/ffi-v1.3.md): FNV-1a 64 of the 160x206
+RGBA framebuffer after 60 frames is cabe7fa3072195f8.
+Source: tests/roms/hello/hello.asm, assembled with dasm 2.20.14.1
+(scripts/dasm-pin.txt). No third-party code or data.

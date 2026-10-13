@@ -13,3 +13,4 @@
 # Fig test disc: exact bytes (CRLF), pinned by sha256
 *.cue -text
 test-roms/ps1/*.NOTICE.txt -text
+*.a26 binary

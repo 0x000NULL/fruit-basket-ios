@@ -12,9 +12,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "coconut-core"
+version = "1.0.0"
+source = "git+https://github.com/0x000NULL/coconut?rev=d6f882008d062d111b5e9f868e7b49bba3a90199#d6f882008d062d111b5e9f868e7b49bba3a90199"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "coconut-ffi"
+version = "1.0.0"
+source = "git+https://github.com/0x000NULL/coconut?rev=d6f882008d062d111b5e9f868e7b49bba3a90199#d6f882008d062d111b5e9f868e7b49bba3a90199"
+dependencies = [
+ "coconut-core",
+]
+
+[[package]]
 name = "fbcore"
 version = "0.1.0"
 dependencies = [
+ "coconut-ffi",
  "fig-ffi",
  "gba-ffi",
  "nes-ffi",
