@@ -29,6 +29,10 @@ final class CoreTests: XCTestCase {
     // Kiwi: kiwi's own golden (docs/ffi-v1.3.md), PCE_HELLO_HASH in golden.rs.
     static let pceHelloFrames = 60
     static let pceHelloHash: UInt64 = 0xd43d_374f_f677_d59d
+    // Cherry: cherry's own golden (docs/ffi-v1.3.md), SMS_HELLO_HASH in golden.rs: the 256x224
+    // TV picture with border bands.
+    static let smsHelloFrames = 60
+    static let smsHelloHash: UInt64 = 0x8617_a352_0516_c09d
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -67,6 +71,30 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_kiwi_abi_version(), 1)
         XCTAssertEqual(fb_kiwi_abi_minor(), 3, "Kiwi is mapped against CORE-ABI v1.3")
         XCTAssertTrue(Fruit.kiwi.coreVersion.contains("+"), Fruit.kiwi.coreVersion)
+        XCTAssertEqual(fb_cherry_abi_version(), 1)
+        XCTAssertEqual(fb_cherry_abi_minor(), 3, "Cherry is mapped against CORE-ABI v1.3")
+        XCTAssertTrue(Fruit.cherry.coreVersion.contains("+"), Fruit.cherry.coreVersion)
+    }
+
+    /// Cherry: a Master System's fixed 256x224 TV picture with 8:7 pixels, two ports, 32 KB of
+    /// cart RAM.
+    func testSMSHelloFramebufferHash() throws {
+        let core = try CherryCore(rom: rom("cherry-hello", "sms"), fileName: "cherry-hello.sms")
+        XCTAssertFalse(core.isGameGear)
+        XCTAssertEqual(core.info.width, 256)
+        XCTAssertEqual(core.info.height, 224)
+        XCTAssertEqual(core.info.fpsNum, 3_579_545)
+        XCTAssertEqual(core.info.fpsDen, 59_736)
+        XCTAssertEqual(core.info.ports, 2)
+        XCTAssertEqual(core.display.tvParNum, 8)
+        XCTAssertEqual(core.display.tvParDen, 7)
+        XCTAssertFalse(core.display.variableSize)
+        XCTAssertEqual(core.sramSize, 32_768)
+        try run(core, frames: Self.smsHelloFrames)
+        XCTAssertEqual(core.frameSize.width, 256)
+        XCTAssertEqual(core.frameSize.height, 224)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.smsHelloHash, String(format: "got %016llx", hash(core)))
     }
 
     /// Kiwi: base 256x240 with 8:7 TV pixels, a frame that follows the dot clock, one port, and
@@ -231,7 +259,8 @@ final class CoreTests: XCTestCase {
                      try PearCore(rom: rom("pear-hello", "nds")),
                      try FigCore(rom: rom("fig-hello", "exe")),
                      try CoconutCore(rom: rom("coconut-hello", "a26")),
-                     try KiwiCore(rom: rom("kiwi-hello", "pce"))] {
+                     try KiwiCore(rom: rom("kiwi-hello", "pce")),
+                     try CherryCore(rom: rom("cherry-hello", "sms"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -258,7 +287,8 @@ final class CoreTests: XCTestCase {
                      try PearCore(rom: rom("pear-hello", "nds")),
                      try FigCore(rom: rom("fig-hello", "exe")),
                      try CoconutCore(rom: rom("coconut-hello", "a26")),
-                     try KiwiCore(rom: rom("kiwi-hello", "pce"))] {
+                     try KiwiCore(rom: rom("kiwi-hello", "pce")),
+                     try CherryCore(rom: rom("cherry-hello", "sms"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -328,6 +358,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try CoconutCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         // Not whole 8 KB banks.
         XCTAssertThrowsError(try KiwiCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // Under 8 KB.
+        XCTAssertThrowsError(try CherryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

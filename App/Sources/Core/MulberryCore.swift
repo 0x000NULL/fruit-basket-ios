@@ -124,10 +124,14 @@ enum PixelAspect: String, CaseIterable, Identifiable, Sendable {
     /// UserDefaults key, shared by Settings and Pause.
     static let defaultsKey = "snesPixelAspect"
 
-    /// Kiwi keeps its own choice (Pause only, no Settings row); every other fruit shares the
-    /// SNES one.
+    /// Kiwi and Cherry keep their own choice (Pause only, no Settings row); every other fruit
+    /// shares the SNES one.
     static func defaultsKey(for fruit: Fruit) -> String {
-        fruit == .kiwi ? "pceAspect" : defaultsKey
+        switch fruit {
+        case .kiwi: "pceAspect"
+        case .cherry: "smsAspect"
+        default: defaultsKey
+        }
     }
 
     static func current(defaults: UserDefaults = .standard, fruit: Fruit = .mulberry) -> PixelAspect {

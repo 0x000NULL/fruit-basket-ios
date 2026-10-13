@@ -43,6 +43,7 @@ enum LaunchArguments {
                 // A PS1 disc game is a folder (UI-SPEC §14); copyItem copies it whole.
                 ("fig-hello.exe", .fig), ("fig-test-disc", .fig),
                 ("coconut-hello.a26", .coconut), ("kiwi-hello.pce", .kiwi),
+                ("cherry-hello.sms", .cherry),
             ]
             for seed in seeds {
                 let folder = documents.appending(path: seed.fruit.name).appending(path: "games")

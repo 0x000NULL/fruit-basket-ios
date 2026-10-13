@@ -71,6 +71,7 @@ extension Fruit {
         case .fig: 4.0 / 3.0 // every PS1 frame fills 4:3, whatever its size
         case .coconut: 4.0 / 3.0 // the 2600's television window, 4:3
         case .kiwi: 256.0 / 240.0 // 16:15, the base size (every dot clock squeezes into it)
+        case .cherry: 256.0 / 224.0 // 8:7, the Master System's TV picture (a Game Gear's: Game.slotAspect)
         }
     }
 }

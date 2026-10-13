@@ -136,7 +136,7 @@ private struct SavesSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.s10), count: 2), spacing: Spacing.s14) {
                 ForEach(1...StateStore.slotCount, id: \.self) { slot in
                     let info = slots.indices.contains(slot - 1) ? slots[slot - 1] : nil
-                    StateSlotTile(number: slot, aspect: game.fruit.slotAspect, thumbnail: info?.thumbnail,
+                    StateSlotTile(number: slot, aspect: game.slotAspect, thumbnail: info?.thumbnail,
                                   savedAt: info.map { PauseView.slotTime($0.savedAt) })
                         .onTapGesture { if info != nil { load(slot) } }
                         .contextMenu {

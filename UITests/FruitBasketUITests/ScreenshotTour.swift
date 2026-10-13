@@ -390,6 +390,50 @@ final class ScreenshotTour: XCTestCase {
         shot("70g-kiwi-library")
     }
 
+    /// Cherry (Master System): Cherry's own hello.sms in portrait with 1, 2 and the console's
+    /// Pause, Pause with the state note and the Aspect row, landscape, and the fruit library.
+    /// Free test ROM only.
+    func testCherryTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.cherry-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("80a-cherry-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: timeout), "2 is on the overlay")
+        XCTAssertTrue(element("overlay.b").exists, "1 is on the overlay")
+        XCTAssertTrue(element("overlay.start").exists, "the console's Pause is on the overlay")
+        XCTAssertFalse(element("overlay.select").exists, "no Select")
+        settle(2)
+        shot("80b-cherry-portrait")
+
+        tap("play.pause", expecting: "pause.stateSaveNote")
+        XCTAssertTrue(element("pause.aspect").exists, "a Master System has the Aspect row")
+        settle(0.7)
+        shot("80c-cherry-pause")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("80d-cherry-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
+        shot("80e-cherry-pause-landscape")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.cherry")
+        // The ninth card sits below the fold; tap reveals it.
+        tap("basket.fruit.cherry", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("80f-cherry-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)

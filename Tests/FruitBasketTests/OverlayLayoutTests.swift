@@ -104,6 +104,7 @@ final class OverlayLayoutTests: XCTestCase {
             (.fig, portraitSize, portraitSafe), (.fig, landscapeSize, cutoutLeft),
             (.coconut, portraitSize, portraitSafe), (.coconut, landscapeSize, cutoutLeft),
             (.kiwi, portraitSize, portraitSafe), (.kiwi, landscapeSize, cutoutLeft),
+            (.cherry, portraitSize, portraitSafe), (.cherry, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             // Kiwi is checked with the Avenue Pad 6's two rows too.

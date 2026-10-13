@@ -118,9 +118,10 @@ struct OverlayLayout: Sendable {
         return CGRect(x: mid - half, y: safeRect.minY, width: 2 * half, height: safeRect.height)
     }
 
-    /// `sixButton`: Kiwi with the Avenue Pad 6 (III-VI shown); ignored for other fruits.
+    /// `sixButton`: Kiwi with the Avenue Pad 6 (III-VI shown). `gameGear`: Cherry running a Game
+    /// Gear (Start, not Pause). Both are ignored for other fruits.
     static func make(fruit: Fruit, size: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat),
-                     sixButton: Bool = false) -> OverlayLayout {
+                     sixButton: Bool = false, gameGear: Bool = false) -> OverlayLayout {
         let landscape = size.width > size.height
         switch (fruit, landscape) {
         case (.strawberry, false): return gbaPortrait(size, safe)
@@ -139,6 +140,8 @@ struct OverlayLayout: Sendable {
         case (.coconut, true): return coconutLandscape(size, safe)
         case (.kiwi, false): return kiwiPortrait(size, safe, sixButton: sixButton)
         case (.kiwi, true): return kiwiLandscape(size, safe, sixButton: sixButton)
+        case (.cherry, false): return cherryPortrait(size, safe, gameGear: gameGear)
+        case (.cherry, true): return cherryLandscape(size, safe, gameGear: gameGear)
         }
     }
 
@@ -509,6 +512,45 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Run"),
         ]
         return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// Cherry (Master System / Game Gear) portrait (UI-SPEC §17): the d-pad (156) at left 20, 1
+    /// (bit B) and 2 (bit A) side by side at right 20 as on Kiwi's 2-button pad, and one key
+    /// centred below on bit Start: the Master System's Pause button, or the Game Gear's Start.
+    /// There's no Select.
+    private static func cherryPortrait(_ s: CGSize, _ safe: Safe, gameGear: Bool) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 20
+        let r = s.width - safe.trailing - 20
+        let dpad = CGRect(x: l, y: sb - 154 - 156, width: 156, height: 156)
+        let two = CGRect(x: r - 76, y: dpad.midY - 38, width: 76, height: 76)
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .button(.b), frame: CGRect(x: two.minX - 14 - 76, y: two.minY + 16, width: 76, height: 76), shape: .circle, label: "1"),
+            OverlayItem(control: .button(.a), frame: two, shape: .circle, label: "2"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 - 36, y: sb - 114 - 18, width: 72, height: 36), shape: .rect,
+                        label: gameGear ? "Start" : "Pause"),
+        ], reservedBottom: 146 + 170 + 8)
+    }
+
+    /// Cherry landscape: the d-pad (150) and 1 and 2 (68 pt) at the sides; Pause (the app's)
+    /// bottom left, the console key + FF bottom right, inside the symmetric inset.
+    private static func cherryLandscape(_ s: CGSize, _ safe: Safe, gameGear: Bool) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let dpad = CGRect(x: l, y: 112, width: 150, height: 150)
+        let two = CGRect(x: r - 68, y: dpad.midY - 44, width: 68, height: 68)
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .button(.b), frame: CGRect(x: two.minX - 12 - 68, y: two.minY + 20, width: 68, height: 68), shape: .circle, label: "1"),
+            OverlayItem(control: .button(.a), frame: two, shape: .circle, label: "2"),
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect,
+                        label: gameGear ? "Start" : "Pause"),
+        ], reservedBottom: 0)
     }
 
     /// The Avenue Pad 6's buttons ending at `right`: III II I on the bottom row (top at

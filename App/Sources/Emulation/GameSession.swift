@@ -80,6 +80,9 @@ final class GameSession {
         loop.perform { core in (core as? CoconutCore)?.flip(toggle) }
     }
 
+    /// Cherry: the core made a Game Gear (its Start key, no second pad, square pixels).
+    var isGameGear: Bool { (loop.core as? CherryCore)?.isGameGear ?? false }
+
     /// Kiwi: the Avenue Pad 6 is plugged in (Game sheet › Settings…), so the overlay shows III-VI.
     var sixButton: Bool { (loop.core as? KiwiCore)?.sixButton ?? false }
 
@@ -180,7 +183,7 @@ final class GameSession {
             discs = nil
         }
         info = core.info
-        hasBatterySave = core.sramSize > 0
+        hasBatterySave = core.batterySaveKnown
         isColor = (core as? OliveCore)?.isColor ?? false
         cartChip = (core as? MulberryCore)?.cartChip ?? ""
         display = core.display
@@ -498,9 +501,10 @@ final class GameSession {
         let log = log
         let known = hasBatterySave
         let ok = loop.performSync { [weak self] core in
-            if core.sramSize > 0 {
+            if core.batterySaveKnown {
                 if !known { DispatchQueue.main.async { self?.hasBatterySave = true } }
                 do {
+                    if core.consumeSaveBackup() { store.backUpSave(for: game) }
                     try store.writeSave(core.readSRAM(), for: game)
                 } catch {
                     log.error("writing \(game.saveURL.lastPathComponent): \(error.localizedDescription)")
@@ -589,11 +593,15 @@ final class GameSession {
         let log = log
         let known = hasBatterySave
         loop.perform { [weak self] core in
-            guard core.sramSize > 0 else { return }
-            // A DS save chip is sized when the game first uses it; the Pause line follows.
+            // Read first: for Cherry, a dirty cart RAM is what makes the save worth keeping.
+            let dirty = core.sramDirty
+            guard core.batterySaveKnown else { return }
+            // A DS save chip is sized when the game first uses it, and a Cherry cart's RAM is a
+            // save once the game writes it; the Pause line follows.
             if !known { DispatchQueue.main.async { self?.hasBatterySave = true } }
-            guard !onlyIfDirty || core.sramDirty else { return }
+            guard !onlyIfDirty || dirty else { return }
             do {
+                if core.consumeSaveBackup() { store.backUpSave(for: game) }
                 try store.writeSave(core.readSRAM(), for: game)
             } catch {
                 log.error("writing \(game.saveURL.lastPathComponent): \(error.localizedDescription)")

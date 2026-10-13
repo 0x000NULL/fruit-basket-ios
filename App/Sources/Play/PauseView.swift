@@ -61,6 +61,7 @@ struct PauseView: View {
                 actionButtons(height: 48)
             }
             slotGrid(columns: 4)
+            if fruit == .cherry { stateSaveNote }
             if session.paletteApplies { paletteRow(swatchHeight: 22) }
             screenControl(height: Control.c40)
             if session.aspectApplies { aspectControl(height: Control.c40) }
@@ -86,6 +87,7 @@ struct PauseView: View {
                 .frame(width: 176)
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     slotGrid(columns: 2)
+                    if fruit == .cherry { stateSaveNote }
                     if session.paletteApplies { paletteRow(swatchHeight: 16) }
                     screenControl(height: Control.c36)
                     if session.aspectApplies { aspectControl(height: Control.c36) }
@@ -137,7 +139,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi:
+        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -211,7 +213,7 @@ struct PauseView: View {
                 let info = session.slots[slot - 1]
                 StateSlotTile(
                     number: slot,
-                    aspect: fruit.slotAspect,
+                    aspect: session.game.slotAspect,
                     thumbnail: info?.thumbnail,
                     savedAt: info.map { Self.slotTime($0.savedAt) },
                     selected: slot == session.selectedSlot
@@ -282,6 +284,16 @@ struct PauseView: View {
                 }
             }
         }
+    }
+
+    /// Cherry (UI-SPEC §17): a state carries the cartridge's RAM, so loading one rolls the
+    /// battery save back too (the app keeps a `.sav.bak` of the one it replaces).
+    private var stateSaveNote: some View {
+        Text("Loading a state also restores the game's save from that moment.")
+            .typeStyle(TypeScale.dataS)
+            .foregroundStyle(Ink.shelfMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("pause.stateSaveNote")
     }
 
     /// Mulberry-Desk-Pause: "Cartridge  [CHIP] · battery save".

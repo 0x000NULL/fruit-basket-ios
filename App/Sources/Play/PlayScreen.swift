@@ -40,7 +40,8 @@ struct PlayScreen: View {
                 height: proxy.size.height + safe.top + safe.bottom
             )
             let landscape = full.width > full.height
-            let layout = OverlayLayout.make(fruit: session.game.fruit, size: full, safe: safe, sixButton: session.sixButton)
+            let layout = OverlayLayout.make(fruit: session.game.fruit, size: full, safe: safe, sixButton: session.sixButton,
+                                            gameGear: session.isGameGear)
             let region = gameRegion(full: full, safe: safe, landscape: landscape, layout: layout)
 
             ZStack(alignment: .topLeading) {
@@ -193,7 +194,7 @@ struct PlayScreen: View {
                 detail: saved.replaced.map { "\(PauseView.slotTime(saved.savedAt)) · replaced \(PauseView.slotTime($0))" }
                     ?? "\(PauseView.slotTime(saved.savedAt)) · new",
                 thumbnail: saved.thumbnail,
-                thumbnailAspect: session.game.fruit.slotAspect,
+                thumbnailAspect: session.game.slotAspect,
                 actionTitle: "Undo",
                 action: { session.undoLastSave() }
             )
@@ -245,7 +246,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi:
+            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

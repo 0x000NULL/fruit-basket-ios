@@ -20,6 +20,12 @@ struct Game: Identifiable, Hashable, Sendable {
     /// Documents-relative path, shown in the Game sheet and used to key the library index:
     /// "Strawberry/games/advance-wars.gba".
     var relativePath: String { "\(fruit.name)/games/\(url.lastPathComponent)" }
+    /// Cherry's one-generation backup beside the save: `<Title>.sav.bak` (UI-SPEC §17).
+    var saveBackupURL: URL { saveURL.appendingPathExtension("bak") }
+    /// A Cherry `.gg` file: the core makes it a Game Gear (UI-SPEC §17).
+    var isGameGear: Bool { fruit == .cherry && url.pathExtension.lowercased() == "gg" }
+    /// State-slot thumbnail aspect: the fruit's, except a Game Gear's 10:9.
+    var slotAspect: CGFloat { isGameGear ? 160.0 / 144.0 : fruit.slotAspect }
 }
 
 /// What an import did, for the toast after Add your games.
@@ -78,7 +84,8 @@ final class GameStore {
 
     /// Console label for covers and the Game sheet: "GBA", "NES", "GB" or "GBC".
     func systemLabel(_ game: Game) -> String {
-        game.fruit == .olive && isColor(game) ? "GBC" : game.fruit.system
+        if game.fruit == .cherry { return game.isGameGear ? "GG" : "SMS" }
+        return game.fruit == .olive && isColor(game) ? "GBC" : game.fruit.system
     }
 
     /// Types the importer accepts: .gba, .nes, .gb, .gbc, .zip (UI-SPEC 6), PS1 disc images and
@@ -152,6 +159,7 @@ final class GameStore {
         try? fm.removeItem(at: game.url)
         if alsoSaves {
             try? fm.removeItem(at: game.saveURL)
+            try? fm.removeItem(at: game.saveBackupURL)
             for folder in statesFolders { try? fm.removeItem(at: folder) }
         }
         rescan()
@@ -311,6 +319,15 @@ final class GameStore {
 
     func loadSave(for game: Game) -> Data? {
         try? Data(contentsOf: game.saveURL)
+    }
+
+    /// Cherry (UI-SPEC §17): one generation of the `.sav` as `<Title>.sav.bak`, taken before the
+    /// first battery write after a state load rolled the save back. Nothing to keep: no-op.
+    func backUpSave(for game: Game) {
+        let backup = game.saveBackupURL
+        guard fm.fileExists(atPath: game.saveURL.path(percentEncoded: false)) else { return }
+        try? fm.removeItem(at: backup)
+        try? fm.copyItem(at: game.saveURL, to: backup)
     }
 
     /// Atomic write (temp + rename), so a crash mid-write never leaves half a save.

@@ -21,6 +21,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// PC Engine / TurboGrafx-16 (CORE-ABI v1.3, `fb_kiwi_*`): variable width with 8:7 TV
     /// pixels, the region from the file name and an optional 6-button pad.
     case kiwi
+    /// Master System and Game Gear (CORE-ABI v1.3, `fb_cherry_*`): created with the file name,
+    /// cart RAM kept only once the game writes it, and states that roll it back.
+    case cherry
 
     var id: String { rawValue }
 
@@ -34,10 +37,12 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .fig: "Fig"
         case .coconut: "Coconut"
         case .kiwi: "Kiwi"
+        case .cherry: "Cherry"
         }
     }
 
-    /// Console label. Olive games are labelled GB or GBC per game (`Game.systemLabel`).
+    /// Console label. Olive games are labelled GB or GBC per game, Cherry games SMS or GG
+    /// (`GameStore.systemLabel`).
     var system: String {
         switch self {
         case .strawberry: "GBA"
@@ -48,6 +53,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .fig: "PS1"
         case .coconut: "2600"
         case .kiwi: "PCE"
+        case .cherry: "SMS"
         }
     }
 
@@ -56,6 +62,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .olive: "GB · GBC"
         case .kiwi: "PCE · TG16"
+        case .cherry: "SMS · GG"
         default: system
         }
     }
@@ -71,6 +78,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .fig: 4
         case .coconut: 22
         case .kiwi: 18
+        case .cherry: 17
         }
     }
 
@@ -87,6 +95,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         // Not .bin: a lone .bin is a PS1 disc image (UI-SPEC §14).
         case .coconut: ["a26"]
         case .kiwi: ["pce"]
+        case .cherry: ["sms", "gg"]
         }
     }
 
@@ -112,6 +121,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .fig: String(cString: fbcore_fig_version())
         case .coconut: String(cString: fbcore_coconut_version())
         case .kiwi: String(cString: fbcore_kiwi_version())
+        case .cherry: String(cString: fbcore_cherry_version())
         }
     }
 
@@ -120,7 +130,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// `game` gives the per-game choices a core takes at create (Kiwi: the region from the file
-    /// name, the 6-button pad).
+    /// name, the 6-button pad; Cherry: the file name, for the system and region).
     func makeCore(rom: Data, game: Game? = nil) throws -> any FruitCore {
         switch self {
         case .strawberry: try GBACore(rom: rom)
@@ -135,6 +145,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
             try KiwiCore(rom: rom,
                          us: KiwiRegion.isUS(fileName: game?.url.lastPathComponent ?? ""),
                          sixButton: game.map { UserDefaults.standard.bool(forKey: LauncherPrefs.sixButtonKey($0)) } ?? false)
+        case .cherry: try CherryCore(rom: rom, fileName: game?.url.lastPathComponent)
         }
     }
 }
@@ -350,6 +361,12 @@ protocol FruitCore: AnyObject {
     /// takes it while `sramSize` is still 0 and sizes its chip from it (v1.2 rule b).
     func writeSRAM(_ data: Data) throws
     var sramDirty: Bool { get }
+    /// The `.sav` is worth keeping: `sramSize > 0` (the default). Cherry: only once the game has
+    /// written cart RAM, or a save was restored (UI-SPEC §17).
+    var batterySaveKnown: Bool { get }
+    /// True once after a state load rolled the save back (Cherry): keep a `.sav.bak` before
+    /// the next battery write. False by default.
+    func consumeSaveBackup() -> Bool
 
     func saveState() throws -> Data
     func loadState(_ data: Data) throws
@@ -360,6 +377,8 @@ extension FruitCore {
     var frameSize: (width: Int, height: Int) { (info.width, info.height) }
     var screens: [CoreScreen] { [] }
     func setTouch(_ point: (x: Int, y: Int)?) {}
+    var batterySaveKnown: Bool { sramSize > 0 }
+    func consumeSaveBackup() -> Bool { false }
 
     var framebufferByteCount: Int {
         let size = frameSize
