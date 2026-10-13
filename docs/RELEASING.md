@@ -99,11 +99,11 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 8. **Repository secrets** (`0x000NULL/fruit-basket-ios` › Settings › Secrets and variables ›
    Actions):
    - `FB_DEPS_TOKEN` **is set** and CI is green. It needs read access to `GBA_Emulator`,
-     `crabapple`, `olive`, `mulberry`, `pear`, `fig`, `coconut`, `kiwi`, `cherry` and `durian`. It was first set on
+     `crabapple`, `olive`, `mulberry`, `pear`, `fig`, `coconut`, `kiwi`, `cherry`, `durian` and `plum`. It was first set on
      2026-10-05, and on 2026-10-06 it was replaced with a new **classic** PAT, which reaches
-     every repo of the account, `pear`, `fig`, `coconut`, `kiwi`, `cherry` and `durian` included
+     every repo of the account, `pear`, `fig`, `coconut`, `kiwi`, `cherry`, `durian` and `plum` included
      (CI fetched each on 2026-10-13). Still owed: swap it for a fine-grained PAT with only
-     Contents: read on those ten repos.
+     Contents: read on those eleven repos.
      `scripts/ci-git-auth.sh` scopes the git rewrite to exactly those ten repos, so a new
      core repo needs adding there and to the token's scope.
    - `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` are needed only for `testflight.yml`, and
@@ -158,7 +158,7 @@ The cores tag their releases. On Windows:
 4. Run `scripts/gen-header.sh --check`. If the ABI changed, regenerate and commit `fbcore.h`.
 5. Run `cargo build -p fbcore --release --locked --target aarch64-apple-ios` (and `-ios-sim`),
    then `scripts/check-symbols.sh rust/target/<target>/release/libfbcore.a`. Expect every
-   header function (230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83 before Pear) to be exported.
+   header function (250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83 before Pear) to be exported.
 6. Commit, push the branch, and wait for green CI.
 7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
    required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
@@ -188,12 +188,13 @@ and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0
 | `kiwi-ffi` (kiwi) | v1.0.0 | `c5e4afd` | new, on branch `kiwi` (stacked on `coconut`) |
 | `cherry-ffi` (cherry) | v1.0.0 | `1d5a162` | new, on branch `cherry` (stacked on `kiwi`) |
 | `durian-ffi` (durian) | v1.0.0 | `aba5862` | new, on branch `durian` (stacked on `cherry`) |
+| `plum-ffi` (plum) | v1.0.0 | `8731c2e` | new, on branch `plum` (stacked on `durian`) |
 
 
 ## Adding a core
 
 A new fruit, as done for Olive and Mulberry (2026-10-05), Pear (2026-10-07), Fig (2026-10-08)
-Coconut, Kiwi, Cherry and Durian (2026-10-13). Start only on
+Coconut, Kiwi, Cherry, Durian and Plum (2026-10-13). Start only on
 an agreed ABI: a core that needs calls CORE-ABI lacks
 gets a new additive revision first (Pear: v1.2), written into [CORE-ABI.md](CORE-ABI.md).
 Work on a branch named after the fruit.

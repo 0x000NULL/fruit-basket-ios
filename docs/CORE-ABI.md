@@ -39,14 +39,15 @@ app linked it until Durian (branch `durian`). See [v1.4 additions](#v14-addition
 | Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` (branch `kiwi`; not on TestFlight yet) |
 | Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `1d5a162` (branch `cherry`; not on TestFlight yet) |
 | Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` (branch `durian`; not on TestFlight yet) |
+| Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `8731c2e` (branch `plum`; not on TestFlight yet) |
 
-`fbcore.h` declares 230 functions with Durian (202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
+`fbcore.h` declares 250 functions with Plum (230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
 before Pear). The release pins changed no signatures or
 layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `durian-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `durian-ffi`, `plum-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -61,7 +62,8 @@ layouts.
   for the v1.2 shared types `FB_MAX_SCREENS`/`FbScreenRect`/`FbScreens` on the first v1.2 crate,
   pear-ffi; then `fb_pear_*`; then a types-only run for the v1.3 shared types
   `FB_DISPLAY_ASPECT_4_3`/`FbPadKind`/`FbFile` on the first v1.3 crate, fig-ffi; then `fb_fig_*`
-  `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, and `fb_durian_*` with its own `FbDurianCab`,
+  `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*` with its own `FbDurianCab`, and
+  `fb_plum_*`,
   then `fbcore_*`, with the shared types excluded) and stitches
   `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
@@ -218,6 +220,9 @@ Durian adds one extra outside CORE-ABI: `fb_durian_set_name(const FbFile*, char*
 cap)`, core-less, which reads only a zip's central directory and returns the canonical set name
 (as `game_id`), or "" for an unknown set. The apps use it to index each zip once and pass the
 right parent ([v1.4](#v14-additions)). Its contract is §5 of Durian's `docs/ffi-v1.4.md`.
+
+Plum has no extras: the core plugs a 6-button pad into both ports when the cart's header lists
+one (a "6" at `$190`-`$19F`), and the apps read the same field to show its buttons (UI-SPEC §19).
 
 ## Tests each FFI crate ships (on Windows, no commercial ROMs)
 
@@ -827,3 +832,8 @@ refused.
   `FbDurianCab` at 24 bytes. The goldens (`durian-hello.neo` through `create`,
   `durian-hello.zip` through `create_files`: `fef1117855f638ce`; the clone `durian-helloc.zip`
   with its parent: `b2801006ca10cdde`) are in `golden.rs` and `CoreTests.swift`.
+- plum-ffi v1.0.0 (`8731c2e`, 2026-10-13, branch `plum`): `abi_minor` 3, using only the v1.0
+  and v1.1 calls and `FB_DISPLAY_ASPECT_4_3` (256 or 320 wide, every frame filling 4:3), no
+  extras. Battery RAM or EEPROM is the save; states carry neither, so a load keeps the live
+  save. Golden `plum-hello.md` after 60 frames: FNV-1a 64 = `01aa248b2266abdd` (320x224).
+  `fbcore.h` has 250 functions.

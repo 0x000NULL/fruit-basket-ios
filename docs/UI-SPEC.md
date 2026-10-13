@@ -877,3 +877,38 @@ cabinet.
   durian's, with its night variant.
 - **Test sets:** durian's own `durian-hello.neo`, `durian-hello.zip` (set `durianhello`) and
   `durian-helloc.zip` (clone `durianhelloc`). The seeded Library has `durian-hello.zip`.
+
+## 19. Plum (Genesis / Mega Drive)
+
+There is no phone mock for Plum; this section is the spec, and the Android app follows it too.
+The core is CORE-ABI v1.3 with only the v1.0 and v1.1 calls and the 4:3 flag (plum's
+`docs/ffi-v1.3.md`); it has no extras.
+
+- **Games:** `.md`, `.gen` and `.smd` cart images in `Plum/games/` (the core de-interleaves an
+  `.smd`). **Not `.bin`:** a lone `.bin` stays a PS1 disc image (§14). A zip holding one of the
+  three imports it. The region is the one the header prefers (Americas, then Europe, then
+  Japan), chosen by the core; there's no Region setting.
+- **6-button pad, from the header:** the core plugs a 6-button pad into both ports when the
+  cart's device support field (`$190`-`$19F`) has a "6", else a 3-button pad. The app reads
+  the same field (an `.smd` through its de-interleaved first block, as plum does) and shows the
+  6-button controls only then. No toggle.
+- **Picture:** 256 or 320 wide, 224 lines (240 PAL), doubled in interlace;
+  `FB_DISPLAY_ASPECT_4_3`: every frame fills the base size's 4:3 rectangle, no Aspect row.
+  Covers and thumbnails are 4:3.
+- **Controls** (the Genesis pad by position: C east, B south, A west):
+  - Portrait, 3-button pad: the 156 pt d-pad at left 20; **A B C** in a row, 56 pt with 6 pt
+    gaps, at right 20, level with the d-pad's middle (A = bit Y, B = bit B, C = bit A);
+    **Start** centred below. Offsets as Olive's.
+  - Portrait, 6-button pad: the row drops to the d-pad's bottom and **X Y Z** sit above it (X =
+    bit L, Y = bit X, Z = bit R); **Mode** (bit Select) and **Start** centred below.
+  - Landscape: the 150 pt d-pad, and the row or two rows (52 pt) at the sides; Pause (+ Mode)
+    bottom left, Start + FF bottom right, inside the symmetric inset.
+  - Controllers: the usual mapping (§4.6): east C, south B, west A, north Y, L X, R Z, and
+    Select is Mode.
+- **Fast forward 2×**, in the portrait top bar, the landscape overlay and Pause. No rewind.
+- **Saves:** the cart's backup memory (battery RAM or a serial EEPROM) as `<Title>.sav` when it
+  has one (`sram_size` > 0). A state load keeps the live backup memory, so it never rolls a
+  save back.
+- **Library:** No. 11, "Genesis" ("Genesis · Mega Drive" in the Basket). The Basket card is
+  plum's 256 px icon; the 16 px sprite is plum's, with its night variant.
+- **Test ROM:** plum's own `plum-hello.md` (a 3-button cart), seeded in the Library.
