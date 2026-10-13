@@ -4,7 +4,7 @@
 
 use fbcore::{
     cherry_ffi, coconut_ffi, durian_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi,
-    snes_ffi,
+    plum_ffi, snes_ffi,
 };
 use std::ptr::null;
 
@@ -1207,4 +1207,140 @@ fn neo_set_and_parent_names() {
     };
     assert_eq!(names("durian-hello.zip"), ("durianhello".into(), "".into()));
     assert_eq!(names("durian-helloc.zip"), ("durianhelloc".into(), "durianhello".into()));
+}
+
+// Plum (Genesis / Mega Drive, CORE-ABI v1.3 with the 4:3 flag): plum's own MIT hello.md, the
+// release asset plum-hello.md of v1.0.0. The hash is plum's golden (docs/ffi-v1.3.md, "The
+// golden"), over the whole 320x224 frame.
+pub const MD_HELLO_FRAMES: usize = 60;
+pub const MD_HELLO_HASH: u64 = 0x01aa_248b_2266_abdd;
+/// FNV-1a 64 of the vendored file's bytes (sha256 in test-roms/README.md).
+const MD_HELLO_FILE_HASH: u64 = 0xdaf5_8b99_4f7d_3c49;
+
+fn md_hello() -> Vec<u8> {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/md/plum-hello.md"
+    ))
+    .unwrap();
+    assert_eq!(fnv1a64(&rom), MD_HELLO_FILE_HASH, "plum-hello.md changed");
+    rom
+}
+
+#[test]
+fn md_hello_framebuffer_hash() {
+    let rom = md_hello();
+    unsafe {
+        let mut st = plum_ffi::FbStatus::ErrPanic;
+        let core = plum_ffi::fb_plum_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        let info = plum_ffi::fb_plum_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (320, 224, 3_579_545, 59_736, 48_000, 2)
+        );
+        let d = plum_ffi::fb_plum_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (
+                320,
+                224,
+                320,
+                480,
+                1,
+                1,
+                plum_ffi::FbDisplayFlags::DisplayVariableSize as u32 | plum_ffi::FB_DISPLAY_ASPECT_4_3
+            )
+        );
+        assert_eq!(plum_ffi::fb_plum_sram_size(core), 0, "hello keeps no save");
+        for _ in 0..MD_HELLO_FRAMES {
+            assert_eq!(plum_ffi::fb_plum_run_frame(core), plum_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        plum_ffi::fb_plum_frame_size(core, &mut w, &mut h);
+        let px =
+            std::slice::from_raw_parts(plum_ffi::fb_plum_framebuffer(core), (w * h * 4) as usize);
+        let hash = fnv1a64(px);
+        plum_ffi::fb_plum_destroy(core);
+        eprintln!("plum-hello.md after {MD_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+        assert_eq!((w, h), (320, 224));
+        assert_eq!(hash, MD_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+/// CORE-ABI tests 3 and 4 for Plum, which the Swift CoreTests also run: about 48000 audio
+/// frames per emulated second after a warm-up, and save, run, hash; load, run, the same hash.
+#[test]
+fn md_audio_rate_and_state_round_trip() {
+    let rom = md_hello();
+    unsafe {
+        let mut st = plum_ffi::FbStatus::ErrPanic;
+        let core = plum_ffi::fb_plum_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(plum_ffi::fb_plum_run_frame(core), plum_ffi::FbStatus::Ok);
+            loop {
+                let n = plum_ffi::fb_plum_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 59_736.0 / 3_579_545.0;
+        eprintln!("plum audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let hash_after = |core: *mut plum_ffi::FbCore| {
+            for _ in 0..60 {
+                assert_eq!(plum_ffi::fb_plum_run_frame(core), plum_ffi::FbStatus::Ok);
+            }
+            let (mut w, mut h) = (0u32, 0u32);
+            plum_ffi::fb_plum_frame_size(core, &mut w, &mut h);
+            fnv1a64(std::slice::from_raw_parts(
+                plum_ffi::fb_plum_framebuffer(core),
+                (w * h * 4) as usize,
+            ))
+        };
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            plum_ffi::fb_plum_state_save(core, &mut out, &mut len),
+            plum_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        plum_ffi::fb_plum_buffer_free(out, len);
+        let first = hash_after(core);
+        assert_eq!(
+            plum_ffi::fb_plum_state_load(core, state.as_ptr(), state.len()),
+            plum_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            hash_after(core),
+            first,
+            "a loaded state replays the same frames"
+        );
+        plum_ffi::fb_plum_destroy(core);
+    }
 }

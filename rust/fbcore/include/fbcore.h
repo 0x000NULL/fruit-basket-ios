@@ -1296,6 +1296,105 @@ FbStatus fb_durian_set_cab(FbCore *core, const struct FbDurianCab *cab);
  */
 void fb_durian_set_rtc(FbCore *core, int64_t local_unix_secs);
 
+/* ---- Plum (Genesis / Mega Drive), from plum-ffi ---- */
+
+uint32_t fb_plum_abi_version(void);
+
+/**
+ * v1.1+: 3.
+ */
+uint32_t fb_plum_abi_minor(void);
+
+/**
+ * Create a core from a cart image in memory (`.md`/`.gen`, or `.smd` interleaved), in the region
+ * its header prefers. `bios` is ignored (Plum never runs a BIOS); an image without a Genesis
+ * header is `FB_ERR_ROM`.
+ */
+FbCore *fb_plum_create(const uint8_t *rom,
+                       size_t rom_len,
+                       const uint8_t *_bios,
+                       size_t _bios_len,
+                       FbStatus *out);
+
+void fb_plum_destroy(FbCore *core);
+
+/**
+ * 320 x 224 (PAL 240), NTSC 3579545/59736 fps (PAL 13300856/267615), 48 kHz, two ports.
+ */
+FbInfo fb_plum_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base 320 x 224 (PAL 240), max 320 x 480, pixel aspect 1/1, variable size
+ * and always 4:3 (`FB_DISPLAY_ASPECT_4_3`).
+ */
+FbDisplay fb_plum_display(const FbCore *core);
+
+/**
+ * v1.1. The frame `fb_plum_framebuffer` holds now; a NULL or poisoned core writes 0 x 0. NULL
+ * pointers are skipped.
+ */
+void fb_plum_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power cycle: the cart boots again. Its backup memory and the buttons stay.
+ */
+FbStatus fb_plum_reset(FbCore *core);
+
+FbStatus fb_plum_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, `frame_size` pixels, row stride width * 4. The pointer is the same for
+ * the core's lifetime (a 320 x 480 buffer).
+ */
+const uint8_t *fb_plum_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_plum_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Ports 0 and 1: bits 0-11 by position on a six-face pad (A east = C, B south = B, Select =
+ * MODE, Start, Right, Left, Up, Down, R = Z, L = X, X north = Y, Y west = A). A 3-button pad
+ * ignores X, Y, Z and MODE. A host input: kept across reset and state load.
+ */
+void fb_plum_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * The cart's backup memory (battery RAM or EEPROM): its size, 0 if it has none.
+ */
+size_t fb_plum_sram_size(const FbCore *core);
+
+/**
+ * Copies up to `cap` bytes of the backup memory; returns the bytes copied. Clears the dirty flag.
+ */
+size_t fb_plum_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Restores the backup memory (after create, before the first frame): exactly its size, else
+ * `FB_ERR_SAVE` (also for a cart without one).
+ */
+FbStatus fb_plum_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+/**
+ * True if the game wrote the backup memory since the last `fb_plum_sram_read`.
+ */
+bool fb_plum_sram_dirty(const FbCore *core);
+
+/**
+ * Plum's state: `PLUM`, the version, the cart's FNV-1a 64, the machine (not the cart's backup
+ * memory). Free with `fb_plum_buffer_free`.
+ */
+FbStatus fb_plum_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * Loads a state of this cart; another cart's, another version's or garbage is `FB_ERR_STATE`
+ * and changes nothing. The backup memory and the buttons stay.
+ */
+FbStatus fb_plum_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_plum_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -1353,6 +1452,11 @@ const char *fbcore_cherry_version(void);
  * The linked durian-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_durian_version(void);
+
+/**
+ * The linked plum-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_plum_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

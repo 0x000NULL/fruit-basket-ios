@@ -1,9 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
 //! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1),
-//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi` (v1.3) and `durian-ffi` (v1.4) as rlibs and re-exports them. Their
+//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `plum-ffi` (v1.3) and `durian-ffi` (v1.4) as rlibs and re-exports them. Their
 //! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`,
-//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*`, `fb_plum_*`) are kept in `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
@@ -19,6 +19,7 @@ pub use kiwi_ffi;
 pub use nes_ffi;
 pub use olive_ffi;
 pub use pear_ffi;
+pub use plum_ffi;
 pub use snes_ffi;
 
 #[allow(dead_code)] // build.rs writes a version string for every known core, linked or not
@@ -134,8 +135,8 @@ macro_rules! assert_fbfile {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi);
-assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi);
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi, plum_ffi);
+assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi, plum_ffi);
 assert_v1_2_types!(pear_ffi);
 assert_v1_3_types!(fig_ffi);
 // Coconut is v1.3 with only the 4:3 flag of its shared types (no discs, so no FbFile; no pad kinds).
@@ -144,6 +145,8 @@ const _: () = assert!(coconut_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
 assert_fbfile!(durian_ffi);
 const _: () = assert!(durian_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
 const _: () = assert!(std::mem::size_of::<durian_ffi::FbDurianCab>() == 6 * 4);
+// Plum is v1.3 with only the 4:3 flag of its shared types.
+const _: () = assert!(plum_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -212,6 +215,12 @@ pub extern "C" fn fbcore_durian_version() -> *const c_char {
     versions::DURIAN_FFI.as_ptr().cast()
 }
 
+/// The linked plum-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_plum_version() -> *const c_char {
+    versions::PLUM_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,6 +240,7 @@ mod tests {
             fbcore_kiwi_version(),
             fbcore_cherry_version(),
             fbcore_durian_version(),
+            fbcore_plum_version(),
         ] {
             let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
             // All are pinned by git rev, so all carry "+<short sha>".
@@ -278,6 +288,12 @@ mod tests {
     fn durian_is_v1_4() {
         assert_eq!(durian_ffi::fb_durian_abi_version(), 1);
         assert_eq!(durian_ffi::fb_durian_abi_minor(), 4);
+    }
+
+    #[test]
+    fn plum_is_v1_3() {
+        assert_eq!(plum_ffi::fb_plum_abi_version(), 1);
+        assert_eq!(plum_ffi::fb_plum_abi_minor(), 3);
     }
 
     #[test]
@@ -351,6 +367,12 @@ mod tests {
             let f = durian_ffi::fb_durian_create_files(ptr::null(), 0, &mut st);
             assert!(f.is_null());
             assert_eq!(st, durian_ffi::FbStatus::ErrArg);
+
+            // The same 4096 zero bytes: no "SEGA" at $100.
+            let mut st = plum_ffi::FbStatus::Ok;
+            let m = plum_ffi::fb_plum_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(m.is_null());
+            assert_eq!(st, plum_ffi::FbStatus::ErrRom);
         }
     }
 
@@ -397,6 +419,8 @@ mod tests {
             assert_eq!(durian_ffi::fb_durian_parent_set(ptr::null(), ptr::null_mut(), 0), 0);
             durian_ffi::fb_durian_set_rtc(ptr::null_mut(), 0);
             durian_ffi::fb_durian_destroy(ptr::null_mut());
+            assert_eq!(plum_ffi::fb_plum_sram_size(ptr::null()), 0);
+            plum_ffi::fb_plum_destroy(ptr::null_mut());
         }
     }
 }

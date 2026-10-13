@@ -18,3 +18,7 @@ test-roms/ps1/*.NOTICE.txt -text
 *.sms binary
 *.gg binary
 *.neo binary
+# Genesis ROMs only: every other .md is Markdown
+test-roms/md/*.md binary
+*.gen binary
+*.smd binary
