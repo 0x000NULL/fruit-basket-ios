@@ -18,6 +18,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// Atari 2600 (CORE-ABI v1.3, `fb_coconut_*`): a fixed 4:3 window, one-button joysticks or
     /// paddles, and the console's switches on port 0. No saves.
     case coconut
+    /// PC Engine / TurboGrafx-16 (CORE-ABI v1.3, `fb_kiwi_*`): variable width with 8:7 TV
+    /// pixels, the region from the file name and an optional 6-button pad.
+    case kiwi
 
     var id: String { rawValue }
 
@@ -30,6 +33,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .pear: "Pear"
         case .fig: "Fig"
         case .coconut: "Coconut"
+        case .kiwi: "Kiwi"
         }
     }
 
@@ -43,6 +47,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .pear: "DS"
         case .fig: "PS1"
         case .coconut: "2600"
+        case .kiwi: "PCE"
         }
     }
 
@@ -50,6 +55,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     var consoles: String {
         switch self {
         case .olive: "GB · GBC"
+        case .kiwi: "PCE · TG16"
         default: system
         }
     }
@@ -64,6 +70,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .pear: 10
         case .fig: 4
         case .coconut: 22
+        case .kiwi: 18
         }
     }
 
@@ -79,6 +86,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .fig: ["exe"]
         // Not .bin: a lone .bin is a PS1 disc image (UI-SPEC §14).
         case .coconut: ["a26"]
+        case .kiwi: ["pce"]
         }
     }
 
@@ -103,6 +111,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .pear: String(cString: fbcore_pear_version())
         case .fig: String(cString: fbcore_fig_version())
         case .coconut: String(cString: fbcore_coconut_version())
+        case .kiwi: String(cString: fbcore_kiwi_version())
         }
     }
 
@@ -110,7 +119,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         allCases.first { $0.romExtensions.contains(ext.lowercased()) }
     }
 
-    func makeCore(rom: Data) throws -> any FruitCore {
+    /// `game` gives the per-game choices a core takes at create (Kiwi: the region from the file
+    /// name, the 6-button pad).
+    func makeCore(rom: Data, game: Game? = nil) throws -> any FruitCore {
         switch self {
         case .strawberry: try GBACore(rom: rom)
         case .crabapple: try NESCore(rom: rom)
@@ -120,6 +131,10 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         // A loose EXE; disc games boot through FigCore(disc:) (GameSession).
         case .fig: try FigCore(rom: rom)
         case .coconut: try CoconutCore(rom: rom)
+        case .kiwi:
+            try KiwiCore(rom: rom,
+                         us: KiwiRegion.isUS(fileName: game?.url.lastPathComponent ?? ""),
+                         sixButton: game.map { UserDefaults.standard.bool(forKey: LauncherPrefs.sixButtonKey($0)) } ?? false)
         }
     }
 }

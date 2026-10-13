@@ -103,14 +103,18 @@ final class OverlayLayoutTests: XCTestCase {
             (.pear, portraitSize, portraitSafe), (.pear, landscapeSize, cutoutLeft),
             (.fig, portraitSize, portraitSafe), (.fig, landscapeSize, cutoutLeft),
             (.coconut, portraitSize, portraitSafe), (.coconut, landscapeSize, cutoutLeft),
+            (.kiwi, portraitSize, portraitSafe), (.kiwi, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
-            let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
-            let screen = CGRect(origin: .zero, size: size)
-            for (i, a) in layout.items.enumerated() {
-                XCTAssertTrue(screen.contains(a.frame), "\(fruit) \(a.label) off screen: \(a.frame)")
-                for b in layout.items[(i + 1)...] {
-                    XCTAssertFalse(a.frame.intersects(b.frame), "\(fruit) \(a.label) overlaps \(b.label)")
+            // Kiwi is checked with the Avenue Pad 6's two rows too.
+            for sixButton in fruit == .kiwi ? [false, true] : [false] {
+                let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe, sixButton: sixButton)
+                let screen = CGRect(origin: .zero, size: size)
+                for (i, a) in layout.items.enumerated() {
+                    XCTAssertTrue(screen.contains(a.frame), "\(fruit) \(a.label) off screen: \(a.frame)")
+                    for b in layout.items[(i + 1)...] {
+                        XCTAssertFalse(a.frame.intersects(b.frame), "\(fruit) \(a.label) overlaps \(b.label)")
+                    }
                 }
             }
         }

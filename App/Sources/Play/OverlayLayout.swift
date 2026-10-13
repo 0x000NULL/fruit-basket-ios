@@ -118,7 +118,9 @@ struct OverlayLayout: Sendable {
         return CGRect(x: mid - half, y: safeRect.minY, width: 2 * half, height: safeRect.height)
     }
 
-    static func make(fruit: Fruit, size: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat)) -> OverlayLayout {
+    /// `sixButton`: Kiwi with the Avenue Pad 6 (III-VI shown); ignored for other fruits.
+    static func make(fruit: Fruit, size: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat),
+                     sixButton: Bool = false) -> OverlayLayout {
         let landscape = size.width > size.height
         switch (fruit, landscape) {
         case (.strawberry, false): return gbaPortrait(size, safe)
@@ -135,6 +137,8 @@ struct OverlayLayout: Sendable {
         case (.fig, true): return figLandscape(size, safe)
         case (.coconut, false): return coconutPortrait(size, safe)
         case (.coconut, true): return coconutLandscape(size, safe)
+        case (.kiwi, false): return kiwiPortrait(size, safe, sixButton: sixButton)
+        case (.kiwi, true): return kiwiLandscape(size, safe, sixButton: sixButton)
         }
     }
 
@@ -450,6 +454,76 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
             OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Reset"),
         ], reservedBottom: 0)
+    }
+
+    /// Kiwi (PC Engine) portrait (UI-SPEC §16): the d-pad (156) at left 20, II (bit B) and I
+    /// (bit A) side by side at right 20 as on the 2-button pad, Select and Run (bit Start)
+    /// centred below. With the Avenue Pad 6, III II I is the bottom row and IV V VI the top
+    /// (III = X, IV = Y, V = L, VI = R), 56 pt each so the rows clear the d-pad.
+    private static func kiwiPortrait(_ s: CGSize, _ safe: Safe, sixButton: Bool) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 20
+        let r = s.width - safe.trailing - 20
+        let dpad = CGRect(x: l, y: sb - 154 - 156, width: 156, height: 156)
+        let ssY = sb - 114 - 18
+        var items: [OverlayItem] = [OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: "")]
+        if sixButton {
+            items += avenueRows(right: r, bottomY: dpad.maxY - 56, button: 56, gap: 6)
+        } else {
+            let i = CGRect(x: r - 76, y: dpad.midY - 38, width: 76, height: 76)
+            items += [
+                OverlayItem(control: .button(.b), frame: CGRect(x: i.minX - 14 - 76, y: i.minY + 16, width: 76, height: 76), shape: .circle, label: "II"),
+                OverlayItem(control: .button(.a), frame: i, shape: .circle, label: "I"),
+            ]
+        }
+        items += [
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Run"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 146 + 170 + 8)
+    }
+
+    /// Kiwi (PC Engine) landscape: the d-pad (150) and the buttons at the sides (II and I 68 pt,
+    /// or the Avenue Pad 6's two rows of 52 pt), Pause + Select bottom left, Run + FF bottom
+    /// right, inside the symmetric inset.
+    private static func kiwiLandscape(_ s: CGSize, _ safe: Safe, sixButton: Bool) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let dpad = CGRect(x: l, y: 112, width: 150, height: 150)
+        var items: [OverlayItem] = [OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: "")]
+        if sixButton {
+            items += avenueRows(right: r, bottomY: dpad.maxY - 52, button: 52, gap: 6)
+        } else {
+            let one = CGRect(x: r - 68, y: dpad.midY - 44, width: 68, height: 68)
+            items += [
+                OverlayItem(control: .button(.b), frame: CGRect(x: one.minX - 12 - 68, y: one.minY + 20, width: 68, height: 68), shape: .circle, label: "II"),
+                OverlayItem(control: .button(.a), frame: one, shape: .circle, label: "I"),
+            ]
+        }
+        items += [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Run"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// The Avenue Pad 6's buttons ending at `right`: III II I on the bottom row (top at
+    /// `bottomY`), IV V VI above it.
+    private static func avenueRows(right r: CGFloat, bottomY: CGFloat, button d: CGFloat, gap g: CGFloat) -> [OverlayItem] {
+        func x(_ column: Int) -> CGFloat { r - CGFloat(3 - column) * d - CGFloat(2 - column) * g }
+        let topY = bottomY - d - g
+        return [
+            OverlayItem(control: .button(.x), frame: CGRect(x: x(0), y: bottomY, width: d, height: d), shape: .circle, label: "III"),
+            OverlayItem(control: .button(.b), frame: CGRect(x: x(1), y: bottomY, width: d, height: d), shape: .circle, label: "II"),
+            OverlayItem(control: .button(.a), frame: CGRect(x: x(2), y: bottomY, width: d, height: d), shape: .circle, label: "I"),
+            OverlayItem(control: .button(.y), frame: CGRect(x: x(0), y: topY, width: d, height: d), shape: .circle, label: "IV"),
+            OverlayItem(control: .button(.l), frame: CGRect(x: x(1), y: topY, width: d, height: d), shape: .circle, label: "V"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: x(2), y: topY, width: d, height: d), shape: .circle, label: "VI"),
+        ]
     }
 
     /// PS1 face symbols in diamond order (north, east, south, west).

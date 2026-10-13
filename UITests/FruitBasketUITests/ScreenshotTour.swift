@@ -341,6 +341,55 @@ final class ScreenshotTour: XCTestCase {
         shot("60f-coconut-library")
     }
 
+    /// Kiwi (PC Engine): Kiwi's own hello.pce in portrait with II and I, Pause with the Aspect
+    /// row set to TV, landscape, and the fruit library. Free test ROM only.
+    func testKiwiTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.kiwi-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("70a-kiwi-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: timeout), "I is on the overlay")
+        XCTAssertTrue(element("overlay.b").exists, "II is on the overlay")
+        XCTAssertFalse(element("overlay.x").exists, "no III-VI without the 6-button pad")
+        settle(2)
+        shot("70b-kiwi-portrait")
+
+        tap("play.pause", expecting: "pause.aspect")
+        let tv = app.buttons["TV"].firstMatch
+        XCTAssertTrue(waitForHittable(tv), "Aspect › TV")
+        tv.tap()
+        settle(0.7)
+        shot("70c-kiwi-pause-tv")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1.5)
+        shot("70d-kiwi-portrait-tv")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("70e-kiwi-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        let square = app.buttons["Square"].firstMatch
+        for _ in 0..<3 where !square.isHittable { app.swipeUp() }
+        XCTAssertTrue(waitForHittable(square), "Aspect › Square")
+        square.tap()
+        settle(0.5)
+        shot("70f-kiwi-pause-landscape")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.kiwi")
+        // The eighth card sits below the fold; tap reveals it.
+        tap("basket.fruit.kiwi", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("70g-kiwi-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)

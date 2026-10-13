@@ -98,6 +98,16 @@ enum PixelAspect: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Pause's segment titles for a fruit. "8:7" and "4:3" are SNES numbers; Kiwi's square
+    /// picture is 16:15 and its TV picture about 1.22:1, so it says "Square" and "TV".
+    func title(for fruit: Fruit) -> String {
+        guard fruit == .kiwi else { return title }
+        switch self {
+        case .square: return "Square"
+        case .tv: return "TV"
+        }
+    }
+
     /// Settings' longer titles.
     var settingsTitle: String {
         switch self {
@@ -114,7 +124,13 @@ enum PixelAspect: String, CaseIterable, Identifiable, Sendable {
     /// UserDefaults key, shared by Settings and Pause.
     static let defaultsKey = "snesPixelAspect"
 
-    static func current(defaults: UserDefaults = .standard) -> PixelAspect {
-        PixelAspect(rawValue: defaults.string(forKey: defaultsKey) ?? "") ?? .square
+    /// Kiwi keeps its own choice (Pause only, no Settings row); every other fruit shares the
+    /// SNES one.
+    static func defaultsKey(for fruit: Fruit) -> String {
+        fruit == .kiwi ? "pceAspect" : defaultsKey
+    }
+
+    static func current(defaults: UserDefaults = .standard, fruit: Fruit = .mulberry) -> PixelAspect {
+        PixelAspect(rawValue: defaults.string(forKey: defaultsKey(for: fruit)) ?? "") ?? .square
     }
 }

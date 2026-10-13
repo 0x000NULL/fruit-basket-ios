@@ -98,6 +98,7 @@ struct SettingsView: View {
                 LabeledContent("Pear core", value: Fruit.pear.coreVersion)
                 LabeledContent("Fig core", value: Fruit.fig.coreVersion)
                 LabeledContent("Coconut core", value: Fruit.coconut.coreVersion)
+                LabeledContent("Kiwi core", value: Fruit.kiwi.coreVersion)
                 NavigationLink("Licences") { LicencesView() }
                     .accessibilityIdentifier("settings.licences")
             }
@@ -113,7 +114,7 @@ struct SettingsView: View {
             }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba, .nes, .sfc, .smc or .a26 files there and they appear in the Library. A PS1 game is a folder in Fig/games holding its .cue and .bin files.")
+            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba, .nes, .sfc, .smc, .a26 or .pce files there and they appear in the Library. A PS1 game is a folder in Fig/games holding its .cue and .bin files.")
         }
     }
 
@@ -154,7 +155,8 @@ struct LicencesView: View {
         Item(title: "Pear (DS core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Fig (PS1 core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Coconut (2600 core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE) · Fig's hello.exe as fig-hello.exe and its test disc (MIT, Ethan Aldrich; built with PSn00bSDK, whose libpsn00b is MPL-2.0, notices in test-roms/ps1/fig-test-disc.NOTICE.txt) · Coconut's hello.a26 as coconut-hello.a26 (MIT, Ethan Aldrich; no third-party code)", file: nil),
+        Item(title: "Kiwi (PC Engine core)", detail: "MIT · Ethan Aldrich", file: nil),
+        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE) · Fig's hello.exe as fig-hello.exe and its test disc (MIT, Ethan Aldrich; built with PSn00bSDK, whose libpsn00b is MPL-2.0, notices in test-roms/ps1/fig-test-disc.NOTICE.txt) · Coconut's hello.a26 as coconut-hello.a26 (MIT, Ethan Aldrich; no third-party code) · Kiwi's hello.pce as kiwi-hello.pce (MIT, Ethan Aldrich; no third-party code)", file: nil),
     ]
 
     var body: some View {

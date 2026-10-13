@@ -160,11 +160,12 @@ private struct SavesSheet: View {
     }
 }
 
-/// Per-game settings: Integer/Fill override and, for NES, cheat codes.
+/// Per-game settings: Integer/Fill override and, for NES, cheat codes; for Kiwi, the 6-button pad.
 private struct GameSettingsSheet: View {
     let game: Game
     @State private var scale: String = ""
     @State private var cheats: String = ""
+    @State private var sixButton = false
 
     var body: some View {
         Form {
@@ -173,6 +174,16 @@ private struct GameSettingsSheet: View {
                     Text("Use the default").tag("")
                     Text("Integer").tag(ScaleMode.integer.rawValue)
                     Text("Fill").tag(ScaleMode.fill.rawValue)
+                }
+            }
+            if game.fruit == .kiwi {
+                Section {
+                    Toggle("6-button pad", isOn: $sixButton)
+                        .accessibilityIdentifier("gameSettings.sixButton")
+                } header: {
+                    Text("Controller")
+                } footer: {
+                    Text("The Avenue Pad 6 adds III–VI. Only for games made for it: others can misread it. Applied the next time the game starts.")
                 }
             }
             if game.fruit == .crabapple {
@@ -192,6 +203,7 @@ private struct GameSettingsSheet: View {
         .onAppear {
             scale = UserDefaults.standard.string(forKey: LauncherPrefs.scaleModeKey(game)) ?? ""
             cheats = UserDefaults.standard.string(forKey: LauncherPrefs.cheatsKey(game)) ?? ""
+            sixButton = UserDefaults.standard.bool(forKey: LauncherPrefs.sixButtonKey(game))
         }
         .onChange(of: scale) { _, value in
             if value.isEmpty {
@@ -202,6 +214,9 @@ private struct GameSettingsSheet: View {
         }
         .onChange(of: cheats) { _, value in
             UserDefaults.standard.set(value, forKey: LauncherPrefs.cheatsKey(game))
+        }
+        .onChange(of: sixButton) { _, value in
+            UserDefaults.standard.set(value, forKey: LauncherPrefs.sixButtonKey(game))
         }
     }
 }

@@ -40,7 +40,7 @@ struct PlayScreen: View {
                 height: proxy.size.height + safe.top + safe.bottom
             )
             let landscape = full.width > full.height
-            let layout = OverlayLayout.make(fruit: session.game.fruit, size: full, safe: safe)
+            let layout = OverlayLayout.make(fruit: session.game.fruit, size: full, safe: safe, sixButton: session.sixButton)
             let region = gameRegion(full: full, safe: safe, landscape: landscape, layout: layout)
 
             ZStack(alignment: .topLeading) {
@@ -131,7 +131,7 @@ struct PlayScreen: View {
             // taller, 600 pt; they scroll if text is large.
             // Pear-Pause adds the Screens row, a multi-disc PS1 game a third row of actions, and
             // Coconut the Console row.
-            heights: [session.paletteApplies || session.game.fruit == .mulberry || session.game.fruit == .pear
+            heights: [session.paletteApplies || session.aspectApplies || session.game.fruit == .mulberry || session.game.fruit == .pear
                       || session.isMultiDisc || session.game.fruit == .coconut ? 600 : 520],
             showsClose: false,
             onShelf: true
@@ -245,7 +245,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig, .coconut:
+            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

@@ -21,6 +21,8 @@ enum LauncherPrefs {
     static func scaleModeKey(_ game: Game) -> String { "scaleMode.\(game.relativePath)" }
     /// Per-game NES cheat codes, one per line (Game sheet › Settings…).
     static func cheatsKey(_ game: Game) -> String { "cheats.\(game.relativePath)" }
+    /// Per-game Kiwi Avenue Pad 6 (Game sheet › Settings… › 6-button pad). Absent: off.
+    static func sixButtonKey(_ game: Game) -> String { "sixButton.\(game.relativePath)" }
 }
 
 extension Fruit {

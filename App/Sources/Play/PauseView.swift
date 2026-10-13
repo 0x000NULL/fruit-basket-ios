@@ -137,7 +137,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive, .mulberry, .fig, .coconut:
+        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -245,7 +245,7 @@ struct PauseView: View {
     /// Mulberry-Pause: Aspect, 8:7 (square pixels) or 4:3 · TV. Changes the Settings default too.
     private func aspectControl(height: CGFloat) -> some View {
         SegmentedControl(
-            options: PixelAspect.allCases.map { (value: $0, title: $0.title) },
+            options: PixelAspect.allCases.map { (value: $0, title: $0.title(for: fruit)) },
             selection: Binding(get: { session.aspect }, set: { session.aspect = $0 }),
             height: height,
             onShelf: true

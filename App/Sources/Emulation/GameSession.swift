@@ -80,9 +80,12 @@ final class GameSession {
         loop.perform { core in (core as? CoconutCore)?.flip(toggle) }
     }
 
+    /// Kiwi: the Avenue Pad 6 is plugged in (Game sheet › Settings…), so the overlay shows III-VI.
+    var sixButton: Bool { (loop.core as? KiwiCore)?.sixButton ?? false }
+
     /// Mulberry: 8:7 square pixels or 4:3 TV (Settings default, changeable in Pause).
     var aspect: PixelAspect = .square {
-        didSet { UserDefaults.standard.set(aspect.rawValue, forKey: PixelAspect.defaultsKey) }
+        didSet { UserDefaults.standard.set(aspect.rawValue, forKey: PixelAspect.defaultsKey(for: game.fruit)) }
     }
     /// The Aspect control shows for cores whose pixels aren't square on a TV, unless every frame
     /// fills 4:3 anyway (v1.3 `FB_DISPLAY_ASPECT_4_3`: Coconut's `tv_par` is 103/60).
@@ -193,7 +196,7 @@ final class GameSession {
         mode = ScaleMode(rawValue: defaults.string(forKey: LauncherPrefs.scaleModeKey(game)) ?? "")
             ?? ScaleMode(rawValue: defaults.string(forKey: DefaultsKey.scaleMode) ?? "")
             ?? .integer
-        aspect = PixelAspect.current(defaults: defaults)
+        aspect = PixelAspect.current(defaults: defaults, fruit: game.fruit)
         landscapeScreens = ScreenArrangement.landscape(defaults: defaults)
         if game.fruit == .crabapple {
             var t: InputMask = []
@@ -217,7 +220,7 @@ final class GameSession {
     /// (UI-SPEC 6). An `auto.state` that won't load (FB_ERR_STATE after an app update changed a
     /// core's state format) is discarded and the game cold-boots from the `.sav`, silently.
     static func boot(game: Game, rom: Data, store: GameStore, states: StateStore) throws -> (any FruitCore, resumed: Bool) {
-        try boot(game: game, store: store, states: states) { try game.fruit.makeCore(rom: rom) }
+        try boot(game: game, store: store, states: states) { try game.fruit.makeCore(rom: rom, game: game) }
     }
 
     /// `boot` for any way of making the core (a ROM, or a PS1 disc's files).

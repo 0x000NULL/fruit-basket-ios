@@ -26,6 +26,9 @@ final class CoreTests: XCTestCase {
     // Coconut: coconut's own golden (docs/ffi-v1.3.md), A26_HELLO_HASH in golden.rs.
     static let a26HelloFrames = 60
     static let a26HelloHash: UInt64 = 0xcabe_7fa3_0721_95f8
+    // Kiwi: kiwi's own golden (docs/ffi-v1.3.md), PCE_HELLO_HASH in golden.rs.
+    static let pceHelloFrames = 60
+    static let pceHelloHash: UInt64 = 0xd43d_374f_f677_d59d
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -61,6 +64,34 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_coconut_abi_version(), 1)
         XCTAssertEqual(fb_coconut_abi_minor(), 3, "Coconut is a CORE-ABI v1.3 core")
         XCTAssertTrue(Fruit.coconut.coreVersion.contains("+"), Fruit.coconut.coreVersion)
+        XCTAssertEqual(fb_kiwi_abi_version(), 1)
+        XCTAssertEqual(fb_kiwi_abi_minor(), 3, "Kiwi is mapped against CORE-ABI v1.3")
+        XCTAssertTrue(Fruit.kiwi.coreVersion.contains("+"), Fruit.kiwi.coreVersion)
+    }
+
+    /// Kiwi: base 256x240 with 8:7 TV pixels, a frame that follows the dot clock, one port, and
+    /// the 2 KB backup RAM.
+    func testPCEHelloFramebufferHash() throws {
+        let core = try KiwiCore(rom: rom("kiwi-hello", "pce"))
+        XCTAssertEqual(core.info.width, 256)
+        XCTAssertEqual(core.info.height, 240)
+        XCTAssertEqual(core.info.fpsNum, 715_909)
+        XCTAssertEqual(core.info.fpsDen, 11_921)
+        XCTAssertEqual(core.info.sampleRate, 48_000)
+        XCTAssertEqual(core.info.ports, 1)
+        XCTAssertEqual(core.display.baseWidth, 256)
+        XCTAssertEqual(core.display.baseHeight, 240)
+        XCTAssertEqual(core.display.maxWidth, 512)
+        XCTAssertEqual(core.display.tvParNum, 8)
+        XCTAssertEqual(core.display.tvParDen, 7)
+        XCTAssertTrue(core.display.variableSize)
+        XCTAssertFalse(core.display.aspect43)
+        XCTAssertEqual(core.sramSize, 2048, "the backup RAM")
+        try run(core, frames: Self.pceHelloFrames)
+        XCTAssertEqual(core.frameSize.width, 256)
+        XCTAssertEqual(core.frameSize.height, 240)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.pceHelloHash, String(format: "got %016llx", hash(core)))
     }
 
     /// Coconut: the television's fixed 160x206 window (NTSC), 4:3, two ports, no saves.
@@ -199,7 +230,8 @@ final class CoreTests: XCTestCase {
                      try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
                      try PearCore(rom: rom("pear-hello", "nds")),
                      try FigCore(rom: rom("fig-hello", "exe")),
-                     try CoconutCore(rom: rom("coconut-hello", "a26"))] {
+                     try CoconutCore(rom: rom("coconut-hello", "a26")),
+                     try KiwiCore(rom: rom("kiwi-hello", "pce"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -225,7 +257,8 @@ final class CoreTests: XCTestCase {
                      try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
                      try PearCore(rom: rom("pear-hello", "nds")),
                      try FigCore(rom: rom("fig-hello", "exe")),
-                     try CoconutCore(rom: rom("coconut-hello", "a26"))] {
+                     try CoconutCore(rom: rom("coconut-hello", "a26")),
+                     try KiwiCore(rom: rom("kiwi-hello", "pce"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -293,6 +326,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try FigCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         // Its reset vector $0000 points outside the cartridge (coconut docs/ffi-v1.3.md).
         XCTAssertThrowsError(try CoconutCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // Not whole 8 KB banks.
+        XCTAssertThrowsError(try KiwiCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 
