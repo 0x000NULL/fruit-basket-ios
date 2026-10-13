@@ -15,7 +15,9 @@ struct Game: Identifiable, Hashable, Sendable {
     /// The battery save beside the ROM (UI-SPEC §6): `.sav`, `.srm` for Mulberry, `.mcd` (memory
     /// card 1) for Fig, beside the game folder: `Fig/games/<Title>.mcd`.
     var saveURL: URL {
-        url.deletingLastPathComponent().appending(path: "\(title).\(fruit.saveExtension)")
+        // Durian: the set's game_id once known, so it's the desktop's "<set>.sav" (UI-SPEC §18).
+        let name = fruit == .durian ? DurianLibrary.gameID(for: self) ?? title : title
+        return url.deletingLastPathComponent().appending(path: "\(name).\(fruit.saveExtension)")
     }
     /// Documents-relative path, shown in the Game sheet and used to key the library index:
     /// "Strawberry/games/advance-wars.gba".
@@ -70,7 +72,10 @@ final class GameStore {
                     guard case .success = DiscSet.load(folder: folder) else { return nil }
                     return Game(fruit: fruit, url: folder)
                 }
-                return fruit.romExtensions.contains(url.pathExtension.lowercased()) ? Game(fruit: fruit, url: url) : nil
+                let ext = url.pathExtension.lowercased()
+                // Durian lists its zip sets too, never the BIOS set (UI-SPEC §18).
+                if fruit == .durian, ext == "zip" { return DurianLibrary.isBIOS(url) ? nil : Game(fruit: fruit, url: url) }
+                return fruit.romExtensions.contains(ext) ? Game(fruit: fruit, url: url) : nil
             }
         }
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -124,6 +129,7 @@ final class GameStore {
                         result.skipped.append("\(src.lastPathComponent): too big to unpack here (over 1.5 GB). Unzip it in Files, then add the folder.")
                         continue
                     }
+                    if try importNeoGeoZip(src, into: &result) { continue }
                     if try importDiscZip(src, into: &result) { continue }
                     if let name = try importZip(src) { result.imported.append(name) } else { result.skipped.append(src.lastPathComponent) }
                 } else if let fruit = Fruit.forExtension(src.pathExtension) {
@@ -270,6 +276,21 @@ final class GameStore {
         } catch {
             result.skipped.append(src.lastPathComponent)
         }
+    }
+
+    /// A Neo Geo set (a P-ROM member): copied whole into Durian/games, never unpacked; the BIOS
+    /// set is skipped (UI-SPEC §18). Returns false for any other zip.
+    private func importNeoGeoZip(_ src: URL, into result: inout ImportResult) throws -> Bool {
+        let zip = try ZipReader(data: Data(contentsOf: src, options: .mappedIfSafe))
+        guard DurianLibrary.isNeoGeoSet(memberNames: zip.entries.map(\.name)) || DurianLibrary.isBIOS(src) else { return false }
+        if DurianLibrary.isBIOS(src) {
+            result.skipped.append("\(src.lastPathComponent): not needed, Durian has its own BIOS")
+            return true
+        }
+        let dest = uniqueDestination(for: src.lastPathComponent, in: gamesFolder(.durian))
+        try place(src, at: dest)
+        result.imported.append(dest.lastPathComponent)
+        return true
     }
 
     /// A zip holding disc images (.cue/.iso/.bin): unpacked whole into a folder named after the

@@ -118,10 +118,11 @@ struct OverlayLayout: Sendable {
         return CGRect(x: mid - half, y: safeRect.minY, width: 2 * half, height: safeRect.height)
     }
 
-    /// `sixButton`: Kiwi with the Avenue Pad 6 (III-VI shown). `gameGear`: Cherry running a Game
-    /// Gear (Start, not Pause). Both are ignored for other fruits.
+    /// `sixButton`: Kiwi with the Avenue Pad 6 (III-VI shown), or Plum with a 6-button pad.
+    /// `gameGear`: Cherry running a Game Gear (Start, not Pause). `neoAES`: Durian as an AES
+    /// (Select, not Coin). Each is ignored for other fruits.
     static func make(fruit: Fruit, size: CGSize, safe: (top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat),
-                     sixButton: Bool = false, gameGear: Bool = false) -> OverlayLayout {
+                     sixButton: Bool = false, gameGear: Bool = false, neoAES: Bool = false) -> OverlayLayout {
         let landscape = size.width > size.height
         switch (fruit, landscape) {
         case (.strawberry, false): return gbaPortrait(size, safe)
@@ -142,6 +143,8 @@ struct OverlayLayout: Sendable {
         case (.kiwi, true): return kiwiLandscape(size, safe, sixButton: sixButton)
         case (.cherry, false): return cherryPortrait(size, safe, gameGear: gameGear)
         case (.cherry, true): return cherryLandscape(size, safe, gameGear: gameGear)
+        case (.durian, false): return durianPortrait(size, safe, aes: neoAES)
+        case (.durian, true): return durianLandscape(size, safe, aes: neoAES)
         }
     }
 
@@ -567,6 +570,50 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .button(.r), frame: CGRect(x: x(2), y: topY, width: d, height: d), shape: .circle, label: "VI"),
         ]
     }
+
+    /// Durian (Neo Geo) portrait (UI-SPEC §18): Mulberry's d-pad and face diamond (184, 60 pt),
+    /// labelled as the Neo Geo pad's arc by position (D north = bit X, B east = A, A south = B,
+    /// C west = Y), and below, Coin (bit L) on an MVS or Select on an AES, then Start.
+    private static func durianPortrait(_ s: CGSize, _ safe: Safe, aes: Bool) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let r = s.width - safe.trailing - 16
+        let face = CGRect(x: r - 184, y: sb - 302, width: 184, height: 184)
+        let ssY = sb - 86
+        var items: [OverlayItem] = [
+            OverlayItem(control: .dpad, frame: CGRect(x: safe.leading + 20, y: sb - 288, width: 156, height: 156), shape: .cross, label: ""),
+        ]
+        items += diamond(face, button: 60, labels: neoLabels)
+        items += [
+            aes ? OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 80, y: ssY, width: 80, height: 36), shape: .rect, label: "Select")
+                : OverlayItem(control: .button(.l), frame: CGRect(x: s.width / 2 - 12 - 80, y: ssY, width: 80, height: 36), shape: .rect, label: "Coin"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 80, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 302 + 8)
+    }
+
+    /// Durian landscape: Pause + FF top left, the d-pad (140) and the diamond (148, 48 pt) at the
+    /// sides, Coin or Select bottom left, Start bottom right, inside the symmetric inset.
+    private static func durianLandscape(_ s: CGSize, _ safe: Safe, aes: Bool) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        var items: [OverlayItem] = [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: 16, width: 44, height: 44), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: l + 44 + 8, y: 16, width: 44, height: 44), shape: .rect, label: "FF"),
+            OverlayItem(control: .dpad, frame: CGRect(x: l, y: 120, width: 140, height: 140), shape: .cross, label: ""),
+        ]
+        items += diamond(CGRect(x: r - 148, y: 112, width: 148, height: 148), button: 48, labels: neoLabels)
+        items += [
+            aes ? OverlayItem(control: .button(.select), frame: CGRect(x: l, y: bottomRow, width: 76, height: 36), shape: .rect, label: "Select")
+                : OverlayItem(control: .button(.l), frame: CGRect(x: l, y: bottomRow, width: 76, height: 36), shape: .rect, label: "Coin"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 76, y: bottomRow, width: 76, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// Neo Geo face labels in diamond order (north, east, south, west): the pad's arc by position.
+    private static let neoLabels = (north: "D", east: "B", south: "A", west: "C")
 
     /// PS1 face symbols in diamond order (north, east, south, west).
     private static let psLabels = (north: "\u{25B3}", east: "\u{25CB}", south: "\u{2715}", west: "\u{25A1}")

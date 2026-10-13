@@ -33,6 +33,10 @@ final class CoreTests: XCTestCase {
     // TV picture with border bands.
     static let smsHelloFrames = 60
     static let smsHelloHash: UInt64 = 0x8617_a352_0516_c09d
+    // Durian: durian's goldens (docs/ffi-v1.4.md), NEO_HELLO_HASH and NEO_CLONE_HASH in golden.rs.
+    static let neoHelloFrames = 60
+    static let neoHelloHash: UInt64 = 0xfef1_1178_55f6_38ce
+    static let neoCloneHash: UInt64 = 0xb280_1006_ca10_cdde
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -74,6 +78,43 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_cherry_abi_version(), 1)
         XCTAssertEqual(fb_cherry_abi_minor(), 3, "Cherry is mapped against CORE-ABI v1.3")
         XCTAssertTrue(Fruit.cherry.coreVersion.contains("+"), Fruit.cherry.coreVersion)
+        XCTAssertEqual(fb_durian_abi_version(), 1)
+        XCTAssertEqual(fb_durian_abi_minor(), 4, "Durian is a CORE-ABI v1.4 core")
+        XCTAssertTrue(Fruit.durian.coreVersion.contains("+"), Fruit.durian.coreVersion)
+    }
+
+    /// Durian: a .neo from memory; 304x224 filling 4:3, two ports, the 67584-byte save.
+    func testNeoHelloFramebufferHash() throws {
+        let core = try DurianCore(rom: rom("durian-hello", "neo"))
+        XCTAssertEqual(core.info.width, 304)
+        XCTAssertEqual(core.info.height, 224)
+        XCTAssertEqual(core.info.fpsNum, 15_625)
+        XCTAssertEqual(core.info.fpsDen, 264)
+        XCTAssertEqual(core.info.ports, 2)
+        XCTAssertTrue(core.display.aspect43)
+        XCTAssertEqual(core.sramSize, 67_584)
+        XCTAssertEqual(core.gameID, "neo-0999-eb6fa13e")
+        try run(core, frames: Self.neoHelloFrames)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.neoHelloHash, String(format: "got %016llx", hash(core)))
+    }
+
+    /// Durian: the set and its clone through create_files and the FbFile read callback.
+    func testNeoSetsBootThroughTheReadCallback() throws {
+        let zip = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "durian-hello", withExtension: "zip"))
+        let clone = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "durian-helloc", withExtension: "zip"))
+        let set = try DurianCore(files: DurianFiles([zip]), settings: NeoSettings())
+        XCTAssertEqual(set.gameID, "durianhello")
+        XCTAssertEqual(set.title, "Durian Hello")
+        try run(set, frames: Self.neoHelloFrames)
+        XCTAssertEqual(hash(set), Self.neoHelloHash, String(format: "got %016llx", hash(set)))
+        XCTAssertThrowsError(try DurianCore(files: DurianFiles([clone]), settings: NeoSettings())) {
+            XCTAssertEqual($0 as? CoreError, .rom, "a clone alone")
+        }
+        let withParent = try DurianCore(files: DurianFiles([clone, zip]), settings: NeoSettings())
+        XCTAssertEqual(withParent.gameID, "durianhelloc")
+        try run(withParent, frames: Self.neoHelloFrames)
+        XCTAssertEqual(hash(withParent), Self.neoCloneHash, String(format: "got %016llx", hash(withParent)))
     }
 
     /// Cherry: a Master System's fixed 256x224 TV picture with 8:7 pixels, two ports, 32 KB of
@@ -260,7 +301,8 @@ final class CoreTests: XCTestCase {
                      try FigCore(rom: rom("fig-hello", "exe")),
                      try CoconutCore(rom: rom("coconut-hello", "a26")),
                      try KiwiCore(rom: rom("kiwi-hello", "pce")),
-                     try CherryCore(rom: rom("cherry-hello", "sms"))] {
+                     try CherryCore(rom: rom("cherry-hello", "sms")),
+                     try DurianCore(rom: rom("durian-hello", "neo"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -288,7 +330,8 @@ final class CoreTests: XCTestCase {
                      try FigCore(rom: rom("fig-hello", "exe")),
                      try CoconutCore(rom: rom("coconut-hello", "a26")),
                      try KiwiCore(rom: rom("kiwi-hello", "pce")),
-                     try CherryCore(rom: rom("cherry-hello", "sms"))] {
+                     try CherryCore(rom: rom("cherry-hello", "sms")),
+                     try DurianCore(rom: rom("durian-hello", "neo"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -360,6 +403,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try KiwiCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         // Under 8 KB.
         XCTAssertThrowsError(try CherryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // Not a .neo.
+        XCTAssertThrowsError(try DurianCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

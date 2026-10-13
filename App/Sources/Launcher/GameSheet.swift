@@ -83,6 +83,14 @@ struct GameSheet: View {
                             }
                         }
                     }
+                    if game.fruit == .durian {
+                        // A clone whose parent set isn't in the Library can't boot (UI-SPEC §18).
+                        if let parent = DurianLibrary.missingParent(of: game, store: store) {
+                            FactRow("Needs", "\(parent).zip in Durian/games")
+                        }
+                        let machine = NeoSettings.load(for: game)
+                        FactRow("Machine", "\(machine.system.title) · \(machine.region.title)\(machine.freePlay ? " · free play" : "")")
+                    }
                     FactRow(label: "Fruit") {
                         Button {
                             openLibrary(game.fruit)
@@ -160,12 +168,14 @@ private struct SavesSheet: View {
     }
 }
 
-/// Per-game settings: Integer/Fill override and, for NES, cheat codes; for Kiwi, the 6-button pad.
+/// Per-game settings: Integer/Fill override and, for NES, cheat codes; for Kiwi, the 6-button pad;
+/// for Durian, the machine (UI-SPEC §18).
 private struct GameSettingsSheet: View {
     let game: Game
     @State private var scale: String = ""
     @State private var cheats: String = ""
     @State private var sixButton = false
+    @State private var neo = NeoSettings()
 
     var body: some View {
         Form {
@@ -174,6 +184,24 @@ private struct GameSettingsSheet: View {
                     Text("Use the default").tag("")
                     Text("Integer").tag(ScaleMode.integer.rawValue)
                     Text("Fill").tag(ScaleMode.fill.rawValue)
+                }
+            }
+            if game.fruit == .durian {
+                Section {
+                    Picker("System", selection: $neo.system) {
+                        ForEach(NeoSettings.System.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("gameSettings.neoSystem")
+                    Picker("Region", selection: $neo.region) {
+                        ForEach(NeoSettings.Region.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("gameSettings.neoRegion")
+                    Toggle("Free play", isOn: $neo.freePlay)
+                        .accessibilityIdentifier("gameSettings.neoFreePlay")
+                } header: {
+                    Text("Machine")
+                } footer: {
+                    Text("An MVS takes coins and shows the arcade attract mode; an AES is the home console. The region picks the game's language. Applied the next time the game starts.")
                 }
             }
             if game.fruit == .kiwi {
@@ -204,6 +232,7 @@ private struct GameSettingsSheet: View {
             scale = UserDefaults.standard.string(forKey: LauncherPrefs.scaleModeKey(game)) ?? ""
             cheats = UserDefaults.standard.string(forKey: LauncherPrefs.cheatsKey(game)) ?? ""
             sixButton = UserDefaults.standard.bool(forKey: LauncherPrefs.sixButtonKey(game))
+            neo = NeoSettings.load(for: game)
         }
         .onChange(of: scale) { _, value in
             if value.isEmpty {
@@ -217,6 +246,13 @@ private struct GameSettingsSheet: View {
         }
         .onChange(of: sixButton) { _, value in
             UserDefaults.standard.set(value, forKey: LauncherPrefs.sixButtonKey(game))
+        }
+        .onChange(of: neo) { _, value in
+            guard game.fruit == .durian else { return }
+            let defaults = UserDefaults.standard
+            defaults.set(Int(value.system.rawValue), forKey: NeoSettings.systemKey(game))
+            defaults.set(Int(value.region.rawValue), forKey: NeoSettings.regionKey(game))
+            defaults.set(value.freePlay, forKey: NeoSettings.freePlayKey(game))
         }
     }
 }

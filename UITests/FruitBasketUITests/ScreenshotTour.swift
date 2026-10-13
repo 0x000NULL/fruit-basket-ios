@@ -434,6 +434,46 @@ final class ScreenshotTour: XCTestCase {
         shot("80f-cherry-library")
     }
 
+    /// Durian (Neo Geo): Durian's own test set durian-hello.zip (a zip set, kept whole) in
+    /// portrait with the A-D arc and Coin, Pause, landscape, and the fruit library. Free test
+    /// sets only, no BIOS.
+    func testDurianTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.durian-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("90a-durian-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.x").waitForExistence(timeout: timeout), "D is on the overlay")
+        XCTAssertTrue(element("overlay.l").exists, "an MVS has Coin")
+        settle(2)
+        shot("90b-durian-portrait")
+
+        tap("play.pause", expecting: "pause.fastForward")
+        settle(0.7)
+        shot("90c-durian-pause")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("90d-durian-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
+        shot("90e-durian-pause-landscape")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.durian")
+        tap("basket.fruit.durian", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("90f-durian-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)
@@ -552,7 +592,12 @@ final class ScreenshotTour: XCTestCase {
     private func tap(_ identifier: String, expecting next: String, retry: Bool = true,
                      file: StaticString = #filePath, line: UInt = #line) {
         let target = element(identifier)
-        if identifier.hasPrefix("library.cover.") || identifier.hasPrefix("basket.fruit.") { reveal(target) }
+        if identifier.hasPrefix("library.cover.") || identifier.hasPrefix("basket.fruit.") {
+            reveal(target)
+            // Let the reveal's scroll come to rest: with more seeded covers, a tap mid-deceleration
+            // once opened no Game sheet (testOliveTour, 7/8 at df1e87d; it passed alone).
+            settle(0.4)
+        }
         if !waitForHittable(target) {
             // Record the state at the moment of failure; the hierarchy XCTest attaches later is
             // taken after teardown has turned the device back to portrait.

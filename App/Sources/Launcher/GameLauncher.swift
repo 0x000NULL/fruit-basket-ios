@@ -26,6 +26,11 @@ final class GameLauncher {
     /// Continue/Play: resumes from auto.state when there is one (GameSession.boot), optionally
     /// then loading a state slot (Game sheet › Saves).
     func play(_ game: Game, loadSlot: Int? = nil) {
+        // A Neo Geo clone without its parent set can't boot (UI-SPEC §18): say which zip.
+        if game.fruit == .durian, let parent = DurianLibrary.missingParent(of: game, store: store) {
+            failure = "\(game.title) needs \(parent).zip in Durian/games."
+            return
+        }
         do {
             let session = try GameSession(game: game, store: store, index: index)
             session.start()

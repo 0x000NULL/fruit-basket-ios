@@ -44,6 +44,8 @@ enum LaunchArguments {
                 ("fig-hello.exe", .fig), ("fig-test-disc", .fig),
                 ("coconut-hello.a26", .coconut), ("kiwi-hello.pce", .kiwi),
                 ("cherry-hello.sms", .cherry),
+                // A Neo Geo set stays a zip (UI-SPEC §18).
+                ("durian-hello.zip", .durian),
             ]
             for seed in seeds {
                 let folder = documents.appending(path: seed.fruit.name).appending(path: "games")

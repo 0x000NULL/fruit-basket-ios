@@ -41,7 +41,7 @@ struct PlayScreen: View {
             )
             let landscape = full.width > full.height
             let layout = OverlayLayout.make(fruit: session.game.fruit, size: full, safe: safe, sixButton: session.sixButton,
-                                            gameGear: session.isGameGear)
+                                            gameGear: session.isGameGear, neoAES: session.isNeoAES)
             let region = gameRegion(full: full, safe: safe, landscape: landscape, layout: layout)
 
             ZStack(alignment: .topLeading) {
@@ -246,7 +246,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry:
+            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)

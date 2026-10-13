@@ -24,6 +24,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// Master System and Game Gear (CORE-ABI v1.3, `fb_cherry_*`): created with the file name,
     /// cart RAM kept only once the game writes it, and states that roll it back.
     case cherry
+    /// Neo Geo MVS / AES (CORE-ABI v1.4, `fb_durian_*`): zip sets read through FbFile callbacks,
+    /// saves and states keyed on the set name, a per-game machine.
+    case durian
 
     var id: String { rawValue }
 
@@ -38,6 +41,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .coconut: "Coconut"
         case .kiwi: "Kiwi"
         case .cherry: "Cherry"
+        case .durian: "Durian"
         }
     }
 
@@ -54,6 +58,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .coconut: "2600"
         case .kiwi: "PCE"
         case .cherry: "SMS"
+        case .durian: "Neo Geo"
         }
     }
 
@@ -79,6 +84,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .coconut: 22
         case .kiwi: 18
         case .cherry: 17
+        case .durian: 21
         }
     }
 
@@ -96,6 +102,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .coconut: ["a26"]
         case .kiwi: ["pce"]
         case .cherry: ["sms", "gg"]
+        // Loose .neo files. Zip sets are routed by the importer (a P-ROM member), never by
+        // extension alone (UI-SPEC §18).
+        case .durian: ["neo"]
         }
     }
 
@@ -122,6 +131,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .coconut: String(cString: fbcore_coconut_version())
         case .kiwi: String(cString: fbcore_kiwi_version())
         case .cherry: String(cString: fbcore_cherry_version())
+        case .durian: String(cString: fbcore_durian_version())
         }
     }
 
@@ -146,6 +156,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
                          us: KiwiRegion.isUS(fileName: game?.url.lastPathComponent ?? ""),
                          sixButton: game.map { UserDefaults.standard.bool(forKey: LauncherPrefs.sixButtonKey($0)) } ?? false)
         case .cherry: try CherryCore(rom: rom, fileName: game?.url.lastPathComponent)
+        // A .neo in memory; Library games boot through their files (GameSession.bootDurian).
+        case .durian: try DurianCore(rom: rom)
         }
     }
 }

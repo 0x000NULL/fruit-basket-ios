@@ -80,6 +80,9 @@ final class GameSession {
         loop.perform { core in (core as? CoconutCore)?.flip(toggle) }
     }
 
+    /// Durian: the game runs as an AES (Select, not Coin, on the overlay).
+    var isNeoAES: Bool { game.fruit == .durian && NeoSettings.load(for: game).system == .aes }
+
     /// Cherry: the core made a Game Gear (its Start key, no second pad, square pixels).
     var isGameGear: Bool { (loop.core as? CherryCore)?.isGameGear ?? false }
 
@@ -163,7 +166,14 @@ final class GameSession {
         self.store = store
         self.index = index
         let core: any FruitCore
-        if game.fruit == .fig, game.isFolder {
+        if game.fruit == .durian {
+            let booted = try Self.bootDurian(game: game, store: store)
+            core = booted.core
+            resumed = booted.resumed
+            states = booted.states
+            romSHA1 = booted.gameKey
+            discs = nil
+        } else if game.fruit == .fig, game.isFolder {
             let booted = try Self.bootDisc(game: game, store: store)
             core = booted.core
             resumed = booted.resumed
@@ -258,6 +268,29 @@ final class GameSession {
             // A failed load may have touched the core; start over from a fresh one.
             return (try coldBoot(), false)
         }
+    }
+
+    /// A Neo Geo game (UI-SPEC §18): its files through `create_files` with the game's machine
+    /// settings, the save `<game_id>.sav` and the states under the game_id. The first core tells
+    /// the game_id, then boots.
+    static func bootDurian(game: Game, store: GameStore) throws -> (core: any FruitCore, resumed: Bool, states: StateStore, gameKey: String) {
+        let settings = NeoSettings.load(for: game)
+        let urls = DurianLibrary.files(for: game, store: store)
+        func make() throws -> DurianCore { try DurianCore(files: DurianFiles(urls), settings: settings) }
+        var first: DurianCore? = try make()
+        let id = first?.gameID ?? game.title
+        // Before the boot restores the save: Game.saveURL follows it.
+        DurianLibrary.setGameID(id, for: game)
+        let key = DurianLibrary.statesKey(id)
+        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: key)
+        let (core, resumed) = try boot(game: game, store: store, states: states) {
+            if let core = first {
+                first = nil
+                return core
+            }
+            return try make()
+        }
+        return (core, resumed, states, key)
     }
 
     struct DiscBoot {
