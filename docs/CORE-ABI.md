@@ -23,7 +23,7 @@ through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag f
 **v1.4** (frozen 2026-10-12 with Durian and Android) adds games made of
 several files (zip sets, with a clone's parent), the machine and region, a calendar and the
 arcade cabinet's settings for Durian (Neo Geo, `fb_durian_`). Additive again; no core in the
-app implements it yet. See [v1.4 additions](#v14-additions).
+app linked it until Durian (branch `durian`). See [v1.4 additions](#v14-additions).
 
 **Linked today (main; TestFlight 0.7.0, build 20261008.1720, ships exactly these):**
 
@@ -38,14 +38,15 @@ app implements it yet. See [v1.4 additions](#v14-additions).
 | Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` (branch `coconut`; not on TestFlight yet) |
 | Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` (branch `kiwi`; not on TestFlight yet) |
 | Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `1d5a162` (branch `cherry`; not on TestFlight yet) |
+| Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` (branch `durian`; not on TestFlight yet) |
 
-`fbcore.h` declares 202 functions with Cherry (181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
+`fbcore.h` declares 230 functions with Durian (202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
 before Pear). The release pins changed no signatures or
 layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `durian-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -60,7 +61,8 @@ layouts.
   for the v1.2 shared types `FB_MAX_SCREENS`/`FbScreenRect`/`FbScreens` on the first v1.2 crate,
   pear-ffi; then `fb_pear_*`; then a types-only run for the v1.3 shared types
   `FB_DISPLAY_ASPECT_4_3`/`FbPadKind`/`FbFile` on the first v1.3 crate, fig-ffi; then `fb_fig_*`
-  `fb_coconut_*`, `fb_kiwi_*` and `fb_cherry_*`, then `fbcore_*`, with the shared types excluded) and stitches
+  `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, and `fb_durian_*` with its own `FbDurianCab`,
+  then `fbcore_*`, with the shared types excluded) and stitches
   `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
   stale.
@@ -817,5 +819,11 @@ refused.
   additive): `create_files` (files[0] the game, parent candidates found by CRC,
   stricter `FbFile` lifetimes, a 96 MB cart budget), the core-less `parent_set`, `title`,
   `game_id`, `set_machine`, `set_rtc`, `FbDurianCab` and `set_cab`; `abi_minor()` returns 4;
-  rules a-d. First core: durian-ffi `3ac8632`. Not linked in the app yet; `fbcore.h` unchanged
-  until Durian is pinned. Durian's `fb_durian_set_name` is an extra outside the ABI.
+  rules a-d. First core: durian-ffi `3ac8632`. Durian's `fb_durian_set_name` is an extra outside
+  the ABI.
+- durian-ffi v1.0.0 (`aba5862`, 2026-10-13, branch `durian`): the first v1.4 core in the app.
+  `fbcore.h` has 230 functions and declares `FbDurianCab`; fbcore checks Durian's `FbFile` with
+  Fig's (`assert_fbfile!`, now its own macro, since Durian has no `FbPadKind`) and
+  `FbDurianCab` at 24 bytes. The goldens (`durian-hello.neo` through `create`,
+  `durian-hello.zip` through `create_files`: `fef1117855f638ce`; the clone `durian-helloc.zip`
+  with its parent: `b2801006ca10cdde`) are in `golden.rs` and `CoreTests.swift`.

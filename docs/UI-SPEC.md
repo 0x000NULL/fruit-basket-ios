@@ -829,3 +829,51 @@ extra, `fb_cherry_create_named` (cherry's `docs/ffi-v1.3.md`).
 - **Library:** No. 17. The Basket card is cherry's 256 px icon; the 16 px sprite is cherry's,
   with its night variant.
 - **Test ROM:** cherry's own `hello.sms`, vendored as `cherry-hello.sms`.
+
+## 18. Durian (Neo Geo)
+
+There is no phone mock for Durian; this section is the spec, and the Android app follows it too.
+The core is CORE-ABI v1.4 ([CORE-ABI.md](CORE-ABI.md#v14-additions); durian's
+`docs/ffi-v1.4.md`): zip sets read through FbFile callbacks, the machine, the calendar and the
+cabinet.
+
+- **Games:** MAME-style zip sets and loose `.neo` files in `Durian/games/`. A zip is a Neo Geo
+  set when a member is a P-ROM chip (`*.p1`, `*.sp2`, `*.ep1`, `*-p1.*`); the importer copies it
+  **whole** (never unpacked) and lists it. `neogeo.zip` is skipped with "neogeo.zip: not needed,
+  Durian has its own BIOS", and never listed. Parents are games too, so they're never hidden.
+  The title is the file name, as for every fruit (no core is made to read the set's title: a
+  create reads the whole cart, up to 96 MB).
+- **Clones and parents.** The Library reads each zip's set name (`fb_durian_set_name`) and the
+  parent a clone needs (`fb_durian_parent_set`) from its central directory only. A clone whose
+  parent set no zip in `Durian/games` holds shows a "Needs · `<parent>`.zip in Durian/games"
+  fact in the Game sheet, and Play says "`<Title>` needs `<parent>`.zip in Durian/games."
+  instead of booting. Parents are found by their set name, so a renamed parent still counts.
+- **Boot:** `create_files` with `files[0]` the game, then the zip holding its parent set (if it
+  needs one), then every other Neo Geo zip as a fallback (an unused candidate costs only its
+  central directory).
+- **Keys:** the save is `Durian/games/<game_id>.sav` (`mslug.sav`, byte for byte the desktop's
+  `<set>.sav`; 67584 bytes, the memory card then the MVS backup RAM), restored right after
+  create. States are kept under `States/Durian/<game_id>`. The game_id is remembered per game
+  after its first boot. A state never rolls the memory card back.
+- **Machine** (Game sheet › Settings… › Machine, per game): System **MVS (arcade)** or **AES
+  (home)**, Region **Japan / USA / Europe**, and **Free play**. Defaults MVS, USA, no free play
+  (2026-10-12). They're power-on settings, applied at create, so a change applies the
+  next time the game starts. Coins and demo sound stay at the backup RAM's defaults (no UI).
+  The Game sheet's facts show "Machine · MVS (arcade) · USA".
+- **Calendar:** the MVS calendar follows the device's local time, after create and after every
+  state load (as GBA and Game Boy clock carts).
+- **Picture:** 304×224, `FB_DISPLAY_ASPECT_4_3`: every frame fills the 4:3 rectangle, no Aspect
+  row (the flag wins over `tv_par` 56/57). Covers and thumbnails are 4:3.
+- **Controls** (the Neo Geo pad's arc by position: A at the bottom, B right, C left, D top):
+  - Portrait: Mulberry's d-pad (156 at left 20) and face diamond (184, 60 pt faces at right 16):
+    **D** north (bit X), **B** east (bit A), **A** south (bit B), **C** west (bit Y). Below them,
+    **Coin** (bit L) on an MVS, or **Select** (bit Select) on an AES, then **Start**.
+  - Landscape: Pause + FF top left, the d-pad (140) and the diamond (148, 48 pt) at the sides,
+    Coin or Select bottom left, Start bottom right.
+  - Free play doesn't hide Coin. SERVICE (bit 14, L3) is controller only.
+  - Controllers: the usual mapping (§4.6), L is Coin.
+- **Fast forward 2×**, in the portrait top bar, the landscape overlay and Pause. No rewind.
+- **Library:** No. 21, "Neo Geo". The Basket card is durian's 256 px icon; the 16 px sprite is
+  durian's, with its night variant.
+- **Test sets:** durian's own `durian-hello.neo`, `durian-hello.zip` (set `durianhello`) and
+  `durian-helloc.zip` (clone `durianhelloc`). The seeded Library has `durian-hello.zip`.
