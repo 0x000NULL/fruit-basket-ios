@@ -1,0 +1,11 @@
+Durian's test sets (MIT License, Copyright (c) 2026 Ethan Aldrich)
+
+durian-hello.neo   Durian's own test program `hello` (tests/roms/hello), as a .neo.
+durian-hello.zip   The same chips as a MAME-style set, `durianhello` (Durian's own: not a MAME
+                   set). Through fb_durian_create_files it boots to the same picture.
+durian-helloc.zip  A clone of it, `durianhelloc`, holding only its own P ROM; it needs
+                   durian-hello.zip as its parent. Its greeting reads "Hello from clone!".
+
+They exist so the Fruit Basket apps' CIs can test loading a set and finding a clone's parent
+(CORE-ABI v1.4, docs/ffi-v1.4.md in the durian repository). No BIOS file is involved: Durian
+has an HLE BIOS only.

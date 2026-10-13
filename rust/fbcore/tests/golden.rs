@@ -2,7 +2,10 @@
 //! `Tests/FruitBasketTests/CoreTests.swift` checks the same values on the simulator, so a
 //! mismatch between the two points at the platform, not the core.
 
-use fbcore::{cherry_ffi, coconut_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi, snes_ffi};
+use fbcore::{
+    cherry_ffi, coconut_ffi, durian_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi,
+    snes_ffi,
+};
 use std::ptr::null;
 
 /// FNV-1a 64, the same as `fnv1a64` in CoreTests.swift.
@@ -1017,4 +1020,191 @@ fn sms_audio_rate_and_state_round_trip() {
         );
         cherry_ffi::fb_cherry_destroy(core);
     }
+}
+
+// Durian (Neo Geo, CORE-ABI v1.4): durian's own MIT test sets, the release assets of v1.0.0
+// (docs/ffi-v1.4.md, "The goldens and the release assets"). durian-hello.neo through create and
+// durian-hello.zip through create_files reach the same frame; the clone durian-helloc.zip needs
+// durian-hello.zip as its parent and greets differently.
+pub const NEO_HELLO_FRAMES: usize = 60;
+pub const NEO_HELLO_HASH: u64 = 0xfef1_1178_55f6_38ce;
+pub const NEO_CLONE_HASH: u64 = 0xb280_1006_ca10_cdde;
+
+/// The vendored files, pinned (FNV-1a 64 of their bytes; sha256 in test-roms/README.md).
+const NEO_FILES: [(&str, u64); 3] = [
+    ("durian-hello.neo", 0x6bd4_9651_3f40_5eeb),
+    ("durian-hello.zip", 0xf02d_63ad_0574_dd3a),
+    ("durian-helloc.zip", 0xead9_d84a_aec1_8f4b),
+];
+
+fn neo_file(name: &str) -> Vec<u8> {
+    let bytes = std::fs::read(format!(
+        "{}/../../test-roms/neo/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    let want = NEO_FILES.iter().find(|(n, _)| *n == name).unwrap().1;
+    assert_eq!(fnv1a64(&bytes), want, "{name} changed");
+    bytes
+}
+
+/// The frame after `NEO_HELLO_FRAMES` frames: (hash, width, height).
+unsafe fn neo_frame(core: *mut durian_ffi::FbCore) -> (u64, u32, u32) {
+    unsafe {
+        for _ in 0..NEO_HELLO_FRAMES {
+            assert_eq!(durian_ffi::fb_durian_run_frame(core), durian_ffi::FbStatus::Ok);
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        durian_ffi::fb_durian_frame_size(core, &mut w, &mut h);
+        let px = std::slice::from_raw_parts(
+            durian_ffi::fb_durian_framebuffer(core),
+            (w * h * 4) as usize,
+        );
+        (fnv1a64(px), w, h)
+    }
+}
+
+unsafe fn durian_string(
+    core: *const durian_ffi::FbCore,
+    f: unsafe extern "C" fn(*const durian_ffi::FbCore, *mut std::ffi::c_char, usize) -> usize,
+) -> String {
+    unsafe {
+        let mut buf = [0 as std::ffi::c_char; 64];
+        f(core, buf.as_mut_ptr(), buf.len());
+        std::ffi::CStr::from_ptr(buf.as_ptr())
+            .to_str()
+            .unwrap()
+            .to_owned()
+    }
+}
+
+/// `create_files` over in-memory files, as the app passes them; returns the core (or the status)
+/// and each file's read count.
+unsafe fn neo_create_files(
+    names: &[&str],
+) -> (Result<*mut durian_ffi::FbCore, durian_ffi::FbStatus>, Vec<usize>) {
+    let files: Vec<MemFile> = names
+        .iter()
+        .map(|n| MemFile {
+            bytes: neo_file(n),
+            reads: std::cell::Cell::new(0),
+        })
+        .collect();
+    let cnames: Vec<std::ffi::CString> = names
+        .iter()
+        .map(|n| std::ffi::CString::new(*n).unwrap())
+        .collect();
+    let fb_files: Vec<durian_ffi::FbFile> = files
+        .iter()
+        .zip(&cnames)
+        .map(|(f, n)| durian_ffi::FbFile {
+            name: n.as_ptr(),
+            size: f.bytes.len() as u64,
+            ctx: f as *const MemFile as *mut std::ffi::c_void,
+            read: Some(mem_read),
+        })
+        .collect();
+    unsafe {
+        let mut st = durian_ffi::FbStatus::ErrPanic;
+        let core = durian_ffi::fb_durian_create_files(fb_files.as_ptr(), fb_files.len(), &mut st);
+        let reads = files.iter().map(|f| f.reads.get()).collect();
+        // v1.4: nothing is kept; the files and the array may go now.
+        drop(fb_files);
+        drop(files);
+        (if core.is_null() { Err(st) } else { Ok(core) }, reads)
+    }
+}
+
+#[test]
+fn neo_hello_through_create() {
+    let neo = neo_file("durian-hello.neo");
+    unsafe {
+        let mut st = durian_ffi::FbStatus::ErrPanic;
+        let core = durian_ffi::fb_durian_create(neo.as_ptr(), neo.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        let info = durian_ffi::fb_durian_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (304, 224, 15_625, 264, 48_000, 2)
+        );
+        let d = durian_ffi::fb_durian_display(core);
+        assert_eq!(
+            (d.base_width, d.base_height, d.tv_par_num, d.tv_par_den, d.flags),
+            (304, 224, 56, 57, durian_ffi::FB_DISPLAY_ASPECT_4_3)
+        );
+        assert_eq!(durian_ffi::fb_durian_sram_size(core), 67_584);
+        assert_eq!(
+            durian_string(core, durian_ffi::fb_durian_game_id),
+            "neo-0999-eb6fa13e"
+        );
+        let (hash, w, h) = neo_frame(core);
+        durian_ffi::fb_durian_destroy(core);
+        eprintln!("durian-hello.neo after {NEO_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+        assert_eq!((w, h), (304, 224));
+        assert_eq!(hash, NEO_HELLO_HASH, "got {hash:#018x}");
+    }
+}
+
+#[test]
+fn neo_hello_set_through_create_files() {
+    unsafe {
+        let (core, reads) = neo_create_files(&["durian-hello.zip"]);
+        let core = core.unwrap();
+        assert!(reads[0] > 0, "the zip came through the callback");
+        assert_eq!(durian_string(core, durian_ffi::fb_durian_game_id), "durianhello");
+        assert_eq!(durian_string(core, durian_ffi::fb_durian_title), "Durian Hello");
+        let (hash, _, _) = neo_frame(core);
+        durian_ffi::fb_durian_destroy(core);
+        assert_eq!(hash, NEO_HELLO_HASH, "the set boots the same picture; got {hash:#018x}");
+    }
+}
+
+#[test]
+fn neo_clone_needs_its_parent() {
+    unsafe {
+        // The clone alone is refused: its parent isn't among the candidates.
+        let (alone, _) = neo_create_files(&["durian-helloc.zip"]);
+        assert_eq!(alone.err(), Some(durian_ffi::FbStatus::ErrRom));
+
+        let (core, _) = neo_create_files(&["durian-helloc.zip", "durian-hello.zip"]);
+        let core = core.unwrap();
+        assert_eq!(durian_string(core, durian_ffi::fb_durian_game_id), "durianhelloc");
+        let (hash, _, _) = neo_frame(core);
+        durian_ffi::fb_durian_destroy(core);
+        eprintln!("durian-helloc.zip after {NEO_HELLO_FRAMES} frames: {hash:#018x}");
+        assert_eq!(hash, NEO_CLONE_HASH, "got {hash:#018x}");
+    }
+}
+
+/// The core-less calls the Library uses: a zip's set name and the parent a clone needs.
+#[test]
+fn neo_set_and_parent_names() {
+    let names = |name: &str| unsafe {
+        let file = MemFile {
+            bytes: neo_file(name),
+            reads: std::cell::Cell::new(0),
+        };
+        let cname = std::ffi::CString::new(name).unwrap();
+        let fb = durian_ffi::FbFile {
+            name: cname.as_ptr(),
+            size: file.bytes.len() as u64,
+            ctx: &file as *const MemFile as *mut std::ffi::c_void,
+            read: Some(mem_read),
+        };
+        let mut set = [0 as std::ffi::c_char; 64];
+        let mut parent = [0 as std::ffi::c_char; 64];
+        durian_ffi::fb_durian_set_name(&fb, set.as_mut_ptr(), set.len());
+        durian_ffi::fb_durian_parent_set(&fb, parent.as_mut_ptr(), parent.len());
+        let s = |b: &[std::ffi::c_char]| std::ffi::CStr::from_ptr(b.as_ptr()).to_str().unwrap().to_owned();
+        (s(&set), s(&parent))
+    };
+    assert_eq!(names("durian-hello.zip"), ("durianhello".into(), "".into()));
+    assert_eq!(names("durian-helloc.zip"), ("durianhelloc".into(), "durianhello".into()));
 }

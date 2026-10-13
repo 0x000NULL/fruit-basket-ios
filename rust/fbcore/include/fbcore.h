@@ -1133,6 +1133,169 @@ FbStatus fb_cherry_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_cherry_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- Durian (Neo Geo), from durian-ffi ---- */
+
+/**
+ * v1.4 `FbDurianCab`: the operator's settings (docs/ffi-v1.4.md §4).
+ */
+typedef struct FbDurianCab {
+  uint32_t free_play;
+  uint32_t coins[2];
+  uint32_t credits[2];
+  uint32_t demo_sound;
+} FbDurianCab;
+
+uint32_t fb_durian_abi_version(void);
+
+/**
+ * v1.1+: 3 (4 once v1.4 is agreed).
+ */
+uint32_t fb_durian_abi_minor(void);
+
+/**
+ * Create a core from a `.neo` in memory, as an MVS in the USA. `bios` is ignored: Durian has an
+ * HLE BIOS only and never takes a BIOS file. Anything that is not a valid `.neo` is
+ * `FB_ERR_ROM`.
+ */
+FbCore *fb_durian_create(const uint8_t *rom,
+                         size_t rom_len,
+                         const uint8_t *_bios,
+                         size_t _bios_len,
+                         FbStatus *out);
+
+void fb_durian_destroy(FbCore *core);
+
+/**
+ * 304 x 224, 15625/264 fps (59.1856 Hz), 48 kHz, two ports.
+ */
+FbInfo fb_durian_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base = max = 304 x 224, pixel aspect 56/57, always 4:3
+ * (`FB_DISPLAY_ASPECT_4_3`), fixed size.
+ */
+FbDisplay fb_durian_display(const FbCore *core);
+
+/**
+ * v1.1. Always 304 x 224; a NULL or poisoned core writes 0 x 0. NULL pointers are skipped.
+ */
+void fb_durian_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power-on with the same cart: the save and the buttons stay.
+ */
+FbStatus fb_durian_reset(FbCore *core);
+
+FbStatus fb_durian_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, 304 x 224, row stride 1216. The pointer is the same for the core's
+ * lifetime.
+ */
+const uint8_t *fb_durian_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_durian_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Ports 0 and 1 (players 1 and 2, coin slots 1 and 2), by position: A east = B, B south = A,
+ * Select, Start, the D-pad, L = COIN, X north = D, Y west = C, L3 = SERVICE. An AES ignores
+ * COIN, an MVS SELECT. A host input: kept across reset and state load.
+ */
+void fb_durian_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * The save: the memory card then the backup RAM, always `durian_core::NVRAM_SIZE` (67584).
+ */
+size_t fb_durian_sram_size(const FbCore *core);
+
+/**
+ * Copies up to `cap` bytes of the save; returns the bytes copied. Clears the dirty flag.
+ */
+size_t fb_durian_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Restores the save (after create, before the first frame): exactly 67584 bytes, else
+ * `FB_ERR_SAVE`. The machine powers on again from it, as the boot reads the backup RAM.
+ */
+FbStatus fb_durian_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+/**
+ * True if the game wrote the memory card or the backup RAM since the last
+ * `fb_durian_sram_read`.
+ */
+bool fb_durian_sram_dirty(const FbCore *core);
+
+/**
+ * Durian's state: `DURN`, the state version, the cart's identity, the machine (the backup RAM
+ * with it, not the memory card). Free with `fb_durian_buffer_free`.
+ */
+FbStatus fb_durian_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * Loads a state of this cart; another cart's, another version's or garbage is `FB_ERR_STATE`
+ * and changes nothing. The memory card and the buttons stay; the picture shows until the next
+ * `run_frame` draws the state's.
+ */
+FbStatus fb_durian_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_durian_buffer_free(uint8_t *ptr, size_t len);
+
+/**
+ * v1.4. A game made of files: `files[0]` is the game (a zip set or a `.neo`, told apart by
+ * content), `files[1..]` only candidates for a clone's parent, found by member CRCs (an unused
+ * candidate has only its central directory read). Every read happens inside this call; nothing
+ * is kept. Refused: `FB_ERR_ARG` for a NULL array, count 0, a NULL name or read; `FB_ERR_ROM`
+ * for anything the core will not run (docs/ffi-v1.4.md §1).
+ */
+FbCore *fb_durian_create_files(const FbFile *files, size_t count, FbStatus *out);
+
+/**
+ * v1.4, core-less. The parent set a zip needs ("" when it needs none); 0 for a NULL file or a
+ * file that is not a zip. Reads only the central directory. snprintf style.
+ */
+size_t fb_durian_parent_set(const FbFile *file, char *out, size_t cap);
+
+/**
+ * Durian extra, outside CORE-ABI, core-less. The canonical set a zip holds ("" for an unknown,
+ * BIOS or refused one); 0 for a NULL file or a file that is not a zip. Reads only the central
+ * directory. snprintf style.
+ */
+size_t fb_durian_set_name(const FbFile *file, char *out, size_t cap);
+
+/**
+ * v1.4. The game's title (the set database's, or the `.neo` header's). snprintf style.
+ */
+size_t fb_durian_title(const FbCore *core, char *out, size_t cap);
+
+/**
+ * v1.4. The game's identity: the canonical set name, or `neo-<ngh>-<P hash>`; `[a-z0-9_-]`, at
+ * most 32 bytes. snprintf style.
+ */
+size_t fb_durian_game_id(const FbCore *core, char *out, size_t cap);
+
+/**
+ * v1.4. The machine: system 0 MVS, 1 AES; region 0 Japan, 1 USA, 2 Europe. A power-on
+ * setting: at once before the first frame, else at the next reset. Unknown values are
+ * `FB_ERR_ARG` and change nothing.
+ */
+FbStatus fb_durian_set_machine(FbCore *core, uint32_t system, uint32_t region);
+
+/**
+ * v1.4. The operator's settings (free play, coinage, demo sound). A power-on setting, as
+ * `set_machine`. Out of range (flags other than 0/1, coins or credits outside 1-9) or NULL is
+ * `FB_ERR_ARG` and changes nothing.
+ */
+FbStatus fb_durian_set_cab(FbCore *core, const struct FbDurianCab *cab);
+
+/**
+ * v1.4. The MVS calendar, set to this local time; it runs on emulated time from there. Call
+ * after create and after every state_load. An AES has no calendar.
+ */
+void fb_durian_set_rtc(FbCore *core, int64_t local_unix_secs);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -1185,6 +1348,11 @@ const char *fbcore_kiwi_version(void);
  * The linked cherry-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_cherry_version(void);
+
+/**
+ * The linked durian-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_durian_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

@@ -31,3 +31,5 @@ coconut-ffi = { git = "https://github.com/0x000NULL/coconut", rev = "d6f882008d0
 kiwi-ffi = { git = "https://github.com/0x000NULL/kiwi", rev = "120ded9c33d8aeaee2118a477a488c28ca012864" }
 # Cherry (Master System / Game Gear), CORE-ABI v1.3 (prefix fb_cherry_; v1.0 + v1.1, plus create_named), v1.0.0.
 cherry-ffi = { git = "https://github.com/0x000NULL/cherry", rev = "41aa1d1f5f3ac3c57d8e3b272e4749c285d4dcb7" }
+# Durian (Neo Geo MVS / AES), CORE-ABI v1.4 (prefix fb_durian_; zip sets through FbFile, the machine, the calendar, the cabinet), v1.0.0.
+durian-ffi = { git = "https://github.com/0x000NULL/durian", rev = "3f748f2b474aca53520a7e1d7e354e5db97ca24b" }

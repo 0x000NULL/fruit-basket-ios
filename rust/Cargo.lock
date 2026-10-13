@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "bincode"
 version = "1.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -46,11 +52,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "durian-core"
+version = "1.0.0"
+source = "git+https://github.com/0x000NULL/durian?rev=3f748f2b474aca53520a7e1d7e354e5db97ca24b#3f748f2b474aca53520a7e1d7e354e5db97ca24b"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
+name = "durian-ffi"
+version = "1.0.0"
+source = "git+https://github.com/0x000NULL/durian?rev=3f748f2b474aca53520a7e1d7e354e5db97ca24b#3f748f2b474aca53520a7e1d7e354e5db97ca24b"
+dependencies = [
+ "durian-core",
+ "miniz_oxide",
+]
+
+[[package]]
 name = "fbcore"
 version = "0.1.0"
 dependencies = [
  "cherry-ffi",
  "coconut-ffi",
+ "durian-ffi",
  "fig-ffi",
  "gba-ffi",
  "kiwi-ffi",
@@ -109,6 +134,15 @@ version = "1.0.0"
 source = "git+https://github.com/0x000NULL/kiwi?rev=120ded9c33d8aeaee2118a477a488c28ca012864#120ded9c33d8aeaee2118a477a488c28ca012864"
 dependencies = [
  "kiwi-core",
+]
+
+[[package]]
+name = "miniz_oxide"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+dependencies = [
+ "adler2",
 ]
 
 [[package]]

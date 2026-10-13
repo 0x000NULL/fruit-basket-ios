@@ -1,9 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
 //! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1),
-//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi`, `kiwi-ffi` and `cherry-ffi` (v1.3) as rlibs and re-exports them. Their
+//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi` (v1.3) and `durian-ffi` (v1.4) as rlibs and re-exports them. Their
 //! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`,
-//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*`) are kept in `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
@@ -12,6 +12,7 @@ use std::ffi::c_char;
 
 pub use cherry_ffi;
 pub use coconut_ffi;
+pub use durian_ffi;
 pub use fig_ffi;
 pub use gba_ffi;
 pub use kiwi_ffi;
@@ -94,14 +95,27 @@ macro_rules! assert_v1_2_types {
 macro_rules! assert_v1_3_types {
     ($($krate:ident),+) => {
         const _: () = {
-            use std::ffi::{c_char, c_void};
-            use std::mem::{align_of, offset_of, size_of};
+            use std::mem::size_of;
             $(
                 assert!($krate::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
                 assert!(size_of::<$krate::FbPadKind>() == size_of::<u32>());
                 assert!($krate::FbPadKind::PadNone as u32 == 0);
                 assert!($krate::FbPadKind::PadDigital as u32 == 1);
                 assert!($krate::FbPadKind::PadDualshock as u32 == 2);
+            )+
+        };
+        assert_fbfile!($($krate),+);
+    };
+}
+
+/// v1.3's `FbFile`, shared by every crate that reads files through callbacks (Fig's discs,
+/// Durian's zip sets in v1.4): field order, offsets, size and the read callback's exact type.
+macro_rules! assert_fbfile {
+    ($($krate:ident),+) => {
+        const _: () = {
+            use std::ffi::{c_char, c_void};
+            use std::mem::{align_of, offset_of, size_of};
+            $(
                 assert!(offset_of!($krate::FbFile, name) == 0);
                 assert!(offset_of!($krate::FbFile, size) == size_of::<*const c_char>());
                 assert!(offset_of!($krate::FbFile, ctx) == size_of::<*const c_char>() + 8);
@@ -120,12 +134,16 @@ macro_rules! assert_v1_3_types {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi);
-assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi);
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi);
+assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi);
 assert_v1_2_types!(pear_ffi);
 assert_v1_3_types!(fig_ffi);
 // Coconut is v1.3 with only the 4:3 flag of its shared types (no discs, so no FbFile; no pad kinds).
 const _: () = assert!(coconut_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
+// Durian (v1.4) shares v1.3's FbFile and 4:3 flag (no pad kinds); its FbDurianCab is its own.
+assert_fbfile!(durian_ffi);
+const _: () = assert!(durian_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
+const _: () = assert!(std::mem::size_of::<durian_ffi::FbDurianCab>() == 6 * 4);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -188,6 +206,12 @@ pub extern "C" fn fbcore_cherry_version() -> *const c_char {
     versions::CHERRY_FFI.as_ptr().cast()
 }
 
+/// The linked durian-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_durian_version() -> *const c_char {
+    versions::DURIAN_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +230,7 @@ mod tests {
             fbcore_coconut_version(),
             fbcore_kiwi_version(),
             fbcore_cherry_version(),
+            fbcore_durian_version(),
         ] {
             let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
             // All are pinned by git rev, so all carry "+<short sha>".
@@ -247,6 +272,12 @@ mod tests {
     fn cherry_is_v1_3() {
         assert_eq!(cherry_ffi::fb_cherry_abi_version(), 1);
         assert_eq!(cherry_ffi::fb_cherry_abi_minor(), 3);
+    }
+
+    #[test]
+    fn durian_is_v1_4() {
+        assert_eq!(durian_ffi::fb_durian_abi_version(), 1);
+        assert_eq!(durian_ffi::fb_durian_abi_minor(), 4);
     }
 
     #[test]
@@ -309,6 +340,17 @@ mod tests {
             let c = cherry_ffi::fb_cherry_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(c.is_null());
             assert_eq!(st, cherry_ffi::FbStatus::ErrRom);
+
+            // The same 4096 zero bytes: not a .neo.
+            let mut st = durian_ffi::FbStatus::Ok;
+            let d = durian_ffi::fb_durian_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(d.is_null());
+            assert_eq!(st, durian_ffi::FbStatus::ErrRom);
+            // No files at all.
+            let mut st = durian_ffi::FbStatus::Ok;
+            let f = durian_ffi::fb_durian_create_files(ptr::null(), 0, &mut st);
+            assert!(f.is_null());
+            assert_eq!(st, durian_ffi::FbStatus::ErrArg);
         }
     }
 
@@ -351,6 +393,10 @@ mod tests {
             kiwi_ffi::fb_kiwi_destroy(ptr::null_mut());
             assert_eq!(cherry_ffi::fb_cherry_sram_size(ptr::null()), 0);
             cherry_ffi::fb_cherry_destroy(ptr::null_mut());
+            assert_eq!(durian_ffi::fb_durian_game_id(ptr::null(), ptr::null_mut(), 0), 0);
+            assert_eq!(durian_ffi::fb_durian_parent_set(ptr::null(), ptr::null_mut(), 0), 0);
+            durian_ffi::fb_durian_set_rtc(ptr::null_mut(), 0);
+            durian_ffi::fb_durian_destroy(ptr::null_mut());
         }
     }
 }
