@@ -138,6 +138,9 @@ final class ControllerInput {
     /// PS1: map for a DualShock and report the sticks through `onAxes`.
     @ObservationIgnored var ps1 = false
     @ObservationIgnored var onAxes: (([Int16]) -> Void)?
+    /// Report the sticks through `onAxes` without the PS1 mapping (Coconut's paddles: the left
+    /// stick stays the d-pad too).
+    @ObservationIgnored var reportsAxes = false
     @ObservationIgnored private var lastAxes: [Int16] = [0, 0, 0, 0]
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private weak var active: GCController?
@@ -166,7 +169,7 @@ final class ControllerInput {
         connectedName = pad?.vendorName ?? (pad == nil ? nil : "Controller")
         guard let gamepad = pad?.extendedGamepad else {
             publish([])
-            if ps1 { publishAxes([0, 0, 0, 0]) }
+            if ps1 || reportsAxes { publishAxes([0, 0, 0, 0]) }
             return
         }
         // PS1 pauses with Home, so Menu can be Start; ask iOS to hand Home to the app.
@@ -185,7 +188,7 @@ final class ControllerInput {
             self.activity &+= 1
             let snapshot = PadSnapshot(pad)
             self.publish(ControllerMapping.mask(snapshot, ps1: self.ps1))
-            if self.ps1 { self.publishAxes(ControllerMapping.axes(snapshot)) }
+            if self.ps1 || self.reportsAxes { self.publishAxes(ControllerMapping.axes(snapshot)) }
         }
     }
 

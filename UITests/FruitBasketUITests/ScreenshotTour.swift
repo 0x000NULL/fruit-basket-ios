@@ -294,6 +294,53 @@ final class ScreenshotTour: XCTestCase {
         shot("50i-fig-basket-after-shelf") // dark status bar again on Paper
     }
 
+    /// Coconut (2600): Coconut's own hello.a26 in portrait with the one-button overlay, Pause
+    /// with the Console row (a switch flipped), landscape, and the fruit library. Free test
+    /// ROM only.
+    func testCoconutTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.coconut-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("60a-coconut-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.a").waitForExistence(timeout: timeout), "Fire is on the overlay")
+        XCTAssertFalse(element("overlay.b").exists, "one fire button")
+        XCTAssertFalse(element("overlay.l").exists, "the switches are in Pause, not on the overlay")
+        settle(2)
+        shot("60b-coconut-portrait")
+
+        tap("play.pause", expecting: "pause.console.leftDifficulty")
+        settle(0.7)
+        let left = element("pause.console.leftDifficulty")
+        XCTAssertTrue(waitForHittable(left), "Pause › Console › Left B")
+        left.tap()
+        waitForLabel(left, "Left A", "the left difficulty is on A")
+        settle(0.5)
+        shot("60c-coconut-pause")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("60d-coconut-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
+        shot("60e-coconut-pause-landscape")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.coconut")
+        // The seventh card sits below the fold; tap reveals it.
+        tap("basket.fruit.coconut", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("60f-coconut-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)

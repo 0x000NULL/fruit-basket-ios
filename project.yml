@@ -53,7 +53,8 @@ targets:
           cp "${SRCROOT}/test-roms/gba/hello.gba" "${SRCROOT}/test-roms/nes/AccuracyCoin.nes" \
              "${SRCROOT}/test-roms/gb/dmg-acid2.gb" "${SRCROOT}/test-roms/gb/cgb-acid2.gbc" \
              "${SRCROOT}/test-roms/snes/hdma-2100-glitch-2ch-0a.sfc" \
-             "${SRCROOT}/test-roms/nds/pear-hello.nds" "${SRCROOT}/test-roms/ps1/fig-hello.exe" "$dest/"
+             "${SRCROOT}/test-roms/nds/pear-hello.nds" "${SRCROOT}/test-roms/ps1/fig-hello.exe" \
+             "${SRCROOT}/test-roms/a26/coconut-hello.a26" "$dest/"
           rm -rf "$dest/fig-test-disc"
           cp -R "${SRCROOT}/test-roms/ps1/fig-test-disc" "$dest/"
     info:
@@ -106,6 +107,8 @@ targets:
       - path: test-roms/nds/pear-hello.nds
         buildPhase: resources
       - path: test-roms/ps1/fig-hello.exe
+        buildPhase: resources
+      - path: test-roms/a26/coconut-hello.a26
         buildPhase: resources
       # A folder reference: the bundle gets fig-test-disc/ with the cue and both bins.
       - path: test-roms/ps1/fig-test-disc

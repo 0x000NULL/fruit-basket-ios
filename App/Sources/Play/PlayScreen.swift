@@ -129,9 +129,10 @@ struct PlayScreen: View {
             isPresented: Binding(get: { showingPause && !isLandscape }, set: { if !$0 { showingPause = false } }),
             // Olive-Pause (palette row) and Mulberry-Pause (Aspect and Cartridge rows) are
             // taller, 600 pt; they scroll if text is large.
-            // Pear-Pause adds the Screens row, and a multi-disc PS1 game a third row of actions.
+            // Pear-Pause adds the Screens row, a multi-disc PS1 game a third row of actions, and
+            // Coconut the Console row.
             heights: [session.paletteApplies || session.game.fruit == .mulberry || session.game.fruit == .pear
-                      || session.isMultiDisc ? 600 : 520],
+                      || session.isMultiDisc || session.game.fruit == .coconut ? 600 : 520],
             showsClose: false,
             onShelf: true
         ) {
@@ -244,7 +245,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig:
+            case .strawberry, .olive, .mulberry, .fig, .coconut:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)
@@ -304,6 +305,10 @@ struct PlayScreen: View {
         controller.onMenu = { showingPause.toggle() }
         if session.game.fruit == .fig {
             controller.ps1 = true
+            controller.onAxes = { session.setAxes($0) }
+        } else if session.game.fruit == .coconut {
+            // The left stick is the joystick and, in paddle mode, the knob (UI-SPEC §15).
+            controller.reportsAxes = true
             controller.onAxes = { session.setAxes($0) }
         }
         controller.start()

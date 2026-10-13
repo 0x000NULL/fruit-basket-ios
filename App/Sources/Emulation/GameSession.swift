@@ -68,12 +68,25 @@ final class GameSession {
             loop.perform { core in (core as? PearCore)?.setLid(closed: closed) }
         }
     }
+    /// Coconut: the console's difficulty and TV TYPE switches (Pause › Console; UI-SPEC §15).
+    /// A new session starts at the core's defaults (both B, colour); reset and state loads keep
+    /// them, as the core does.
+    private(set) var consoleSwitches = ConsoleSwitches()
+
+    /// Coconut: flips one console switch by pressing its bit once on the loop thread.
+    func flip(_ toggle: ConsoleSwitches.Toggle) {
+        guard game.fruit == .coconut else { return }
+        consoleSwitches.flip(toggle)
+        loop.perform { core in (core as? CoconutCore)?.flip(toggle) }
+    }
+
     /// Mulberry: 8:7 square pixels or 4:3 TV (Settings default, changeable in Pause).
     var aspect: PixelAspect = .square {
         didSet { UserDefaults.standard.set(aspect.rawValue, forKey: PixelAspect.defaultsKey) }
     }
-    /// The Aspect control shows for cores whose pixels aren't square on a TV.
-    var aspectApplies: Bool { display.tvParNum != display.tvParDen }
+    /// The Aspect control shows for cores whose pixels aren't square on a TV, unless every frame
+    /// fills 4:3 anyway (v1.3 `FB_DISPLAY_ASPECT_4_3`: Coconut's `tv_par` is 103/60).
+    var aspectApplies: Bool { display.tvParNum != display.tvParDen && !display.aspect43 }
     /// Pause's `[CHIP] · battery save` line (Mulberry-Desk-Pause), "no battery save" when
     /// there's neither.
     var cartridgeLine: String { Self.cartridgeLine(chip: cartChip, batterySave: hasBatterySave) }
@@ -417,13 +430,18 @@ final class GameSession {
     }
 
     func setInput(_ mask: InputMask, port: Int = 0) {
+        // Coconut's L, R and X flip console switches; only Pause does that (`flip`).
+        let mask = game.fruit == .coconut ? mask.subtracting(ConsoleSwitches.bits) : mask
         loop.setInput(mask, port: port)
     }
 
-    /// Fig: a controller's sticks (left X, left Y, right X, right Y; Y positive down). The core
-    /// holds them until the next call.
+    /// Fig and Coconut: a controller's sticks (left X, left Y, right X, right Y; Y positive
+    /// down). The core holds them until the next call. Coconut reads the left X as the paddle.
     func setAxes(_ axes: [Int16], port: Int = 0) {
-        loop.perform { core in (core as? FigCore)?.setAxes(port: port, axes) }
+        loop.perform { core in
+            (core as? FigCore)?.setAxes(port: port, axes)
+            (core as? CoconutCore)?.setAxes(port: port, axes)
+        }
     }
 
     /// Reads the analog LED (the game may switch it itself) for the overlay's Analog key.

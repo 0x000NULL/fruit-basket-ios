@@ -66,6 +66,7 @@ struct PauseView: View {
             if session.aspectApplies { aspectControl(height: Control.c40) }
             if session.screens.count > 1 { screensControl(height: Control.c40) }
             if fruit == .mulberry { cartridgeRow }
+            if fruit == .coconut { consoleRow(height: Control.c40) }
             footer
         }
         .padding(.horizontal, Spacing.s16)
@@ -90,6 +91,7 @@ struct PauseView: View {
                     if session.aspectApplies { aspectControl(height: Control.c36) }
                     if session.screens.count > 1 { screensControl(height: Control.c36) }
                     if fruit == .mulberry { cartridgeRow }
+                    if fruit == .coconut { consoleRow(height: Control.c36) }
                     footer
                 }
             }
@@ -135,7 +137,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive, .mulberry, .fig:
+        case .strawberry, .olive, .mulberry, .fig, .coconut:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -263,6 +265,22 @@ struct PauseView: View {
                 onShelf: true
             )
             .accessibilityIdentifier("pause.screens")
+        }
+    }
+
+    /// Coconut (UI-SPEC §15): the 2600's difficulty and TV TYPE switches. Each button names
+    /// the switch's position and flips it ("Left B" → "Left A"); lit means A, or B&W.
+    private func consoleRow(height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s6) {
+            Text("Console").typeStyle(TypeScale.eyebrow).foregroundStyle(Ink.shelfMuted)
+            HStack(spacing: Spacing.s10) {
+                ForEach(ConsoleSwitches.Toggle.allCases, id: \.self) { toggle in
+                    Button(session.consoleSwitches.label(toggle)) { session.flip(toggle) }
+                        .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true,
+                                                          isOn: session.consoleSwitches.isOn(toggle)))
+                        .accessibilityIdentifier("pause.console.\(toggle)")
+                }
+            }
         }
     }
 

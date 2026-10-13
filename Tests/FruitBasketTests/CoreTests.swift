@@ -23,6 +23,9 @@ final class CoreTests: XCTestCase {
     // the test disc built from it reach the same frame.
     static let ps1HelloFrames = 60
     static let ps1HelloHash: UInt64 = 0xbe9a_f558_b854_715b
+    // Coconut: coconut's own golden (docs/ffi-v1.3.md), A26_HELLO_HASH in golden.rs.
+    static let a26HelloFrames = 60
+    static let a26HelloHash: UInt64 = 0xcabe_7fa3_0721_95f8
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -55,6 +58,32 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_fig_abi_version(), 1)
         XCTAssertEqual(fb_fig_abi_minor(), 3, "Fig is a CORE-ABI v1.3 core")
         XCTAssertTrue(Fruit.fig.coreVersion.contains("+"), Fruit.fig.coreVersion)
+        XCTAssertEqual(fb_coconut_abi_version(), 1)
+        XCTAssertEqual(fb_coconut_abi_minor(), 3, "Coconut is a CORE-ABI v1.3 core")
+        XCTAssertTrue(Fruit.coconut.coreVersion.contains("+"), Fruit.coconut.coreVersion)
+    }
+
+    /// Coconut: the television's fixed 160x206 window (NTSC), 4:3, two ports, no saves.
+    func testA26HelloFramebufferHash() throws {
+        let core = try CoconutCore(rom: rom("coconut-hello", "a26"))
+        XCTAssertEqual(core.info.width, 160)
+        XCTAssertEqual(core.info.height, 206)
+        XCTAssertEqual(core.info.fpsNum, 3_579_545)
+        XCTAssertEqual(core.info.fpsDen, 59_736)
+        XCTAssertEqual(core.info.sampleRate, 48_000)
+        XCTAssertEqual(core.info.ports, 2)
+        XCTAssertEqual(core.display.baseWidth, 160)
+        XCTAssertEqual(core.display.baseHeight, 206)
+        XCTAssertEqual(core.display.tvParNum, 103)
+        XCTAssertEqual(core.display.tvParDen, 60)
+        XCTAssertFalse(core.display.variableSize)
+        XCTAssertTrue(core.display.aspect43)
+        XCTAssertEqual(core.sramSize, 0, "a 2600 keeps no saves")
+        try run(core, frames: Self.a26HelloFrames)
+        XCTAssertEqual(core.frameSize.width, 160)
+        XCTAssertEqual(core.frameSize.height, 206)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.a26HelloHash, String(format: "got %016llx", hash(core)))
     }
 
     /// Fig: a PS-X EXE from memory. NTSC, two ports, a 4:3 display that varies in size, card 1
@@ -169,7 +198,8 @@ final class CoreTests: XCTestCase {
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
                      try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
                      try PearCore(rom: rom("pear-hello", "nds")),
-                     try FigCore(rom: rom("fig-hello", "exe"))] {
+                     try FigCore(rom: rom("fig-hello", "exe")),
+                     try CoconutCore(rom: rom("coconut-hello", "a26"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -194,7 +224,8 @@ final class CoreTests: XCTestCase {
                      try NESCore(rom: rom("AccuracyCoin", "nes")),
                      try MulberryCore(rom: rom("hdma-2100-glitch-2ch-0a", "sfc")),
                      try PearCore(rom: rom("pear-hello", "nds")),
-                     try FigCore(rom: rom("fig-hello", "exe"))] {
+                     try FigCore(rom: rom("fig-hello", "exe")),
+                     try CoconutCore(rom: rom("coconut-hello", "a26"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -260,6 +291,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try MulberryCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try PearCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try FigCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // Its reset vector $0000 points outside the cartridge (coconut docs/ffi-v1.3.md).
+        XCTAssertThrowsError(try CoconutCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

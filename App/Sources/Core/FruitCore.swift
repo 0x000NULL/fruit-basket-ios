@@ -15,6 +15,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// PlayStation (CORE-ABI v1.3, `fb_fig_*`): disc games are folders read through FbFile
     /// callbacks, every frame fills 4:3, DualShock buttons and sticks.
     case fig
+    /// Atari 2600 (CORE-ABI v1.3, `fb_coconut_*`): a fixed 4:3 window, one-button joysticks or
+    /// paddles, and the console's switches on port 0. No saves.
+    case coconut
 
     var id: String { rawValue }
 
@@ -26,6 +29,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .mulberry: "Mulberry"
         case .pear: "Pear"
         case .fig: "Fig"
+        case .coconut: "Coconut"
         }
     }
 
@@ -38,6 +42,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .mulberry: "SNES"
         case .pear: "DS"
         case .fig: "PS1"
+        case .coconut: "2600"
         }
     }
 
@@ -58,6 +63,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .mulberry: 8
         case .pear: 10
         case .fig: 4
+        case .coconut: 22
         }
     }
 
@@ -71,6 +77,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         // Loose PS-X EXEs only. Disc images (.cue/.bin/.iso, .m3u) live in game folders and are
         // routed by the importer (UI-SPEC §14), never by extension alone.
         case .fig: ["exe"]
+        // Not .bin: a lone .bin is a PS1 disc image (UI-SPEC §14).
+        case .coconut: ["a26"]
         }
     }
 
@@ -94,6 +102,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .mulberry: String(cString: fbcore_snes_version())
         case .pear: String(cString: fbcore_pear_version())
         case .fig: String(cString: fbcore_fig_version())
+        case .coconut: String(cString: fbcore_coconut_version())
         }
     }
 
@@ -110,6 +119,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .pear: try PearCore(rom: rom)
         // A loose EXE; disc games boot through FigCore(disc:) (GameSession).
         case .fig: try FigCore(rom: rom)
+        case .coconut: try CoconutCore(rom: rom)
         }
     }
 }
@@ -137,7 +147,7 @@ struct CoreInfo: Equatable, Sendable {
 
 /// CORE-ABI's input mask: GBA hardware bit order, one layout for every core. NES ignores L/R;
 /// X and Y (v1.1, bits 10/11) are SNES, DS and PS1 only and the v1.0 cores ignore them; bits
-/// 12-16 (v1.3) are PS1 only.
+/// 12-16 (v1.3) are PS1 only. The 2600 reads L, R and X on port 0 as console switches.
 struct InputMask: OptionSet, Hashable, Sendable {
     let rawValue: UInt32
 

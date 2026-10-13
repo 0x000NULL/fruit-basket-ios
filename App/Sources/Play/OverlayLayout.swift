@@ -133,6 +133,8 @@ struct OverlayLayout: Sendable {
         case (.pear, true): return pearLandscape(size, safe)
         case (.fig, false): return figPortrait(size, safe)
         case (.fig, true): return figLandscape(size, safe)
+        case (.coconut, false): return coconutPortrait(size, safe)
+        case (.coconut, true): return coconutLandscape(size, safe)
         }
     }
 
@@ -412,6 +414,42 @@ struct OverlayLayout: Sendable {
         ]
         items += diamond(CGRect(x: r - 148, y: 152, width: 148, height: 148), button: 48, labels: psLabels)
         return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// Coconut (2600) portrait (UI-SPEC §15): the CX40 joystick is a d-pad (156) at left 20 and
+    /// one Fire button (96, bit A) level with it at right 20; the console's Select and Reset
+    /// (bits Select and Start, GAME SELECT and GAME RESET) centred below. The difficulty and TV
+    /// TYPE switches live in Pause. Offsets as Olive's.
+    private static func coconutPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 20
+        let r = s.width - safe.trailing - 20
+        let dpad = CGRect(x: l, y: sb - 154 - 156, width: 156, height: 156)
+        let ssY = sb - 114 - 18
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .button(.a), frame: CGRect(x: r - 96, y: dpad.midY - 48, width: 96, height: 96), shape: .circle, label: "Fire"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Reset"),
+        ], reservedBottom: 146 + 170 + 8)
+    }
+
+    /// Coconut (2600) landscape: the d-pad (150) and Fire (88) at the sides, Pause + Select
+    /// bottom left, Reset + FF bottom right, inside the symmetric inset (Olive's pattern).
+    private static func coconutLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let dpad = CGRect(x: l, y: 112, width: 150, height: 150)
+        return OverlayLayout(items: [
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .button(.a), frame: CGRect(x: r - 88 - 31, y: dpad.midY - 44, width: 88, height: 88), shape: .circle, label: "Fire"),
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: bottomRow, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: r - 44, y: bottomRow, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 44 - 8 - 64, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Reset"),
+        ], reservedBottom: 0)
     }
 
     /// PS1 face symbols in diamond order (north, east, south, west).

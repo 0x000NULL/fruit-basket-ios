@@ -69,6 +69,22 @@ final class OverlayLayoutTests: XCTestCase {
         }
     }
 
+    /// Coconut (UI-SPEC §15): one Fire button on bit A, Select and Reset on Select and Start,
+    /// and no control for the console switches (L, R, X), which only Pause flips.
+    func testCoconutHasOneFireButtonAndNoSwitches() {
+        for (size, safe) in [(portraitSize, portraitSafe), (landscapeSize, cutoutLeft)] {
+            let layout = OverlayLayout.make(fruit: .coconut, size: size, safe: safe)
+            let buttons = layout.items.compactMap { item -> InputMask? in
+                if case .button(let bit) = item.control { return bit }
+                return nil
+            }
+            XCTAssertEqual(Set(buttons.map(\.rawValue)), Set([InputMask.a, .select, .start].map(\.rawValue)))
+            XCTAssertEqual(item(layout, .button(.a)).label, "Fire")
+            XCTAssertEqual(item(layout, .button(.start)).label, "Reset")
+            XCTAssertNotNil(layout.dpad)
+        }
+    }
+
     func testTurboTogglesAreNotInputBits() {
         let layout = OverlayLayout.make(fruit: .crabapple, size: portraitSize, safe: portraitSafe)
         let turboA = item(layout, .turbo(.a)).frame.center
@@ -86,6 +102,7 @@ final class OverlayLayoutTests: XCTestCase {
             (.mulberry, portraitSize, portraitSafe), (.mulberry, landscapeSize, cutoutLeft),
             (.pear, portraitSize, portraitSafe), (.pear, landscapeSize, cutoutLeft),
             (.fig, portraitSize, portraitSafe), (.fig, landscapeSize, cutoutLeft),
+            (.coconut, portraitSize, portraitSafe), (.coconut, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             let layout = OverlayLayout.make(fruit: fruit, size: size, safe: safe)
