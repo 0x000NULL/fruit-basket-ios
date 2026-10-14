@@ -845,7 +845,12 @@ No new shared types: v1.5 uses v1.3's `FbPadKind` and the `card_*` shapes.
   orders, read from the big-endian header (game code at 3Bh-3Eh, CRC1 at 10h, CRC2 at 14h):
   - all four game-code bytes ASCII letters or digits: `<game code, lower case>-<CRC1, 8 hex>`,
     e.g. Super Mario 64 → "nsme-635a2bff" (21 bytes);
-  - otherwise (homebrew, blank or odd codes): `n64-<CRC1, 8 hex><CRC2, 8 hex>` (20 bytes).
+  - otherwise (homebrew, blank or odd codes): `n64-<CRC1, 8 hex><CRC2, 8 hex>` (20 bytes);
+  - **clarified at implementation 2026-10-14:** when CRC1 and CRC2 are **both zero** (libdragon
+    homebrew has a blank game code and zero CRC words), `n64-<FNV-1a 64 of the whole big-endian
+    image, 16 hex>`, still 20 bytes, the same charset and the same for every byte order.
+    `hello.z64` → "n64-2db94bd5470db650", `audiotest.z64` → "n64-c7aa04c2136a900e". Commercial
+    carts and homebrew with real CRCs are unchanged.
 
   The app names its save `<game_id>.sav` and keys states on it; the desktop's saves are
   `<game_id>.eep` / `.sra` / `.fla` and its Controller Paks `<game_id>.mpk`, `<game_id>.p2.mpk`
@@ -861,8 +866,8 @@ No new shared types: v1.5 uses v1.3's `FbPadKind` and the `card_*` shapes.
 
 starfruit-ffi ships `starfruit-ffi/tests/abi.rs` (the list is in Starfruit's doc). The golden:
 **`hello.z64` (Starfruit's MIT `tests/roms`) after 60 frames with no input: 320 × 237, FNV-1a 64
-= `d48b21527211f159`** (pinned at starfruit `9b9a414`); its `game_id` is reported with the
-implementing commit. When Starfruit is pinned, fbcore adds it in `rust/fbcore/tests/golden.rs`,
+= `d48b21527211f159`** (pinned at starfruit `9b9a414`), `game_id` "n64-2db94bd5470db650"
+(rule (c)). When Starfruit is pinned, fbcore adds it in `rust/fbcore/tests/golden.rs`,
 mirrored in `CoreTests.swift`, with the `game_id`.
 
 ## Changes
@@ -954,3 +959,6 @@ mirrored in `CoreTests.swift`, with the `game_id`.
   returns 5. Named exception to Pear rule (a): an EEPROM may settle 512 → 2048 once, bytes
   kept. `card_*` slot = port on Starfruit (slot 0 is not `sram_*`, unlike Fig). No JIT on
   mobile. No core in the app links it yet; `fbcore.h` unchanged.
+- v1.5 `game_id` clarified at implementation (2026-10-14, approved): with
+  both CRC words zero (libdragon homebrew) the id is `n64-<FNV-1a 64 of the big-endian image,
+  16 hex>`, e.g. `hello.z64` → "n64-2db94bd5470db650". Other carts unchanged.
