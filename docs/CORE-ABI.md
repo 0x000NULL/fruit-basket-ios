@@ -1,4 +1,4 @@
-# Core ABI (v1.4)
+# Core ABI (v1.5)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
 `GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
@@ -24,6 +24,11 @@ through callbacks, disc swap, memory cards, analog pads and a 4:3 picture flag f
 several files (zip sets, with a clone's parent), the machine and region, a calendar and the
 arcade cabinet's settings for Durian (Neo Geo, `fb_durian_`). Additive again; Durian is the
 first core in the app to link it (TestFlight 0.8.0). See [v1.4 additions](#v14-additions).
+
+**v1.5** (frozen 2026-10-14 with Starfruit and Android) adds the N64's
+C buttons as mask bits 17-20, the pak choice, the Expansion Pak and a game key for Starfruit
+(Nintendo 64, `fb_starfruit_`). Additive again. No core in the app links it yet; Starfruit lands
+after its v1.0 tag. See [v1.5 additions](#v15-additions).
 
 **Linked today (main; TestFlight 0.8.0, build 20261013.0351, ships exactly these):**
 
@@ -98,7 +103,9 @@ layouts.
 - **Version.** `fb_<x>_abi_version()` returns the major version, `1`. Bump it only on a breaking
   signature or semantic change, and record the change below. Additive revisions raise the minor:
   v1.1 cores also export `fb_<x>_abi_minor()` returning `1`, v1.2 cores return `2`, v1.3 cores
-  `3` and v1.4 cores `4`. A core without it is v1.0.
+  `3`, v1.4 cores `4` and v1.5 cores `5`. A core without it is v1.0. The number names the
+  newest revision whose calls the core carries, not every revision below it (Durian returns 4
+  with none of v1.2; Starfruit returns 5 with none of v1.2 or v1.4).
 
 ## Types (shared, defined once in fbcore.h)
 
@@ -136,6 +143,9 @@ Bits 0–9 are the GBA hardware bit order.
 - SNES uses all twelve. Face positions: A east, B south, X north, Y west.
 - DS (Pear) uses all twelve, with the same face positions; the core routes X and Y to the ARM7
   itself.
+- Bits 12-16 (L2, R2, L3, R3, Analog) come with [v1.3](#v13-additions), and bits 17-20 (C-Up,
+  C-Down, C-Left, C-Right; the N64) with [v1.5](#v15-additions). Cores that don't use them ignore
+  them.
 
 A bit set to 1 means pressed. Turbo, fast-forward and rewind are app-side behaviour, not input
 bits.
@@ -473,6 +483,10 @@ entries.
   settles it from the game's first read command or from a restored save, and `sram_size` is 0
   until then. **Once nonzero it never changes for the core's lifetime, including across reset
   and `state_load`.** The app re-reads `sram_size` on every flush instead of caching it.
+  - **The one named exception (v1.5, Starfruit):** "512 may become 2048 once, bytes kept, never
+    anything else". A probed 4 Kbit EEPROM that the game then addresses as 16 Kbit grows once,
+    keeping its first 512 bytes. No other core and no other size change is allowed; the app's
+    re-read on every flush already covers it.
 - **(b) Restoring a save.** `sram_write` after create, before the first frame, accepts any
   standard size (512 B; 8, 32, 64, 128, 256, 512 KiB; 1, 8 MiB) and fixes the chip at that size,
   so **the app restores a save without waiting for `sram_size`**. Any other length is
@@ -600,6 +614,10 @@ and values, and `FbFile`'s size, field offsets and `read` type.
   changes nothing.
 - **Cards** take exactly 131072 bytes at any time. Before the first frame that's the boot
   restore; after it, a card swap.
+- **What a card slot is, per core.** On Fig, slot 0 is memory card 1, the same bytes as
+  `sram_*`, and slot 1 is card 2. On Starfruit ([v1.5](#v15-additions)) **slot = port** (0-3):
+  each controller's 32 KiB Controller Pak, and **slot 0 is not `sram_*`** (the cartridge's save
+  chip is only ever `sram_*`). Apps go by the core, never assume Fig's mapping.
 - **States hold the machine only.** `state_load` keeps the disc and the cards. A state loads
   only with its own disc in, so apps keep states per `disc_id`. A card that differs from the one
   the state was made with is flagged as new to the game, never rolled back.
@@ -755,6 +773,98 @@ defaults (MVS, USA). The release assets, each with a `.sha256`:
 mirrored in `CoreTests.swift`, with `parent_set` "durianhello" for the clone and the clone alone
 refused.
 
+## v1.5 additions
+
+Frozen on 2026-10-14 at starfruit `3736e11`, agreed between fruit-basket-ios, fruit-basket-android
+and Starfruit (Nintendo 64, No. 5, `fb_starfruit_`); Android agreed to
+the iOS review's amendments and added no ABI changes. Starfruit's copy, `docs/ffi-v1.5.md` in the
+starfruit repo, is the full text; this section is the summary the apps work from. No core in the
+app links v1.5 yet: Starfruit is added after its v1.0 tag ("Adding a core" in
+[RELEASING](RELEASING.md#adding-a-core)). The Rust names are binding, and any change is a new
+revision.
+
+### Compatibility rule
+
+Additive, as before: no v1.0-v1.4 signature, layout or meaning changes, and the other cores stay
+where they are. Starfruit implements all of v1.0 and v1.1, **none of v1.2** (one screen, no touch,
+no lid), **none of v1.4** (a cartridge is one file), and of v1.3 the `FB_DISPLAY_ASPECT_4_3` flag,
+input bits 12-16, `set_pad`, `set_axes`, `pad_analog`, `rumble` and the `card_*` calls (for the
+Controller Pak), plus the calls below. Its `abi_minor()` returns 5.
+
+### What v1.0, v1.1 and v1.3 mean for Starfruit
+
+| Call | Starfruit |
+|---|---|
+| `create` | a cartridge image in memory: `.z64`, `.v64` or `.n64`, the byte order taken from the first word (unzipping is the app's job). `bios` is ignored (HLE boot, no PIF ROM ever); pass NULL/0. Anything else is `FB_ERR_ROM`, 4096 zero bytes included. The Expansion Pak is in unless `set_expansion` says otherwise |
+| `FbInfo` | 320 × 240 (PAL 288). NTSC `fps_num 2863636`, `fps_den 47775` (≈59.94 Hz); PAL `1418758 / 28375` (≈50.0003 Hz); MPAL `48628316 / 812175`. 48000 Hz. **4 ports** |
+| `FbDisplay` | base 320 × 240 (PAL 288), max 640 × 576, `tv_par` 1/1, flags `FB_DISPLAY_VARIABLE_SIZE \| FB_DISPLAY_ASPECT_4_3`: every frame fills 4:3 |
+| `frame_size` | the VI window as the game programs it: 256-640 wide, 1-576 high |
+| `framebuffer` | RGBA8888 of that window. The pointer never moves (allocated at max) |
+| input mask | ports 0-3, **by position**: B (south, bit 1) = N64 **A**; Y (west, bit 11) = N64 **B**; Start; the D-pad; R = **R**; L = **L**; L2 (bit 12) = **Z**; bits 17-20 = the **C buttons**. Select, A, X and bits 13-16 are ignored |
+| `set_axes` | LX, LY = **the stick** (Y positive down, scaled to ±80 counts, no dead zone: that's the app's). RX, RY press the **C buttons** past half deflection, **OR'd** with mask bits 17-20 |
+| `set_pad` | `FB_PAD_NONE` unplugs the controller; any other kind plugs in a standard N64 controller. Default: port 0 in, 1-3 out |
+| `pad_analog` | true for a plugged-in controller (the stick is always analog) |
+| `rumble` | `out[0]` (small) 255 while that port's Rumble Pak motor runs, else 0; `out[1]` always 0 |
+| `card_*` | **slot = port** (0-3): that controller's **Controller Pak**, exactly 32768 bytes. **Slot 0 is not `sram_*`** (unlike Fig). `card_insert(slot, true)` = `set_pak(slot, 1)`; `false` removes only a Controller Pak. `card_size`/`read`/`write`/`dirty` address the 32 KiB **whether or not it is plugged in**, so the app saves and restores the `.mpk` without inserting it. Default: none |
+| `audio_read` | 48 kHz stereo resampled from the AI, exactly 48000 frames per emulated second |
+| `sram_*` | the **cartridge's save chip**: 512 or 2048 (EEPROM), 32768 (SRAM), 131072 (FlashRAM). Pear rules (a) and (b), with the **named exception to (a)**: 512 may become 2048 once, bytes kept. `sram_size` is 0 until the chip settles. Before the first frame `sram_write` accepts those four sizes and fixes the chip (any other is `FB_ERR_ARG`); once fixed, only that size (`FB_ERR_SAVE` otherwise). The app re-reads `sram_size` on every flush |
+| `state_*` | Starfruit's own format (`STFR`, version, the cartridge's identity, the RDRAM size, the machine). **No save chip and no Controller Paks**: a load keeps the live ones and never rolls a save back. Another game's or version's state, or garbage, is `FB_ERR_STATE` and changes nothing. A state of the other RDRAM size loads (`set_expansion`) |
+| `reset` | a power-on with the same cartridge; the save chip, the paks and the host inputs stay |
+
+### Additions
+
+```c
+// Mask bits 17-20: C-Up, C-Down, C-Left, C-Right. A C button is pressed when its bit is set OR
+// RX/RY is past half deflection its way. Every shipped core ignores bits above 16.
+
+// The pak in a controller's one slot: 0 none, 1 Controller Pak, 2 Rumble Pak (never both).
+// A host input. Default: none in every port. A port above 3 or an unknown kind does nothing.
+void     fb_starfruit_set_pak(FbCore* core, uint32_t port, uint32_t kind);
+
+// The Expansion Pak (8 MB RDRAM; off = 4 MB). Default on. A Durian-style power-on setting:
+// before the first run_frame it applies at once, after that at the next reset. NULL core:
+// FB_ERR_ARG.
+FbStatus fb_starfruit_set_expansion(FbCore* core, bool on);
+
+// What apps key saves and states on: the desktop's save stem. snprintf style, as Durian's
+// game_id (full length returned, at most cap-1 bytes and a NUL, NULL/0 measures, NULL core 0).
+size_t   fb_starfruit_game_id(const FbCore* core, char* out, size_t cap);
+```
+
+No new shared types: v1.5 uses v1.3's `FbPadKind` and the `card_*` shapes.
+
+### Rules
+
+- **(a) Paks.** `card_insert(slot, false)` over a Rumble Pak is a no-op. The Controller Pak's
+  32 KiB survive a switch to the Rumble Pak and back. A pak changed mid-game reads to the game as
+  a pak swap (a newly inserted Controller Pak reports status 3).
+- **(b) The Expansion Pak.** The setting survives `reset` and `state_load`. **A loaded state runs
+  at its own RDRAM size until the next reset**, which brings the setting back (as Durian's
+  rule (a)).
+- **(c) `game_id`** is ASCII `[a-z0-9_-]`, at most 32 bytes, stable across runs, devices and byte
+  orders, read from the big-endian header (game code at 3Bh-3Eh, CRC1 at 10h, CRC2 at 14h):
+  - all four game-code bytes ASCII letters or digits: `<game code, lower case>-<CRC1, 8 hex>`,
+    e.g. Super Mario 64 → "nsme-635a2bff" (21 bytes);
+  - otherwise (homebrew, blank or odd codes): `n64-<CRC1, 8 hex><CRC2, 8 hex>` (20 bytes).
+
+  The app names its save `<game_id>.sav` and keys states on it; the desktop's saves are
+  `<game_id>.eep` / `.sra` / `.fla` and its Controller Paks `<game_id>.mpk`, `<game_id>.p2.mpk`
+  .. `.p4.mpk`, so saves move between platforms.
+- **(d) Host inputs** (the masks, axes, pad kinds, the pak choice, Controller Pak insertion)
+  survive `reset` and `state_load`, as v1.2 rule (d).
+- **(e) No JIT on mobile.** The iOS and Android builds never enable a JIT or any runtime-generated
+  code; the interpreter (with M8's cached interpreter, which predecodes into data) is the mobile
+  engine. Speed on device is checked on the A18 bench (by hand, or a shippable homebrew
+  stress ROM).
+
+### Tests
+
+starfruit-ffi ships `starfruit-ffi/tests/abi.rs` (the list is in Starfruit's doc). The golden:
+**`hello.z64` (Starfruit's MIT `tests/roms`) after 60 frames with no input: 320 × 237, FNV-1a 64
+= `d48b21527211f159`** (pinned at starfruit `9b9a414`); its `game_id` is reported with the
+implementing commit. When Starfruit is pinned, fbcore adds it in `rust/fbcore/tests/golden.rs`,
+mirrored in `CoreTests.swift`, with the `game_id`.
+
 ## Changes
 
 - v1 (2026-10-04): first version.
@@ -837,3 +947,10 @@ refused.
   extras. Battery RAM or EEPROM is the save; states carry neither, so a load keeps the live
   save. Golden `plum-hello.md` after 60 frames: FNV-1a 64 = `01aa248b2266abdd` (320x224).
   `fbcore.h` has 250 functions.
+- **v1.5** (frozen 2026-10-14 at starfruit `3736e11`, agreed with Starfruit and Android;
+  additive): mask bits 17-20 = the C buttons (OR'd with RX/RY), `set_pak`,
+  `set_expansion` (a power-on setting; a loaded state keeps its own RDRAM size until reset),
+  `game_id` (`<game code>-<CRC1>` or `n64-<CRC1><CRC2>`, the desktop's save stem); `abi_minor()`
+  returns 5. Named exception to Pear rule (a): an EEPROM may settle 512 → 2048 once, bytes
+  kept. `card_*` slot = port on Starfruit (slot 0 is not `sram_*`, unlike Fig). No JIT on
+  mobile. No core in the app links it yet; `fbcore.h` unchanged.
