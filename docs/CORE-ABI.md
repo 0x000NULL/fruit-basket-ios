@@ -1,4 +1,4 @@
-# Core ABI (v1.5)
+# Core ABI (v1.6)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
 `GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
@@ -29,6 +29,11 @@ first core in the app to link it (TestFlight 0.8.0). See [v1.4 additions](#v14-a
 C buttons as mask bits 17-20, the pak choice, the Expansion Pak and a game key for Starfruit
 (Nintendo 64, `fb_starfruit_`). Additive again. No core in the app links it yet; Starfruit lands
 after its v1.0 tag. See [v1.5 additions](#v15-additions).
+
+**v1.6** (frozen 2026-10-14 with Kumquat and Android) adds UMD images
+(ISO, CSO, CHD), a memory stick that is a host folder, a game key, a title and a core-less probe
+for Kumquat (PlayStation Portable, `fb_kumquat_`). Additive again. No core in the app links it
+yet; Kumquat lands after its v1.0 tag. See [v1.6 additions](#v16-additions).
 
 **Linked today (main; TestFlight 0.8.0, build 20261013.0351, ships exactly these):**
 
@@ -103,9 +108,10 @@ layouts.
 - **Version.** `fb_<x>_abi_version()` returns the major version, `1`. Bump it only on a breaking
   signature or semantic change, and record the change below. Additive revisions raise the minor:
   v1.1 cores also export `fb_<x>_abi_minor()` returning `1`, v1.2 cores return `2`, v1.3 cores
-  `3`, v1.4 cores `4` and v1.5 cores `5`. A core without it is v1.0. The number names the
-  newest revision whose calls the core carries, not every revision below it (Durian returns 4
-  with none of v1.2; Starfruit returns 5 with none of v1.2 or v1.4).
+  `3`, v1.4 cores `4`, v1.5 cores `5` and v1.6 cores `6`. A core without it is v1.0. The number
+  names the newest revision whose calls the core carries, not every revision below it (Durian
+  returns 4 with none of v1.2; Starfruit returns 5 with none of v1.2 or v1.4; Kumquat returns 6
+  with none of v1.2, v1.4 or v1.5).
 
 ## Types (shared, defined once in fbcore.h)
 
@@ -867,8 +873,147 @@ No new shared types: v1.5 uses v1.3's `FbPadKind` and the `card_*` shapes.
 starfruit-ffi ships `starfruit-ffi/tests/abi.rs` (the list is in Starfruit's doc). The golden:
 **`hello.z64` (Starfruit's MIT `tests/roms`) after 60 frames with no input: 320 × 237, FNV-1a 64
 = `d48b21527211f159`** (pinned at starfruit `9b9a414`), `game_id` "n64-2db94bd5470db650"
-(rule (c)). When Starfruit is pinned, fbcore adds it in `rust/fbcore/tests/golden.rs`,
+(rule (c)). The golden assumes the **default Expansion Pak (8 MiB)**: at 4 MiB `hello.z64` draws
+differently, because libdragon sizes its heap from RDRAM, so fbcore's golden never calls
+`set_expansion`. When Starfruit is pinned, fbcore adds it in `rust/fbcore/tests/golden.rs`,
 mirrored in `CoreTests.swift`, with the `game_id`.
+
+## v1.6 additions
+
+Frozen on 2026-10-14 at kumquat `932c9b4`, agreed between fruit-basket-ios, fruit-basket-android
+and Kumquat (PlayStation Portable, No. 14, `fb_kumquat_`), with both
+apps' review amendments folded in. Kumquat's copy, `docs/ffi-v1.6.md` in the kumquat repo, is the
+full text; this section is the summary the apps work from. No core in the app links v1.6 yet:
+Kumquat is added after its v1.0 tag ("Adding a core" in [RELEASING](RELEASING.md#adding-a-core)).
+The Rust names are binding, and any change is a new revision.
+
+### Compatibility rule
+
+Additive, as before: no v1.0-v1.5 signature, layout or meaning changes, and the other cores stay
+where they are. Kumquat implements all of v1.0 and v1.1, **none of v1.2** (one screen, no touch,
+no lid), **none of v1.4** (a game is one image), **none of v1.5** (no C buttons, paks or
+expansion), and of v1.3 the `FbFile` type with **v1.3's disc rules** (the callbacks stay valid
+until `destroy`) and `set_axes`, plus the calls below. Its `abi_minor()` returns 6.
+
+### What v1.0, v1.1 and v1.3 mean for Kumquat
+
+| Call | Kumquat |
+|---|---|
+| `create` | an executable in memory: a DRM-free **PBP** (`EBOOT.PBP`) or a bare **ELF/PRX** (homebrew, the golden). `bios` is ignored (every module is HLE'd, no firmware ever); pass NULL/0. Anything else is `FB_ERR_ROM`, an encrypted executable (`~PSP`) included. UMD images use `create_disc` |
+| `FbInfo` | **480 × 272**, `fps_num 2997`, `fps_den 50` (59.94 Hz), 48000 Hz, **1 port** |
+| `FbDisplay` | base = max = 480 × 272, `tv_par` 1/1, flags 0 (fixed size, no 4:3 flag) |
+| `frame_size` | always 480 × 272 |
+| `framebuffer` | RGBA8888 of the display buffer the game set, A = 255. The pointer never moves |
+| input mask | port 0, **by position**: A (east, bit 0) = **Circle**, B (south, 1) = **Cross**, X (north, 10) = **Triangle**, Y (west, 11) = **Square**; Select, Start, the D-pad, R, L. Bits 12-20 are ignored. Cross confirms, so the app's "B = confirm" holds |
+| `set_axes` | LX, LY = **the nub** (Y positive down, mapped to 0..255 with 128 at rest, no dead zone: that's the app's). RX, RY ignored. Port 0 only |
+| `audio_read` | 48 kHz stereo, resampled from the PSP's 44.1 kHz mix, paced by emulated time |
+| `sram_*` | **size 0**: games save to the memory stick, never to a blob. `sram_write` is `FB_ERR_SAVE`, `sram_dirty` false |
+| `state_*` | Kumquat's own format, about **36 MB** uncompressed (32 MB of RAM; the app may compress the buffer). Rule (b) |
+| `reset` | a power-on with the same game; the stick folder and the host inputs stay |
+
+### Additions
+
+```c
+// A UMD image: files[0] is an ISO, a CSO (CISO v1) or a CHD, told by content, never by name;
+// count above 1 ignores the rest. v1.3's shape and rules: the array and names live only for the
+// call, ctx and read stay valid until destroy, reads happen only inside fb_kumquat_ calls on
+// their thread, a read error is a disc error to the game. NULL and FB_ERR_ROM for: not an
+// image, a damaged image, no PSP_GAME, or an encrypted-only boot executable. No disc swap.
+FbCore*  fb_kumquat_create_disc(const FbFile* files, size_t count, FbStatus* out);
+
+// The host folder that IS ms0:/ (rule (a)). NULL or "" = no stick (the default). A Durian-style
+// power-on setting: before the first run_frame it applies at once, after that at the next reset;
+// it survives reset and state_load. A folder that does not exist is FB_ERR_ARG and changes
+// nothing. NULL core: FB_ERR_ARG.
+FbStatus fb_kumquat_set_memstick(FbCore* core, const char* dir_utf8);
+
+// The successful writes the game made to the stick since create (each write call, file created,
+// truncated, renamed or deleted, directory made or removed, savedata request that changed it).
+// Monotonic: never reset by reset, state_load or set_memstick. When it changes, the app may back
+// up or sync the folder (sram_dirty for a directory). NULL core: 0.
+uint64_t fb_kumquat_memstick_writes(const FbCore* core);
+
+// snprintf style, as Durian's (full length returned, out may be NULL when cap is 0).
+size_t   fb_kumquat_game_id(const FbCore* core, char* out, size_t cap); // rule (c)
+size_t   fb_kumquat_title(const FbCore* core, char* out, size_t cap);   // PARAM.SFO TITLE, UTF-8
+
+// Core-less, for the library. Reads only the image's or the PBP's PARAM.SFO and writes game_id
+// and title as above. FB_OK; FB_ERR_ROM for anything create_disc / create would refuse except
+// an encrypted executable (*encrypted = true: list it as unplayable); FB_ERR_ARG for a NULL
+// file. id and title may be NULL when their cap is 0; encrypted may be NULL. Every read happens
+// inside the call and nothing is retained (v1.4's stricter FbFile rule).
+FbStatus fb_kumquat_probe(const FbFile* file, char* id, size_t id_cap,
+                          char* title, size_t title_cap, bool* encrypted);
+```
+
+No new shared types: v1.6 uses v1.3's `FbFile`. CHD is read by the `chd` 0.3.4 crate, pure Rust
+(flate2 on `zlib-rs` and `miniz_oxide`), with no `-sys` crate or `cc` step, so nothing in
+`libfbcore.a` is duplicated.
+
+### Rules
+
+- **(a) The memory stick is a directory.** A real path in the app's own storage, never a
+  callback VFS, SAF or a security-scoped URL: iOS uses **`Documents/Kumquat/ms0`** (visible in
+  Files), Android `filesDir/Kumquat/ms0`. **One folder for every PSP game**, laid out as a real
+  stick (`PSP/SAVEDATA/<game id><save name>/` with `PARAM.SFO`, `ICON0.PNG` and the data files),
+  so it copies between the desktop, the apps and a PSP. Saves need no app-side key.
+  - **Case-insensitive paths.** Each path component matches existing entries ignoring ASCII
+    case (FAT's rule; APFS on iOS is case-sensitive); new names keep the game's spelling; of two
+    entries that differ only in case, the first in byte-wise order wins.
+  - **Containment.** `..` collapses at the stick's root, and the real location of every existing
+    part of a path (symlinks included) must lie inside the folder's real location; anything else
+    is the PSP's permission error. The core never touches anything outside the folder.
+  - **Quiet between calls.** Every write reaches the OS before the `fb_kumquat_` call that made
+    it returns (no user-space buffer across calls), so the app may read or copy the folder
+    whenever no call is running. No flush call.
+  - **A live stick.** A change to the folder made outside the core while it has the folder set,
+    whether by the app, the Files app or a sync, never crashes the core and never makes it write
+    outside the folder. The game sees either the old or the new contents of each file, and a file
+    it already has open may keep the old one. The game is guaranteed to see the change only after
+    the next reset (or a new create).
+  - **Host errors** reach the game as a fixed PSP code, never the host's own number and never a
+    panic: ENOENT `0x80010002`, EEXIST `0x80010011`, ENOTDIR `0x80010014`, EISDIR
+    `0x80010015`, ENOSPC `0x8001001C`, EACCES `0x8001000D` (also a path that would leave the
+    folder), ENOTEMPTY `0x8001005A`, ENAMETOOLONG `0x8001005B` (also any component over 255
+    bytes), anything else EIO `0x80010005`. The savedata utility gives its own access error.
+  - **Free space** reports min(host free space, `MS_FREE_CAP` = 1 GiB) in 32 KiB clusters, so
+    no old game overflows a 32-bit count; 1 GiB if the host cannot say.
+  - **Stray files.** Directories under `PSP/SAVEDATA` that are not a valid save are skipped or
+    reported to the game as damaged data, never a crash.
+- **(b) States.** A `KMQF` header (state version, u32 LE), then a length-prefixed ASCII
+  **identity** `<game_id> <exe> <disc_version>` (`<exe>` the FNV-1a 64 of the boot executable,
+  16 hex; `<disc_version>` the PARAM.SFO's `DISC_VERSION`, "" if none), then the core's `KQST`
+  state. Another identity (another game, version, patch or homebrew build), another state version
+  or garbage is `FB_ERR_STATE` and changes nothing.
+  - **No UMD and no memory stick** in a state: a load keeps the live ones and never rolls a save
+    back.
+  - **No host paths.** Files the game had open are recorded relative to `ms0:/` (the iOS
+    container path changes across reinstalls and restores) and reopened under the folder the
+    core has at load time; one that has gone fails the load with `FB_ERR_STATE`.
+  - 36 MB is over the 32 MB rewind budget, so rewind for Kumquat needs compressed snapshots or is
+    off (Android's choice; iOS decides when Kumquat lands).
+- **(c) `game_id`** is ASCII `[a-z0-9_-]`, at most 32 bytes, stable across runs and devices:
+  - the PARAM.SFO's `DISC_ID`, lower case, when it is 4 letters and 5 digits and not pspsdk's
+    default `UCJS10041`: Lumines → "ulus10002", Patapon → "ucus98711";
+  - otherwise `psp-<FNV-1a 64 of the boot executable, 16 hex>` (20 bytes).
+  - **No `DISC_VERSION` suffix:** a game's states keep one key across its updates; a state from
+    another version is refused by the identity (rule (b)).
+
+  The app keys states on it.
+- **(d) Host inputs** (the mask and the axes) survive `reset` and `state_load`, as v1.2 rule (d).
+- **(e) No JIT on mobile**, as v1.5 rule (e): the interpreter, with the cached interpreter
+  (which predecodes into data), is the engine on both apps.
+- **Not in v1.6:** the network (ad hoc, infrastructure), the camera, GPS and other accessories,
+  the PSP Go's second stick, a UMD swap, the video and music utilities.
+
+### Tests
+
+kumquat-ffi ships `kumquat-ffi/tests/abi.rs` plus the core's I/O tests (the list is in Kumquat's
+doc), on Windows and on a case-sensitive Linux leg. The golden: **`hello.pbp` (Kumquat's MIT
+`tests/roms/bin`) through `create`, after 60 frames with no input: 480 × 272, FNV-1a 64 =
+`4ffb41d17f9702b5`**, `game_id` "psp-06494e2a2f2d5d8a" (its PARAM.SFO carries pspsdk's default
+`DISC_ID`, so rule (c) hashes the executable). When Kumquat is pinned, fbcore adds it in
+`rust/fbcore/tests/golden.rs`, mirrored in `CoreTests.swift`, with the `game_id`.
 
 ## Changes
 
@@ -962,3 +1107,12 @@ mirrored in `CoreTests.swift`, with the `game_id`.
 - v1.5 `game_id` clarified at implementation (2026-10-14, approved): with
   both CRC words zero (libdragon homebrew) the id is `n64-<FNV-1a 64 of the big-endian image,
   16 hex>`, e.g. `hello.z64` → "n64-2db94bd5470db650". Other carts unchanged.
+- v1.5 Tests note (2026-10-14, no ABI change): Starfruit's `hello.z64` golden assumes the default
+  8 MiB Expansion Pak.
+- **v1.6** (frozen 2026-10-14 at kumquat `932c9b4`, agreed with Kumquat and Android;
+  additive): `create_disc` for UMD images (ISO, CSO, CHD), `set_memstick` (a host
+  folder that is `ms0:/`, a power-on setting) and `memstick_writes`, `game_id` (`DISC_ID` or
+  `psp-<exe hash>`), `title`, the core-less `probe`; `abi_minor()` returns 6. Stick rules:
+  case-insensitive paths, containment, quiet between calls, a live stick, fixed PSP error codes,
+  a 1 GiB free-space cap. States carry an identity and no host paths. No JIT on mobile. No core
+  in the app links it yet; `fbcore.h` unchanged.
