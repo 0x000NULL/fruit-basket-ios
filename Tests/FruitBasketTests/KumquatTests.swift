@@ -87,7 +87,7 @@ final class KumquatTests: XCTestCase {
     // MARK: A session
 
     /// Play on hello: the frame queue at depth 2, the stick made and set, states under the
-    /// game_id, and a compressed auto.state on Quit. No .sav.
+    /// game_id, and a (zlib-compressed) auto.state on Quit. No .sav.
     func testPlayRunsOnTheQueueWithTheStick() throws {
         let store = store()
         try FileManager.default.copyItem(at: try bundled("kumquat-hello"), to: store.gamesFolder(.kumquat).appending(path: "kumquat-hello.pbp"))
@@ -110,9 +110,9 @@ final class KumquatTests: XCTestCase {
         launcher.quit()
         XCTAssertFalse(FileManager.default.fileExists(atPath: game.saveURL.path(percentEncoded: false)))
         let auto = StateStore.folder(documents: store.documents, fruit: .kumquat, romSHA1: CoreTests.pspHelloGameID).appending(path: "auto.state")
-        let state = try Data(contentsOf: auto)
-        XCTAssertTrue(state.starts(with: KumquatCore.compressedMark), "states are stored LZ4-compressed")
-        XCTAssertTrue(try KumquatCore.decompress(state).starts(with: Data("KMQF".utf8)))
+        let file = try Data(contentsOf: auto)
+        XCTAssertLessThan(file.count, 16 * 1024 * 1024, "far under the raw ~36 MB")
+        XCTAssertTrue(try StateStore.decompress(file).starts(with: Data("KMQF".utf8)))
     }
 
     func testFrameQueueOffRunsLockstep() {
@@ -123,16 +123,17 @@ final class KumquatTests: XCTestCase {
         XCTAssertEqual(FrameQueuePrefs.depth(for: .kumquat, defaults: defaults), 0)
     }
 
-    func testCompressedStatesRoundTrip() throws {
+    func testStatesCarryTheIdentityAndRefuseGarbage() throws {
         let core = try KumquatCore(rom: Data(contentsOf: try bundled("kumquat-hello")))
         for _ in 0..<10 { try core.runFrame() }
         let state = try core.saveState()
-        XCTAssertTrue(state.starts(with: KumquatCore.compressedMark))
-        XCTAssertLessThan(state.count, 16 * 1024 * 1024, "far under the raw ~36 MB")
+        XCTAssertTrue(state.starts(with: Data("KMQF".utf8)))
         XCTAssertNoThrow(try core.loadState(state))
-        XCTAssertThrowsError(try core.loadState(KumquatCore.compressedMark + Data(repeating: 1, count: 32))) {
+        XCTAssertThrowsError(try core.loadState(Data(repeating: 1, count: 64))) {
             XCTAssertEqual($0 as? CoreError, .state)
         }
+        // On disk it's zlib-compressed like every fruit's.
+        XCTAssertLessThan(try StateStore.compress(state).count, state.count / 2)
     }
 
     // MARK: The memory stick

@@ -991,10 +991,9 @@ the game's id and title, and a core-less probe. It's the first fruit on the fram
     a live stick).
   - **Remove** (Game sheet) deletes the image and its states, **never the stick**: the saves
     on it belong to the PSP, not to one file (another image of the same game uses them).
-- **States:** under `States/Kumquat/<game_id>`. A PSP state is about 36 MB, so the app stores
-  every Kumquat state (slots and `auto.state`) **LZ4-compressed** (3-7 MB on disk) and
-  decompresses it before loading. A state never holds the UMD or the stick, so it never rolls a
-  save back.
+- **States:** under `States/Kumquat/<game_id>`. A PSP state is about 36 MB raw; on disk it's
+  zlib-compressed like every fruit's state (`FBZ1`, §6), a few MB. A state never holds the UMD
+  or the stick, so it never rolls a save back.
 - **Picture:** 480×272, square pixels (the PSP's screen is 16:9 at 1:1), fixed size; no Aspect
   row. Integer scale: on an iPhone 15 **2×** in portrait (960×544 px) and **3×** in landscape
   (1440×816 px) between the controls. Covers and state thumbnails are 30:17 (480:272).

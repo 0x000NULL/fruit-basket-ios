@@ -10,8 +10,8 @@ import Foundation
 ///
 /// There's no battery save: games save to the memory stick, a folder the app owns
 /// (`setMemstick`, UI-SPEC §20), counted by `memstickWrites`. States hold neither the image nor
-/// the stick. A PSP state is about 36 MB, so this wrapper stores it LZ4-compressed and
-/// decompresses it before loading (UI-SPEC §20).
+/// the stick. A PSP state is about 36 MB raw; StateStore zlib-compresses it on disk, as it does
+/// every fruit's (UI-SPEC §20).
 final class KumquatCore: FruitCore {
     let fruit = Fruit.kumquat
     let info: CoreInfo
@@ -157,33 +157,13 @@ final class KumquatCore: FruitCore {
 
     var sramDirty: Bool { false }
 
-    /// The core's state (`KMQF`), LZ4-compressed behind a 4-byte "FBZ4" mark.
+    /// The core's state (`KMQF`: the identity, then the machine). Another game's or build's
+    /// state, or garbage, is `FB_ERR_STATE` on load and changes nothing (CORE-ABI v1.6 rule b).
     func saveState() throws -> Data {
-        let raw = try takeBuffer({ out, len in fb_kumquat_state_save(handle, out, len) }, free: fb_kumquat_buffer_free)
-        return try Self.compress(raw)
+        try takeBuffer({ out, len in fb_kumquat_state_save(handle, out, len) }, free: fb_kumquat_buffer_free)
     }
 
-    /// Takes a compressed state (or a raw `KMQF` one).
     func loadState(_ data: Data) throws {
-        let raw = try Self.decompress(data)
-        try withBytes(raw) { ptr, len in try CoreError.check(fb_kumquat_state_load(handle, ptr, len)) }
-    }
-
-    static let compressedMark = Data("FBZ4".utf8)
-
-    static func compress(_ raw: Data) throws -> Data {
-        let packed = try (raw as NSData).compressed(using: .lz4) as Data
-        return compressedMark + packed
-    }
-
-    /// A state with the "FBZ4" mark, decompressed; anything else as it is (the core refuses
-    /// what isn't a state of its own).
-    static func decompress(_ data: Data) throws -> Data {
-        guard data.starts(with: compressedMark) else { return data }
-        do {
-            return try (Data(data.dropFirst(compressedMark.count)) as NSData).decompressed(using: .lz4) as Data
-        } catch {
-            throw CoreError.state
-        }
+        try withBytes(data) { ptr, len in try CoreError.check(fb_kumquat_state_load(handle, ptr, len)) }
     }
 }
