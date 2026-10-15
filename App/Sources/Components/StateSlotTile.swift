@@ -107,6 +107,7 @@ extension Fruit {
         case .durian: 4.0 / 3.0 // the Neo Geo's 304x224 fills 4:3
         case .plum: 4.0 / 3.0 // every Genesis frame fills 4:3
         case .kumquat: 480.0 / 272.0 // 30:17, the PSP's screen at square pixels
+        case .starfruit: 4.0 / 3.0 // every N64 frame fills 4:3, whatever its size
         }
     }
 }

@@ -182,7 +182,11 @@ final class TouchCaptureUIView: UIView {
         accessibilityElements = layout?.items.map { item in
             let element = UIAccessibilityElement(accessibilityContainer: self)
             element.accessibilityIdentifier = "overlay.\(item.control.identifier)"
-            element.accessibilityLabel = item.control.accessibilityName
+            // A key's printed name when it has one (the N64's A is mask bit B, its Z bit L2);
+            // symbols and blank labels fall back to the control's name.
+            var printed = !item.label.isEmpty && item.label.allSatisfy { $0.isLetter || $0.isNumber || $0 == " " }
+            if case .button = item.control {} else { printed = false } // "Turbo" alone says less than "Turbo A"
+            element.accessibilityLabel = printed ? item.label : item.control.accessibilityName
             element.accessibilityTraits = .button
             element.accessibilityFrameInContainerSpace = item.frame
             return element

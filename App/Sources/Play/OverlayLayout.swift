@@ -33,6 +33,10 @@ extension OverlayControl {
     var accessibilityName: String {
         switch self {
         case .dpad: "D-pad"
+        case .button(.cUp): "C-Up"
+        case .button(.cDown): "C-Down"
+        case .button(.cLeft): "C-Left"
+        case .button(.cRight): "C-Right"
         case .button(let bit): bit.identifier.capitalized
         case .turbo(let bit): "Turbo \(bit.identifier.uppercased())"
         case .pause: "Pause"
@@ -64,6 +68,10 @@ extension InputMask {
         case .l3: "l3"
         case .r3: "r3"
         case .analog: "analog"
+        case .cUp: "cup"
+        case .cDown: "cdown"
+        case .cLeft: "cleft"
+        case .cRight: "cright"
         default: "mask\(rawValue)"
         }
     }
@@ -162,6 +170,8 @@ struct OverlayLayout: Sendable {
         case (.plum, true): return plumLandscape(size, safe, sixButton: sixButton)
         case (.kumquat, false): return pspPortrait(size, safe)
         case (.kumquat, true): return pspLandscape(size, safe)
+        case (.starfruit, false): return n64Portrait(size, safe)
+        case (.starfruit, true): return n64Landscape(size, safe)
         }
     }
 
@@ -741,6 +751,74 @@ struct OverlayLayout: Sendable {
         ]
         items += diamond(CGRect(x: r - 120, y: 104, width: 120, height: 120), button: 40, labels: psLabels)
         return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// Starfruit (N64) portrait (UI-SPEC §21), from the top 440 pt above the safe-area bottom:
+    /// L and R (88x44) at the top corners with Z (88x44) under L; the d-pad (120) at left 20 with
+    /// the stick (128) centred under it; the C buttons as a 132 diamond (44 pt keys) at right 16
+    /// level with the d-pad, B (52) up and left of A (64) under it; Start centred along the bottom.
+    /// A = bit B, B = bit Y, Z = bit L2, the C buttons bits 17-20 (CORE-ABI v1.5).
+    private static func n64Portrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 16
+        let r = s.width - safe.trailing - 16
+        let dpad = CGRect(x: safe.leading + 20, y: sb - 336, width: 120, height: 120)
+        let a = CGRect(x: r - 64, y: sb - 176, width: 64, height: 64)
+        var items: [OverlayItem] = [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: sb - 440, width: 88, height: 44), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 88, y: sb - 440, width: 88, height: 44), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .button(.l2), frame: CGRect(x: l, y: sb - 390, width: 88, height: 44), shape: .rect, label: "Z"),
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .stick, frame: CGRect(x: dpad.midX - 64, y: dpad.maxY + 12, width: 128, height: 128), shape: .stick, label: ""),
+        ]
+        items += cDiamond(CGRect(x: r - 132, y: sb - 336, width: 132, height: 132), button: 44)
+        items += [
+            OverlayItem(control: .button(.y), frame: CGRect(x: a.minX - 12 - 52, y: a.minY - 14, width: 52, height: 52), shape: .circle, label: "B"),
+            OverlayItem(control: .button(.b), frame: a, shape: .circle, label: "A"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 - 36, y: sb - 52, width: 72, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 440 + 8)
+    }
+
+    /// Starfruit (N64) landscape: Pause + FF top left, L and Z (72x36) side by side below the
+    /// top edge, R on the right; the d-pad (100) with the stick (108) under it; the C diamond
+    /// (112, 36 pt keys) with B (44) and A (56) under it; Start bottom right. Everything is at
+    /// most 150 pt in from the symmetric inset, so the 4:3 picture gets the middle.
+    private static func n64Landscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let stick = CGRect(x: l, y: 216, width: 108, height: 108)
+        let a = CGRect(x: r - 56, y: 232, width: 56, height: 56)
+        var items: [OverlayItem] = [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: 14, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: l + 44 + 8, y: 14, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 58, width: 72, height: 36), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.l2), frame: CGRect(x: l + 72 + 6, y: 58, width: 72, height: 36), shape: .rect, label: "Z"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 72, y: 58, width: 72, height: 36), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: CGRect(x: stick.midX - 50, y: 104, width: 100, height: 100), shape: .cross, label: ""),
+            OverlayItem(control: .stick, frame: stick, shape: .stick, label: ""),
+        ]
+        items += cDiamond(CGRect(x: r - 112, y: 104, width: 112, height: 112), button: 36)
+        items += [
+            OverlayItem(control: .button(.y), frame: CGRect(x: a.minX - 12 - 44, y: a.minY - 10, width: 44, height: 44), shape: .circle, label: "B"),
+            OverlayItem(control: .button(.b), frame: a, shape: .circle, label: "A"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 64, y: bottomRow + 4, width: 64, height: 32), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// The N64's four C buttons in a diamond filling `box`, each marked with its arrow.
+    private static func cDiamond(_ box: CGRect, button d: CGFloat) -> [OverlayItem] {
+        let midX = box.midX - d / 2
+        let midY = box.midY - d / 2
+        return [
+            OverlayItem(control: .button(.cUp), frame: CGRect(x: midX, y: box.minY, width: d, height: d), shape: .circle, label: "▲"),
+            OverlayItem(control: .button(.cRight), frame: CGRect(x: box.maxX - d, y: midY, width: d, height: d), shape: .circle, label: "▶"),
+            OverlayItem(control: .button(.cDown), frame: CGRect(x: midX, y: box.maxY - d, width: d, height: d), shape: .circle, label: "▼"),
+            OverlayItem(control: .button(.cLeft), frame: CGRect(x: box.minX, y: midY, width: d, height: d), shape: .circle, label: "◀"),
+        ]
     }
 
     /// The Genesis pad's buttons ending at `right`: A B C on the bottom row (top at `bottomY`),

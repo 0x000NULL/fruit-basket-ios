@@ -45,6 +45,11 @@ final class CoreTests: XCTestCase {
     static let pspHelloFrames = 60
     static let pspHelloHash: UInt64 = 0x4ffb_41d1_7f97_02b5
     static let pspHelloGameID = "psp-06494e2a2f2d5d8a"
+    // Starfruit: starfruit's frozen golden (docs/ffi-v1.5.md), N64_HELLO_HASH and
+    // N64_HELLO_GAME_ID in golden.rs. 320x237 with the default Expansion Pak.
+    static let n64HelloFrames = 60
+    static let n64HelloHash: UInt64 = 0xd48b_2152_7211_f159
+    static let n64HelloGameID = "n64-2db94bd5470db650"
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -95,6 +100,31 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_kumquat_abi_version(), 1)
         XCTAssertEqual(fb_kumquat_abi_minor(), 6, "Kumquat is a CORE-ABI v1.6 core")
         XCTAssertTrue(Fruit.kumquat.coreVersion.contains("+"), Fruit.kumquat.coreVersion)
+        XCTAssertEqual(fb_starfruit_abi_version(), 1)
+        XCTAssertEqual(fb_starfruit_abi_minor(), 5, "Starfruit is a CORE-ABI v1.5 core")
+        XCTAssertTrue(Fruit.starfruit.coreVersion.contains("+"), Fruit.starfruit.coreVersion)
+    }
+
+    /// Starfruit: 320x240 base filling 4:3 at 59.94 Hz, four ports, hello keeps no save; the
+    /// frame after 60 is 320x237. The game_id is the image's hash (zero CRCs, rule (c)).
+    func testN64HelloFramebufferHash() throws {
+        let core = try StarfruitCore(rom: rom("starfruit-hello", "z64"))
+        XCTAssertEqual(core.info.width, 320)
+        XCTAssertEqual(core.info.height, 240)
+        XCTAssertEqual(core.info.fpsNum, 2_863_636)
+        XCTAssertEqual(core.info.fpsDen, 47_775)
+        XCTAssertEqual(core.info.ports, 4)
+        XCTAssertTrue(core.display.variableSize)
+        XCTAssertTrue(core.display.aspect43)
+        XCTAssertEqual(core.sramSize, 0)
+        XCTAssertEqual(core.pakSize, 32768)
+        XCTAssertFalse(core.rumbling)
+        XCTAssertEqual(core.gameID, Self.n64HelloGameID)
+        try run(core, frames: Self.n64HelloFrames)
+        XCTAssertEqual(core.frameSize.width, 320)
+        XCTAssertEqual(core.frameSize.height, 237)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.n64HelloHash, String(format: "got %016llx", hash(core)))
     }
 
     /// Kumquat: 480x272 at 59.94 Hz, square pixels, one port, no save (the stick holds them);
@@ -363,7 +393,8 @@ final class CoreTests: XCTestCase {
                      try CherryCore(rom: rom("cherry-hello", "sms")),
                      try DurianCore(rom: rom("durian-hello", "neo")),
                      try PlumCore(rom: rom("plum-hello", "md")),
-                     try KumquatCore(rom: rom("kumquat-hello", "pbp"))] {
+                     try KumquatCore(rom: rom("kumquat-hello", "pbp")),
+                     try StarfruitCore(rom: rom("starfruit-hello", "z64"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -394,7 +425,8 @@ final class CoreTests: XCTestCase {
                      try CherryCore(rom: rom("cherry-hello", "sms")),
                      try DurianCore(rom: rom("durian-hello", "neo")),
                      try PlumCore(rom: rom("plum-hello", "md")),
-                     try KumquatCore(rom: rom("kumquat-hello", "pbp"))] {
+                     try KumquatCore(rom: rom("kumquat-hello", "pbp")),
+                     try StarfruitCore(rom: rom("starfruit-hello", "z64"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -472,6 +504,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try PlumCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         // Neither a PBP nor an ELF.
         XCTAssertThrowsError(try KumquatCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // No N64 byte-order word (CORE-ABI v1.5 names 4096 zero bytes).
+        XCTAssertThrowsError(try StarfruitCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

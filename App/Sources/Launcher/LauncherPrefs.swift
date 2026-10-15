@@ -44,7 +44,7 @@ extension Fruit {
     /// Runs on the frame queue (UI-SPEC §7): a fruit whose frames vary a lot in cost.
     var usesFrameQueue: Bool {
         switch self {
-        case .kumquat: true
+        case .kumquat, .starfruit: true
         default: false
         }
     }
@@ -64,7 +64,6 @@ struct GrowingFruit: Identifiable, Hashable {
     var iconAsset: String { "icon-\(name.lowercased())" }
 
     static let all = [
-        GrowingFruit(name: "Starfruit", console: "N64"),
         GrowingFruit(name: "Mangosteen", console: "GameCube"),
     ]
 }

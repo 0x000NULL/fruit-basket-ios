@@ -16,7 +16,12 @@ struct Game: Identifiable, Hashable, Sendable {
     /// card 1) for Fig, beside the game folder: `Fig/games/<Title>.mcd`.
     var saveURL: URL {
         // Durian: the set's game_id once known, so it's the desktop's "<set>.sav" (UI-SPEC §18).
-        let name = fruit == .durian ? DurianLibrary.gameID(for: self) ?? title : title
+        // Starfruit: the cartridge's game_id, the desktop's save stem (UI-SPEC §21).
+        let name = switch fruit {
+        case .durian: DurianLibrary.gameID(for: self) ?? title
+        case .starfruit: StarfruitLibrary.key(for: self)
+        default: title
+        }
         return url.deletingLastPathComponent().appending(path: "\(name).\(fruit.saveExtension)")
     }
     /// Documents-relative path, shown in the Game sheet and used to key the library index:
@@ -167,10 +172,11 @@ final class GameStore {
 
     /// Deletes a game; with `alsoSaves`, its `.sav` and save states too (UI-SPEC 3.2 Remove).
     func remove(_ game: Game, alsoSaves: Bool, statesFolders: [URL] = []) {
+        // Named before the ROM goes: a Starfruit save is named by the game_id read from it.
+        let saves = [game.saveURL, game.saveBackupURL] + (game.fruit == .starfruit ? [StarfruitLibrary.pakURL(for: game)] : [])
         try? fm.removeItem(at: game.url)
         if alsoSaves {
-            try? fm.removeItem(at: game.saveURL)
-            try? fm.removeItem(at: game.saveBackupURL)
+            for url in saves { try? fm.removeItem(at: url) }
             for folder in statesFolders { try? fm.removeItem(at: folder) }
         }
         rescan()

@@ -566,6 +566,50 @@ final class ScreenshotTour: XCTestCase {
         shot("96f-kumquat-library")
     }
 
+    /// Starfruit (N64, UI-SPEC §21): the Game sheet with its Pak fact, the overlay (stick, C
+    /// buttons, Z) in portrait and landscape, Pause both ways round, and the fruit library.
+    func testStarfruitTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.starfruit-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("98a-starfruit-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.stick").waitForExistence(timeout: timeout), "the stick is on the overlay")
+        XCTAssertTrue(element("overlay.cup").exists, "C-Up is on the overlay")
+        XCTAssertTrue(element("overlay.l2").exists, "Z is on the overlay")
+        XCTAssertFalse(element("overlay.select").exists, "the N64 has no Select")
+        settle(2)
+        shot("98b-starfruit-portrait")
+
+        tap("play.pause", expecting: "pause.fastForward")
+        XCTAssertFalse(element("pause.aspect").exists, "every frame fills 4:3: no Aspect row")
+        settle(0.7)
+        shot("98c-starfruit-pause")
+        assertSlotsReadable(minWidth: 70)
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("98d-starfruit-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
+        shot("98e-starfruit-pause-landscape")
+        assertSlotsReadable(minWidth: 85)
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.starfruit")
+        tap("basket.fruit.starfruit", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("98f-starfruit-library")
+    }
+
     /// The status-bar backing: the Library and the Basket scrolled so covers and cards would run
     /// under the clock, in Paper and in Night. A strip of the ground colour sits behind the status
     /// bar instead.

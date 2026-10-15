@@ -17,6 +17,9 @@ final class FieldQueue: @unchecked Sendable {
         /// Interleaved stereo Int16; `audioFrames` of it are this frame's.
         fileprivate(set) var audio: [Int16]
         fileprivate(set) var audioFrames = 0
+        /// The rumble motor was running when this frame finished (N64; UI-SPEC §21: the motor
+        /// follows the frame being shown).
+        var rumble = false
 
         init(pixelCapacity: Int, audioCapacity: Int) {
             pixels = [UInt8](repeating: 0, count: pixelCapacity)

@@ -105,6 +105,8 @@ final class GameSession {
     /// stick" (UI-SPEC §20).
     var saveFooter: String {
         if game.fruit == .kumquat { return "saves on the memory stick" }
+        // Starfruit: whichever of its two saves was written last (UI-SPEC §21).
+        if let lastWritten { return "\(lastWritten) written" }
         return info.width > 0 && hasBatterySave ? ".\(game.fruit.saveExtension) written" : "no battery save"
     }
 
@@ -156,6 +158,11 @@ final class GameSession {
     /// Fig: the DualShock's analog LED, which lights the overlay's Analog key.
     private(set) var analogLit = false
     @ObservationIgnored private var analogTimer: Timer?
+    /// Starfruit: ".sav" or ".mpk", the save written last, for Pause's footer.
+    private(set) var lastWritten: String?
+    /// Starfruit with a Rumble Pak: drives a motor from the frame on screen (UI-SPEC §21).
+    @ObservationIgnored private var rumble: Rumble?
+    @ObservationIgnored private var rumbleTimer: Timer?
     /// Kumquat: copies settled save folders to `ms0-backup`, on the loop thread (UI-SPEC §20).
     @ObservationIgnored private var stickBackup: StickBackup?
     @ObservationIgnored private var saveTimer: Timer?
@@ -185,6 +192,13 @@ final class GameSession {
             discs = nil
         } else if game.fruit == .kumquat {
             let booted = try Self.bootKumquat(game: game, store: store)
+            core = booted.core
+            resumed = booted.resumed
+            states = booted.states
+            romSHA1 = booted.gameKey
+            discs = nil
+        } else if game.fruit == .starfruit {
+            let booted = try Self.bootStarfruit(game: game, store: store)
             core = booted.core
             resumed = booted.resumed
             states = booted.states
@@ -248,6 +262,7 @@ final class GameSession {
     deinit {
         saveTimer?.invalidate()
         analogTimer?.invalidate()
+        rumbleTimer?.invalidate()
     }
 
     /// Cold boot from the ROM plus the `.sav`, then Continue from `auto.state` if there is one
@@ -329,6 +344,42 @@ final class GameSession {
         // The first core tells the game_id, then boots.
         var first: KumquatCore? = try make()
         let key = first?.gameID ?? game.title
+        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: key)
+        let (core, resumed) = try boot(game: game, store: store, states: states) {
+            if let core = first {
+                first = nil
+                return core
+            }
+            return try make()
+        }
+        return (core, resumed, states, key)
+    }
+
+    /// An N64 game (UI-SPEC §21): the cartridge from memory with the game's pak, the Controller
+    /// Pak's 32 KiB from `<game_id>.mpk` (restored whether or not it's plugged in), then the
+    /// `.sav` and `auto.state` as for every cartridge. States key on the game_id.
+    static func bootStarfruit(game: Game, store: GameStore) throws -> (core: any FruitCore, resumed: Bool, states: StateStore, gameKey: String) {
+        let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
+        let rom = try Data(contentsOf: game.url)
+        let pak = StarfruitLibrary.pak(for: game)
+        let pakURL = StarfruitLibrary.pakURL(for: game)
+        func make() throws -> StarfruitCore {
+            let core = try StarfruitCore(rom: rom)
+            core.setPak(pak)
+            if let mpk = try? Data(contentsOf: pakURL) {
+                do {
+                    try core.writePak(mpk)
+                } catch {
+                    log.error("ignoring \(pakURL.lastPathComponent): \(String(describing: error))")
+                }
+            }
+            return core
+        }
+        var first: StarfruitCore? = try make()
+        let key = StarfruitLibrary.key(for: game)
+        if let id = first?.gameID, id != key {
+            log.error("game_id: the app read \(key), the core says \(id)")
+        }
         let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: key)
         let (core, resumed) = try boot(game: game, store: store, states: states) {
             if let core = first {
@@ -433,6 +484,14 @@ final class GameSession {
                 self?.pollAnalog()
             }
         }
+        if game.fruit == .starfruit, StarfruitLibrary.pak(for: game) == .rumblePak {
+            let rumble = Rumble()
+            self.rumble = rumble
+            rumbleTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                rumble.update(!self.paused && self.loop.rumbling)
+            }
+        }
         scheduleCoverCapture()
         applyCheats()
         applyPalette()
@@ -471,6 +530,7 @@ final class GameSession {
             loop.paused = newValue
             if newValue {
                 audio.pause()
+                rumble?.update(false)
                 flushSave(onlyIfDirty: true)
                 clock.pause()
                 flushPlayTime()
@@ -528,6 +588,7 @@ final class GameSession {
             (core as? FigCore)?.setAxes(port: port, axes)
             (core as? CoconutCore)?.setAxes(port: port, axes)
             (core as? KumquatCore)?.setAxes(port: port, axes)
+            (core as? StarfruitCore)?.setAxes(port: port, axes)
         }
     }
 
@@ -564,6 +625,9 @@ final class GameSession {
         saveTimer = nil
         analogTimer?.invalidate()
         analogTimer = nil
+        rumbleTimer?.invalidate()
+        rumbleTimer = nil
+        rumble?.stop()
         savedToast = nil // keeps the new state; drops the Undo copy
         clock.pause()
         if let stickBackup {
@@ -596,6 +660,7 @@ final class GameSession {
                     log.error("writing \(game.saveURL.lastPathComponent): \(error.localizedDescription)")
                 }
             }
+            if let n64 = core as? StarfruitCore { Self.flushPak(n64, game: game, session: self) }
             do {
                 try states.writeAuto(core.saveState())
             } catch {
@@ -688,6 +753,7 @@ final class GameSession {
             return
         }
         loop.perform { [weak self] core in
+            if let n64 = core as? StarfruitCore { Self.flushPak(n64, game: game, session: self) }
             // Read first: for Cherry, a dirty cart RAM is what makes the save worth keeping.
             let dirty = core.sramDirty
             guard core.batterySaveKnown else { return }
@@ -698,9 +764,24 @@ final class GameSession {
             do {
                 if core.consumeSaveBackup() { store.backUpSave(for: game) }
                 try store.writeSave(core.readSRAM(), for: game)
+                if game.fruit == .starfruit { DispatchQueue.main.async { self?.lastWritten = ".sav" } }
             } catch {
                 log.error("writing \(game.saveURL.lastPathComponent): \(error.localizedDescription)")
             }
+        }
+    }
+
+    /// Starfruit: writes the Controller Pak's 32 KiB to `<game_id>.mpk` when the game changed
+    /// them (loop thread). A game that never touches its pak leaves no `.mpk`.
+    private static func flushPak(_ core: StarfruitCore, game: Game, session: GameSession?) {
+        guard core.pakDirty else { return }
+        let url = StarfruitLibrary.pakURL(for: game)
+        do {
+            try core.readPak().write(to: url, options: .atomic)
+            DispatchQueue.main.async { [weak session] in session?.lastWritten = ".mpk" }
+        } catch {
+            Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "session")
+                .error("writing \(url.lastPathComponent): \(error.localizedDescription)")
         }
     }
 }

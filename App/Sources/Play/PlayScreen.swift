@@ -10,7 +10,7 @@ struct PlayScreen: View {
 
     /// Touch-overlay buttons down.
     @State private var held: InputMask = []
-    /// Kumquat: the touch nub's left X and Y, for drawing its knob.
+    /// Kumquat's nub and Starfruit's stick: the touch stick's left X and Y, for drawing its knob.
     @State private var nub: (x: Int16, y: Int16) = (0, 0)
     /// Game-controller buttons down; the core gets touch ∪ controller.
     @State private var padMask: InputMask = []
@@ -96,7 +96,7 @@ struct PlayScreen: View {
                         },
                         onAction: handle,
                         onStick: { x, y in
-                            // Kumquat's nub (UI-SPEC §20): LX/LY through set_axes.
+                            // Kumquat's nub and Starfruit's stick (UI-SPEC §20, §21): LX/LY through set_axes.
                             nub = (x, y)
                             session.setAxes([x, y, 0, 0])
                         }
@@ -254,7 +254,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum, .kumquat:
+            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum, .kumquat, .starfruit:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)
@@ -303,7 +303,7 @@ struct PlayScreen: View {
         padMask = []
         session.setInput([])
         if session.hasTouchScreen { session.setTouch(nil) }
-        if session.game.fruit == .kumquat {
+        if session.game.fruit == .kumquat || session.game.fruit == .starfruit {
             nub = (0, 0)
             session.setAxes([0, 0, 0, 0])
         }
@@ -322,6 +322,11 @@ struct PlayScreen: View {
         } else if session.game.fruit == .kumquat {
             // The left stick is the nub; the triggers are L/R (UI-SPEC §20).
             controller.psp = true
+            controller.onAxes = { session.setAxes($0) }
+        } else if session.game.fruit == .starfruit {
+            // The left stick is the stick, the right stick the C buttons, the triggers Z
+            // (UI-SPEC §21).
+            controller.n64 = true
             controller.onAxes = { session.setAxes($0) }
         } else if session.game.fruit == .coconut {
             // The left stick is the joystick and, in paddle mode, the knob (UI-SPEC §15).

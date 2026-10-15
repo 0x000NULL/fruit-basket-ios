@@ -49,6 +49,9 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     private let scratch: UnsafeMutablePointer<Int16>
     private static let scratchFrames = 1024
     private let log = Logger(subsystem: "net.ethanaldrich.fruitbasket", category: "loop")
+    /// Whether the frame on screen had the rumble motor running (N64 Rumble Pak). Read on the
+    /// loop thread after each frame and carried with it through the queue (UI-SPEC §21).
+    private let rumbleShown = OSAllocatedUnfairLock(initialState: false)
 
     /// Called on the loop thread after a core error (the core is poisoned after FB_ERR_PANIC).
     var onError: ((CoreError) -> Void)?
@@ -88,6 +91,13 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
     }
 
     // MARK: Control (any thread)
+
+    /// The frame on screen had the rumble motor running.
+    var rumbling: Bool { rumbleShown.withLock { $0 } }
+
+    private func showRumble(_ on: Bool) {
+        rumbleShown.withLock { $0 = on }
+    }
 
     func setInput(_ mask: InputMask, port: Int = 0) {
         state.withLockUnchecked { if port < $0.input.count { $0.input[port] = mask } }
@@ -286,6 +296,7 @@ final class EmulationLoop: NSObject, @unchecked Sendable {
             drainAudio(keep: !shared.fastForward || i % 2 == 0)
         }
         core.publishFrame(to: frames)
+        showRumble(core.rumbling)
         // Cap latency at ~100 ms if the device fell behind.
         audio.trim(keep: Int(AudioOutput.sampleRate) / 10)
     }
@@ -452,6 +463,7 @@ extension EmulationLoop {
         }
         let size = core.frameSize
         slot.setPicture(core.framebuffer, width: size.width, height: size.height)
+        slot.rumble = core.rumbling
         queue.push()
     }
 
@@ -479,6 +491,7 @@ extension EmulationLoop {
         slot.clearAudio()
         let size = core.frameSize
         slot.setPicture(core.framebuffer, width: size.width, height: size.height)
+        slot.rumble = false
         queue.push()
     }
 
@@ -515,6 +528,7 @@ extension EmulationLoop {
             let keepAudio = !shared.fastForward || i % 2 == 0
             let popped = queue.pop { slot in
                 frames.publish(slot.pixels, width: slot.width, height: slot.height)
+                showRumble(slot.rumble)
                 if keepAudio, slot.audioFrames > 0 {
                     slot.audio.withUnsafeBufferPointer { _ = audio.write($0.baseAddress!, frames: slot.audioFrames) }
                 }

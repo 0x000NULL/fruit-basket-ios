@@ -3,6 +3,16 @@
     {
       "filename": "starfruit-icon-256.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "starfruit-icon-night-256.png",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -33,6 +33,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// PlayStation Portable (CORE-ABI v1.6, `fb_kumquat_*`): UMD images read through FbFile
     /// callbacks, a fixed 480x272, the memory stick a folder, on the frame queue.
     case kumquat
+    /// Nintendo 64 (CORE-ABI v1.5, `fb_starfruit_*`): a cartridge in memory, every frame 4:3,
+    /// the stick and the C buttons, the save chip plus a Controller Pak, on the frame queue.
+    case starfruit
 
     var id: String { rawValue }
 
@@ -50,6 +53,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .durian: "Durian"
         case .plum: "Plum"
         case .kumquat: "Kumquat"
+        case .starfruit: "Starfruit"
         }
     }
 
@@ -69,6 +73,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .durian: "Neo Geo"
         case .plum: "Genesis"
         case .kumquat: "PSP"
+        case .starfruit: "N64"
         }
     }
 
@@ -98,6 +103,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .durian: 21
         case .plum: 11
         case .kumquat: 14
+        case .starfruit: 5
         }
     }
 
@@ -123,6 +129,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         // UMD images and homebrew. An .iso is Kumquat's only when the probe takes it (a
         // PSP_GAME); a PS1 .iso stays Fig's (the importer routes it, UI-SPEC §20). Not .prx.
         case .kumquat: ["iso", "cso", "chd", "pbp", "elf"]
+        // Any byte order: the core reads it from the first word (UI-SPEC §21).
+        case .starfruit: ["z64", "n64", "v64"]
         }
     }
 
@@ -152,6 +160,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .durian: String(cString: fbcore_durian_version())
         case .plum: String(cString: fbcore_plum_version())
         case .kumquat: String(cString: fbcore_kumquat_version())
+        case .starfruit: String(cString: fbcore_starfruit_version())
         }
     }
 
@@ -181,6 +190,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .plum: try PlumCore(rom: rom)
         // A .pbp or .elf in memory; UMD images boot through KumquatCore(image:) (GameSession).
         case .kumquat: try KumquatCore(rom: rom)
+        // Library games boot through GameSession.bootStarfruit (the pak, the .mpk).
+        case .starfruit: try StarfruitCore(rom: rom)
         }
     }
 }
@@ -208,7 +219,8 @@ struct CoreInfo: Equatable, Sendable {
 
 /// CORE-ABI's input mask: GBA hardware bit order, one layout for every core. NES ignores L/R;
 /// X and Y (v1.1, bits 10/11) are SNES, DS and PS1 only and the v1.0 cores ignore them; bits
-/// 12-16 (v1.3) are PS1 only. PSP uses 0-11, the faces by position. The 2600 reads L, R and X on port 0 as console switches.
+/// 12-16 (v1.3) are PS1 only (and L2 is the N64's Z). PSP uses 0-11, the faces by position.
+/// N64 (v1.5): B = A, Y = B, L2 = Z, and bits 17-20 the C buttons. The 2600 reads L, R and X on port 0 as console switches.
 struct InputMask: OptionSet, Hashable, Sendable {
     let rawValue: UInt32
 
@@ -230,6 +242,11 @@ struct InputMask: OptionSet, Hashable, Sendable {
     static let l3 = InputMask(rawValue: 1 << 14)
     static let r3 = InputMask(rawValue: 1 << 15)
     static let analog = InputMask(rawValue: 1 << 16)
+    /// v1.5, N64: the C buttons (every other core ignores bits above 16).
+    static let cUp = InputMask(rawValue: 1 << 17)
+    static let cDown = InputMask(rawValue: 1 << 18)
+    static let cLeft = InputMask(rawValue: 1 << 19)
+    static let cRight = InputMask(rawValue: 1 << 20)
 }
 
 /// `FbDisplay` (CORE-ABI v1.1), in Swift types. v1.0 cores get one built from `FbInfo`: a fixed
@@ -403,6 +420,10 @@ protocol FruitCore: AnyObject {
     /// the next battery write. False by default.
     func consumeSaveBackup() -> Bool
 
+    /// Port 0's rumble motor is running (N64 Rumble Pak, CORE-ABI v1.5 `rumble`). Read on the
+    /// loop thread after each frame; false by default.
+    var rumbling: Bool { get }
+
     func saveState() throws -> Data
     func loadState(_ data: Data) throws
 }
@@ -414,6 +435,7 @@ extension FruitCore {
     func setTouch(_ point: (x: Int, y: Int)?) {}
     var batterySaveKnown: Bool { sramSize > 0 }
     func consumeSaveBackup() -> Bool { false }
+    var rumbling: Bool { false }
 
     var framebufferByteCount: Int {
         let size = frameSize

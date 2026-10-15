@@ -108,6 +108,7 @@ final class OverlayLayoutTests: XCTestCase {
             (.durian, portraitSize, portraitSafe), (.durian, landscapeSize, cutoutLeft),
             (.plum, portraitSize, portraitSafe), (.plum, landscapeSize, cutoutLeft),
             (.kumquat, portraitSize, portraitSafe), (.kumquat, landscapeSize, cutoutLeft),
+            (.starfruit, portraitSize, portraitSafe), (.starfruit, landscapeSize, cutoutLeft),
         ]
         for (fruit, size, safe) in cases {
             // Kiwi and Plum are checked with their 6-button rows too.

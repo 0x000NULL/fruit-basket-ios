@@ -52,7 +52,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.frameQueue")
                 }
             } footer: {
-                Text("Kumquat runs two frames ahead of the screen so heavy scenes don't stutter. Off lowers input lag.")
+                Text("Kumquat and Starfruit run two frames ahead of the screen so heavy scenes don't stutter. Off lowers input lag.")
             }
 
             Section {
@@ -119,6 +119,7 @@ struct SettingsView: View {
                 LabeledContent("Durian core", value: Fruit.durian.coreVersion)
                 LabeledContent("Plum core", value: Fruit.plum.coreVersion)
                 LabeledContent("Kumquat core", value: Fruit.kumquat.coreVersion)
+                LabeledContent("Starfruit core", value: Fruit.starfruit.coreVersion)
                 NavigationLink("Licences") { LicencesView() }
                     .accessibilityIdentifier("settings.licences")
             }
@@ -134,7 +135,7 @@ struct SettingsView: View {
             }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba, .nes, .sfc, .smc, .a26, .pce, .sms, .gg, .md or .neo files there, and Neo Geo zip sets in Durian/games and they appear in the Library. A PS1 game is a folder in Fig/games holding its .cue and .bin files. PSP games (.iso, .cso, .chd, .pbp) go in Kumquat/games, and Kumquat/ms0 is the memory stick, shared by every PSP game.")
+            Text("Open the Files app, go to On My iPhone › Fruit Basket. Each fruit has a games folder; drop .gba, .nes, .sfc, .smc, .a26, .pce, .sms, .gg, .md or .neo files there, and Neo Geo zip sets in Durian/games and they appear in the Library. A PS1 game is a folder in Fig/games holding its .cue and .bin files. PSP games (.iso, .cso, .chd, .pbp) go in Kumquat/games, and Kumquat/ms0 is the memory stick, shared by every PSP game. N64 games (.z64, .n64, .v64) go in Starfruit/games; their saves sit beside them as <game id>.sav and .mpk.")
         }
     }
 
@@ -179,8 +180,9 @@ struct LicencesView: View {
         Item(title: "Cherry (Master System / Game Gear core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Plum (Genesis core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Durian (Neo Geo core)", detail: "MIT · Ethan Aldrich; its set database comes from MAME's hash/neogeo.xml (CC0)", file: nil),
+        Item(title: "Starfruit (N64 core)", detail: "MIT · Ethan Aldrich", file: nil),
         Item(title: "Kumquat (PSP core)", detail: "MIT · Ethan Aldrich; movies through rusty_h264 (BSD-2-Clause), CHD images through chd-rs (BSD-3-Clause)", file: "Licences-Kumquat"),
-        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE) · Fig's hello.exe as fig-hello.exe and its test disc (MIT, Ethan Aldrich; built with PSn00bSDK, whose libpsn00b is MPL-2.0, notices in test-roms/ps1/fig-test-disc.NOTICE.txt) · Coconut's hello.a26 as coconut-hello.a26 (MIT, Ethan Aldrich; no third-party code) · Kiwi's hello.pce as kiwi-hello.pce (MIT, Ethan Aldrich; no third-party code) · Cherry's hello.sms as cherry-hello.sms (MIT, Ethan Aldrich; no third-party code) · Durian's test sets durian-hello.neo, durian-hello.zip and durian-helloc.zip (MIT, Ethan Aldrich; no BIOS) · Plum's plum-hello.md (MIT, Ethan Aldrich; no third-party code) · Kumquat's hello.pbp as kumquat-hello.pbp (MIT, Ethan Aldrich; built with pspsdk (BSD), newlib and libgcc, notices in test-roms/psp/kumquat-hello.NOTICE.txt)", file: nil),
+        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE) · Fig's hello.exe as fig-hello.exe and its test disc (MIT, Ethan Aldrich; built with PSn00bSDK, whose libpsn00b is MPL-2.0, notices in test-roms/ps1/fig-test-disc.NOTICE.txt) · Coconut's hello.a26 as coconut-hello.a26 (MIT, Ethan Aldrich; no third-party code) · Kiwi's hello.pce as kiwi-hello.pce (MIT, Ethan Aldrich; no third-party code) · Cherry's hello.sms as cherry-hello.sms (MIT, Ethan Aldrich; no third-party code) · Durian's test sets durian-hello.neo, durian-hello.zip and durian-helloc.zip (MIT, Ethan Aldrich; no BIOS) · Plum's plum-hello.md (MIT, Ethan Aldrich; no third-party code) · Kumquat's hello.pbp as kumquat-hello.pbp (MIT, Ethan Aldrich; built with pspsdk (BSD), newlib and libgcc, notices in test-roms/psp/kumquat-hello.NOTICE.txt) · Starfruit's hello.z64 as starfruit-hello.z64 (MIT, Ethan Aldrich; built with libdragon, released under the Unlicense)", file: nil),
     ]
 
     var body: some View {

@@ -66,9 +66,12 @@ final class GameLauncher {
         // PSP states key on the game_id, known from the probe even before the first play. The
         // memory stick is never removed: its saves belong to the PSP (UI-SPEC §20).
         if game.fruit == .kumquat, let id = KumquatLibrary.probe(game)?.gameID, !keys.contains(id) { keys.append(id) }
+        // N64 states key on the game_id (UI-SPEC §21).
+        if game.fruit == .starfruit, let id = StarfruitLibrary.gameID(for: game), !keys.contains(id) { keys.append(id) }
         let states = keys.map { StateStore.folder(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
         store.remove(game, alsoSaves: alsoSaves, statesFolders: states)
         if game.fruit == .kumquat { KumquatLibrary.forget(game) }
+        if game.fruit == .starfruit { StarfruitLibrary.forget(game) }
         index.remove(game)
     }
 }

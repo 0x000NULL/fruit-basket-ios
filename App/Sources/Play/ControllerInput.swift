@@ -64,31 +64,38 @@ struct PadSnapshot: Equatable, Sendable {
 ///
 /// PSP (`psp`, UI-SPEC §20): the left stick is the nub (`axes`), not the d-pad; the shoulders and
 /// the triggers are L/R; the stick clicks do nothing; Select and Start follow the PS1 Home rule.
+///
+/// N64 (`n64`, UI-SPEC §21): the left stick is the stick and the right stick the C buttons
+/// (`axes`, the core reads RX/RY past half deflection); south = A (bit B), west = B (bit Y),
+/// north = C-Left, east = C-Down; the shoulders L/R and both triggers Z (bit L2). Start follows
+/// the Home rule without Select: Menu with Home, else Options.
 enum ControllerMapping {
     static let stickThreshold: Float = 0.5
 
-    static func mask(_ p: PadSnapshot, ps1: Bool = false, psp: Bool = false) -> InputMask {
+    static func mask(_ p: PadSnapshot, ps1: Bool = false, psp: Bool = false, n64: Bool = false) -> InputMask {
         var m: InputMask = []
-        let sticks = ps1 || psp
+        let sticks = ps1 || psp || n64
         let stickX = sticks ? 0 : p.stickX
         let stickY = sticks ? 0 : p.stickY
         if p.dpadX > 0.5 || stickX > stickThreshold { m.insert(.right) }
         if p.dpadX < -0.5 || stickX < -stickThreshold { m.insert(.left) }
         if p.dpadY > 0.5 || stickY > stickThreshold { m.insert(.up) }
         if p.dpadY < -0.5 || stickY < -stickThreshold { m.insert(.down) }
-        if p.east { m.insert(.a) }
+        if p.east { m.insert(n64 ? .cDown : .a) }
         if p.south { m.insert(.b) }
-        if p.north { m.insert(.x) }
+        if p.north { m.insert(n64 ? .cLeft : .x) }
         if p.west { m.insert(.y) }
         if p.leftShoulder { m.insert(.l) }
         if p.rightShoulder { m.insert(.r) }
         if sticks, p.hasHome {
-            if p.options { m.insert(.select) }
+            if p.options, !n64 { m.insert(.select) }
             if p.menu { m.insert(.start) }
         } else if p.options {
             m.insert(.start)
         }
-        if psp {
+        if n64 {
+            if p.leftTrigger || p.rightTrigger { m.insert(.l2) }
+        } else if psp {
             if p.leftTrigger { m.insert(.l) }
             if p.rightTrigger { m.insert(.r) }
         } else if ps1 {
@@ -146,6 +153,9 @@ final class ControllerInput {
     @ObservationIgnored var ps1 = false
     /// PSP: the left stick is the nub (`onAxes`), the triggers are L/R (UI-SPEC §20).
     @ObservationIgnored var psp = false
+    /// N64: the left stick is the stick, the right stick the C buttons (`onAxes`); the triggers
+    /// are Z (UI-SPEC §21).
+    @ObservationIgnored var n64 = false
     @ObservationIgnored var onAxes: (([Int16]) -> Void)?
     /// Report the sticks through `onAxes` without the PS1 mapping (Coconut's paddles: the left
     /// stick stays the d-pad too).
@@ -178,14 +188,14 @@ final class ControllerInput {
         connectedName = pad?.vendorName ?? (pad == nil ? nil : "Controller")
         guard let gamepad = pad?.extendedGamepad else {
             publish([])
-            if ps1 || psp || reportsAxes { publishAxes([0, 0, 0, 0]) }
+            if ps1 || psp || n64 || reportsAxes { publishAxes([0, 0, 0, 0]) }
             return
         }
         // PS1 pauses with Home, so Menu can be Start; ask iOS to hand Home to the app.
-        if ps1 || psp, let home = gamepad.buttonHome { home.preferredSystemGestureState = .disabled }
+        if ps1 || psp || n64, let home = gamepad.buttonHome { home.preferredSystemGestureState = .disabled }
         gamepad.valueChangedHandler = { [weak self] pad, element in
             guard let self else { return }
-            let homePauses = (self.ps1 || self.psp) && pad.buttonHome != nil
+            let homePauses = (self.ps1 || self.psp || self.n64) && pad.buttonHome != nil
             if homePauses, let home = pad.buttonHome, element == home {
                 if home.isPressed { self.onMenu?() }
                 return
@@ -196,8 +206,8 @@ final class ControllerInput {
             }
             self.activity &+= 1
             let snapshot = PadSnapshot(pad)
-            self.publish(ControllerMapping.mask(snapshot, ps1: self.ps1, psp: self.psp))
-            if self.ps1 || self.psp || self.reportsAxes { self.publishAxes(ControllerMapping.axes(snapshot)) }
+            self.publish(ControllerMapping.mask(snapshot, ps1: self.ps1, psp: self.psp, n64: self.n64))
+            if self.ps1 || self.psp || self.n64 || self.reportsAxes { self.publishAxes(ControllerMapping.axes(snapshot)) }
         }
     }
 

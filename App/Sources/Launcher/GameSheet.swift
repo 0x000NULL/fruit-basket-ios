@@ -98,6 +98,10 @@ struct GameSheet: View {
                         }
                         FactRow("Saves", "On the memory stick, Kumquat/ms0, shared by every PSP game.")
                     }
+                    if game.fruit == .starfruit {
+                        // UI-SPEC §21: the pak in the controller, chosen in Settings….
+                        FactRow("Pak", StarfruitLibrary.pak(for: game).title)
+                    }
                     FactRow(label: "Fruit") {
                         Button {
                             openLibrary(game.fruit)
@@ -189,6 +193,7 @@ private struct GameSettingsSheet: View {
     @State private var cheats: String = ""
     @State private var sixButton = false
     @State private var neo = NeoSettings()
+    @State private var pak = N64Pak.controllerPak
 
     var body: some View {
         Form {
@@ -227,6 +232,18 @@ private struct GameSettingsSheet: View {
                     Text("The Avenue Pad 6 adds III–VI. Only for games made for it: others can misread it. Applied the next time the game starts.")
                 }
             }
+            if game.fruit == .starfruit {
+                Section {
+                    Picker("Controller pak", selection: $pak) {
+                        ForEach(N64Pak.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("gameSettings.n64Pak")
+                } header: {
+                    Text("Controller")
+                } footer: {
+                    Text("A Controller Pak keeps saves some games write to it, in a .mpk beside the game. A Rumble Pak shakes the controller, or the phone when no controller is connected. Applied the next time the game starts.")
+                }
+            }
             if game.fruit == .crabapple {
                 Section {
                     TextEditor(text: $cheats)
@@ -246,6 +263,7 @@ private struct GameSettingsSheet: View {
             cheats = UserDefaults.standard.string(forKey: LauncherPrefs.cheatsKey(game)) ?? ""
             sixButton = UserDefaults.standard.bool(forKey: LauncherPrefs.sixButtonKey(game))
             neo = NeoSettings.load(for: game)
+            pak = StarfruitLibrary.pak(for: game)
         }
         .onChange(of: scale) { _, value in
             if value.isEmpty {
@@ -259,6 +277,10 @@ private struct GameSettingsSheet: View {
         }
         .onChange(of: sixButton) { _, value in
             UserDefaults.standard.set(value, forKey: LauncherPrefs.sixButtonKey(game))
+        }
+        .onChange(of: pak) { _, value in
+            guard game.fruit == .starfruit else { return }
+            StarfruitLibrary.setPak(value, for: game)
         }
         .onChange(of: neo) { _, value in
             guard game.fruit == .durian else { return }

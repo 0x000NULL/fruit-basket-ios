@@ -43,7 +43,7 @@ final class KumquatTests: XCTestCase {
         XCTAssertNil(Fruit.forExtension("prx"), "a PRX is a module, not a game")
         XCTAssertEqual(Fruit.kumquat.slotAspect, 480.0 / 272.0, accuracy: 0.0001)
         XCTAssertTrue(Fruit.kumquat.usesFrameQueue)
-        XCTAssertEqual(Fruit.allCases.filter(\.usesFrameQueue), [.kumquat], "every other fruit stays lockstep")
+        XCTAssertEqual(Fruit.allCases.filter(\.usesFrameQueue), [.kumquat, .starfruit], "every other fruit stays lockstep")
     }
 
     // MARK: Import
