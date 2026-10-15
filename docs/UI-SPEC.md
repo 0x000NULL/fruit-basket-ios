@@ -1061,8 +1061,11 @@ queue (§7), as Kumquat does.
   The Game sheet's facts show "Pak · Controller Pak".
 - **Rumble** (Rumble Pak only): while `rumble(0)` reports the motor running, the connected
   controller's haptics run if it has them; otherwise the phone's (a continuous CoreHaptics event
-  on iOS, the vibrator on Android), only while Settings › Play › "Haptics on touch controls" is on. Polled once per
-  presented frame; it stops at Pause and on quit.
+  on iOS, the vibrator on Android), only while Settings › Play › "Haptics on touch controls" is
+  on. `rumble(0)` is read on the emulation thread after each `run_frame` (the core is
+  single-threaded) and carried with that frame through the queue, so the motor follows the frame
+  being presented (with the queue off, the frame just run) and lines up with the picture. It
+  stops at Pause and on quit. (Android's amendment, 2026-10-15.)
 - **The Expansion Pak** is always in (the core's default, 8 MB); there's no setting. A state
   made at the other RDRAM size still loads (rule (b)).
 - **Picture:** variable size (256-640 wide, 1-576 high; `hello.z64` is 320×237) with
