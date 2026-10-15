@@ -31,6 +31,11 @@ final class GameLauncher {
             failure = "\(game.title) needs \(parent).zip in Durian/games."
             return
         }
+        // A retail PSP image that was never decrypted can't run (UI-SPEC §20).
+        if game.fruit == .kumquat, KumquatLibrary.probe(game)?.encrypted == true {
+            failure = "\(game.title) is encrypted. Kumquat plays decrypted games only."
+            return
+        }
         do {
             let session = try GameSession(game: game, store: store, index: index)
             session.start()
@@ -58,8 +63,12 @@ final class GameLauncher {
         // A PS1 disc game keeps one state folder per disc it has played (UI-SPEC §14).
         var keys = [index.record(for: game).sha1].compactMap { $0 }
         if game.fruit == .fig, game.isFolder { keys += FigLibrary.allDiscIDs(game).map { FigLibrary.statesKey($0) } }
+        // PSP states key on the game_id, known from the probe even before the first play. The
+        // memory stick is never removed: its saves belong to the PSP (UI-SPEC §20).
+        if game.fruit == .kumquat, let id = KumquatLibrary.probe(game)?.gameID, !keys.contains(id) { keys.append(id) }
         let states = keys.map { StateStore.folder(documents: store.documents, fruit: game.fruit, romSHA1: $0) }
         store.remove(game, alsoSaves: alsoSaves, statesFolders: states)
+        if game.fruit == .kumquat { KumquatLibrary.forget(game) }
         index.remove(game)
     }
 }

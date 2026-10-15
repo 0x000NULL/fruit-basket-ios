@@ -10,6 +10,8 @@ struct PlayScreen: View {
 
     /// Touch-overlay buttons down.
     @State private var held: InputMask = []
+    /// Kumquat: the touch nub's left X and Y, for drawing its knob.
+    @State private var nub: (x: Int16, y: Int16) = (0, 0)
     /// Game-controller buttons down; the core gets touch ∪ controller.
     @State private var padMask: InputMask = []
     @State private var controller = ControllerInput()
@@ -84,6 +86,7 @@ struct PlayScreen: View {
                         fastForward: session.fastForward,
                         rewinding: rewinding,
                         analogLit: session.analogLit,
+                        stick: nub,
                         // Only Fill lets the picture run under the controls (UI-SPEC 4.2).
                         opacity: controlOpacity * (landscape && session.mode == .fill ? 0.75 : 1),
                         haptics: controlHaptics,
@@ -91,7 +94,12 @@ struct PlayScreen: View {
                             held = mask
                             session.setInput(held.union(padMask))
                         },
-                        onAction: handle
+                        onAction: handle,
+                        onStick: { x, y in
+                            // Kumquat's nub (UI-SPEC §20): LX/LY through set_axes.
+                            nub = (x, y)
+                            session.setAxes([x, y, 0, 0])
+                        }
                     )
                     .frame(width: full.width, height: full.height)
                 } else {
@@ -246,7 +254,7 @@ struct PlayScreen: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             switch session.game.fruit {
-            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum:
+            case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum, .kumquat:
                 Toggle("FF", isOn: Binding(get: { session.fastForward }, set: { session.fastForward = $0 }))
                     .toggleStyle(.button)
                     .typeStyle(TypeScale.buttonS)
@@ -284,7 +292,7 @@ struct PlayScreen: View {
             session.rewinding = began && session.rewindEnabled
         case .turbo(let bit):
             if began { session.turbo.formSymmetricDifference(bit) }
-        case .dpad, .button:
+        case .dpad, .button, .stick:
             break
         }
     }
@@ -295,6 +303,10 @@ struct PlayScreen: View {
         padMask = []
         session.setInput([])
         if session.hasTouchScreen { session.setTouch(nil) }
+        if session.game.fruit == .kumquat {
+            nub = (0, 0)
+            session.setAxes([0, 0, 0, 0])
+        }
     }
 
     private func startController() {
@@ -306,6 +318,10 @@ struct PlayScreen: View {
         controller.onMenu = { showingPause.toggle() }
         if session.game.fruit == .fig {
             controller.ps1 = true
+            controller.onAxes = { session.setAxes($0) }
+        } else if session.game.fruit == .kumquat {
+            // The left stick is the nub; the triggers are L/R (UI-SPEC §20).
+            controller.psp = true
             controller.onAxes = { session.setAxes($0) }
         } else if session.game.fruit == .coconut {
             // The left stick is the joystick and, in paddle mode, the knob (UI-SPEC §15).

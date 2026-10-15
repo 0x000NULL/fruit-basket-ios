@@ -517,6 +517,49 @@ final class ScreenshotTour: XCTestCase {
         shot("95f-plum-library")
     }
 
+    /// Kumquat (PSP): Kumquat's own test program kumquat-hello.pbp on the frame queue, in
+    /// portrait with the PSP's faces, L/R and the nub, Pause (no Aspect row, the stick footer),
+    /// landscape, and the fruit library.
+    func testKumquatTour() throws {
+        launch(seed: true)
+        libraryIsUp()
+
+        tap("library.cover.kumquat-hello", expecting: "game.continue")
+        settle(0.5)
+        shot("96a-kumquat-game-sheet")
+        XCTAssertTrue(waitForHittable(element("game.continue")))
+        settle(1)
+        tap("game.continue", expecting: "play.pause")
+        XCTAssertTrue(element("overlay.stick").waitForExistence(timeout: timeout), "the nub is on the overlay")
+        XCTAssertTrue(element("overlay.x").exists, "Triangle is on the overlay")
+        XCTAssertTrue(element("overlay.l").exists, "L is on the overlay")
+        XCTAssertTrue(element("overlay.select").exists, "Select is on the overlay")
+        settle(2)
+        shot("96b-kumquat-portrait")
+
+        tap("play.pause", expecting: "pause.fastForward")
+        XCTAssertFalse(element("pause.aspect").exists, "square pixels: no Aspect row")
+        settle(0.7)
+        shot("96c-kumquat-pause")
+        tap("pause.resume", expecting: "play.pause")
+        settle(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        shot("96d-kumquat-landscape")
+        tap("overlay.pause", expecting: "pause.quit")
+        settle(0.5)
+        shot("96e-kumquat-pause-landscape")
+        quitToLibrary()
+        XCUIDevice.shared.orientation = .portrait
+        settle(1)
+
+        tap("tab.basket", expecting: "basket.fruit.kumquat")
+        tap("basket.fruit.kumquat", expecting: "fruitLibrary.back")
+        settle(0.5)
+        shot("96f-kumquat-library")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)

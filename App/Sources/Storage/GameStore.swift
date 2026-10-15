@@ -51,6 +51,8 @@ final class GameStore {
         for fruit in Fruit.allCases {
             try? fm.createDirectory(at: gamesFolder(fruit), withIntermediateDirectories: true)
         }
+        // The PSP memory stick, shared by every Kumquat game (UI-SPEC §20).
+        KumquatLibrary.makeStick(documents: self.documents)
         rescan()
     }
 
@@ -130,8 +132,11 @@ final class GameStore {
                         continue
                     }
                     if try importNeoGeoZip(src, into: &result) { continue }
+                    if try importKumquatZip(src, into: &result) { continue }
                     if try importDiscZip(src, into: &result) { continue }
                     if let name = try importZip(src) { result.imported.append(name) } else { result.skipped.append(src.lastPathComponent) }
+                } else if Fruit.forExtension(src.pathExtension) == .kumquat {
+                    importKumquat(src, into: &result)
                 } else if let fruit = Fruit.forExtension(src.pathExtension) {
                     let dest = uniqueDestination(for: src.lastPathComponent, in: gamesFolder(fruit))
                     try fm.copyItem(at: src, to: dest)
@@ -249,6 +254,11 @@ final class GameStore {
         }
         for image in urls where ["iso", "bin"].contains(ext(image)) && !used.contains(image) {
             used.insert(image)
+            // A PSP UMD image is Kumquat's; only the probe can tell (UI-SPEC §20).
+            if ext(image) == "iso", KumquatCore.probe(image) != nil {
+                importKumquat(image, into: &result)
+                continue
+            }
             let folder = newFigFolder(image.deletingPathExtension().lastPathComponent)
             do {
                 try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -290,6 +300,59 @@ final class GameStore {
         let dest = uniqueDestination(for: src.lastPathComponent, in: gamesFolder(.durian))
         try place(src, at: dest)
         result.imported.append(dest.lastPathComponent)
+        return true
+    }
+
+    // MARK: PSP imports (UI-SPEC §20)
+
+    /// One picked PSP file (.iso the probe took, .cso, .chd, .pbp, .elf) into Kumquat/games.
+    /// The probe must take it; an `EBOOT.PBP` is renamed to its title; an encrypted game is kept
+    /// but named in the result.
+    private func importKumquat(_ src: URL, into result: inout ImportResult) {
+        guard let probe = KumquatCore.probe(src) else {
+            let what = src.pathExtension.lowercased() == "chd" ? "not a PSP disc" : "not a PSP game"
+            result.skipped.append("\(src.lastPathComponent): \(what)")
+            return
+        }
+        let name = KumquatLibrary.ebootName(for: src, probe: probe) ?? src.lastPathComponent
+        let dest = uniqueDestination(for: name, in: gamesFolder(.kumquat))
+        do {
+            try place(src, at: dest)
+            result.imported.append(probe.encrypted ? "\(dest.lastPathComponent) (encrypted, can't be played)" : dest.lastPathComponent)
+        } catch {
+            result.skipped.append(src.lastPathComponent)
+        }
+    }
+
+    /// A zip holding one PSP image or executable (and no PS1 cue or .bin): unpacked into
+    /// Kumquat/games if the probe takes it. Returns false for any other zip (a PS1 disc's .iso
+    /// falls through to Fig).
+    private func importKumquatZip(_ src: URL, into result: inout ImportResult) throws -> Bool {
+        let zip = try ZipReader(data: Data(contentsOf: src, options: .mappedIfSafe))
+        let entries = zip.entries.filter { !$0.isDirectory && !$0.name.hasPrefix("__MACOSX/") && !$0.fileName.hasPrefix("._") }
+        let exts = entries.map { ($0.fileName as NSString).pathExtension.lowercased() }
+        guard !exts.contains("cue"), !exts.contains("bin") else { return false }
+        let psp = entries.filter { Fruit.kumquat.romExtensions.contains(($0.fileName as NSString).pathExtension.lowercased()) }
+        guard psp.count == 1, let entry = psp.first else { return false }
+        // Probe it where it'll live; a refused file is removed again.
+        let staged = uniqueDestination(for: ".\(entry.fileName).import", in: gamesFolder(.kumquat))
+        try zip.extract(entry).write(to: staged, options: .atomic)
+        guard let probe = KumquatCore.probe(staged) else {
+            try? fm.removeItem(at: staged)
+            if (entry.fileName as NSString).pathExtension.lowercased() == "iso" { return false }
+            result.skipped.append("\(src.lastPathComponent): not a PSP game")
+            return true
+        }
+        let named = URL(fileURLWithPath: entry.fileName)
+        let name = KumquatLibrary.ebootName(for: named, probe: probe) ?? entry.fileName
+        let dest = uniqueDestination(for: name, in: gamesFolder(.kumquat))
+        do {
+            try fm.moveItem(at: staged, to: dest)
+        } catch {
+            try? fm.removeItem(at: staged)
+            throw error
+        }
+        result.imported.append(probe.encrypted ? "\(dest.lastPathComponent) (encrypted, can't be played)" : dest.lastPathComponent)
         return true
     }
 

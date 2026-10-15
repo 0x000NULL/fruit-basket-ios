@@ -61,13 +61,17 @@ struct PadSnapshot: Equatable, Sendable {
 /// L2/R2 and the stick clicks L3/R3. On a pad with a Home button, Options (Share/View/−) is
 /// Select, Menu is Start and Home is Pause; without one, Options stays Start, Menu stays Pause
 /// and Select is on screen only.
+///
+/// PSP (`psp`, UI-SPEC §20): the left stick is the nub (`axes`), not the d-pad; the shoulders and
+/// the triggers are L/R; the stick clicks do nothing; Select and Start follow the PS1 Home rule.
 enum ControllerMapping {
     static let stickThreshold: Float = 0.5
 
-    static func mask(_ p: PadSnapshot, ps1: Bool = false) -> InputMask {
+    static func mask(_ p: PadSnapshot, ps1: Bool = false, psp: Bool = false) -> InputMask {
         var m: InputMask = []
-        let stickX = ps1 ? 0 : p.stickX
-        let stickY = ps1 ? 0 : p.stickY
+        let sticks = ps1 || psp
+        let stickX = sticks ? 0 : p.stickX
+        let stickY = sticks ? 0 : p.stickY
         if p.dpadX > 0.5 || stickX > stickThreshold { m.insert(.right) }
         if p.dpadX < -0.5 || stickX < -stickThreshold { m.insert(.left) }
         if p.dpadY > 0.5 || stickY > stickThreshold { m.insert(.up) }
@@ -78,13 +82,16 @@ enum ControllerMapping {
         if p.west { m.insert(.y) }
         if p.leftShoulder { m.insert(.l) }
         if p.rightShoulder { m.insert(.r) }
-        if ps1, p.hasHome {
+        if sticks, p.hasHome {
             if p.options { m.insert(.select) }
             if p.menu { m.insert(.start) }
         } else if p.options {
             m.insert(.start)
         }
-        if ps1 {
+        if psp {
+            if p.leftTrigger { m.insert(.l) }
+            if p.rightTrigger { m.insert(.r) }
+        } else if ps1 {
             if p.leftTrigger { m.insert(.l2) }
             if p.rightTrigger { m.insert(.r2) }
             if p.leftStickClick { m.insert(.l3) }
@@ -137,6 +144,8 @@ final class ControllerInput {
     @ObservationIgnored var onMenu: (() -> Void)?
     /// PS1: map for a DualShock and report the sticks through `onAxes`.
     @ObservationIgnored var ps1 = false
+    /// PSP: the left stick is the nub (`onAxes`), the triggers are L/R (UI-SPEC §20).
+    @ObservationIgnored var psp = false
     @ObservationIgnored var onAxes: (([Int16]) -> Void)?
     /// Report the sticks through `onAxes` without the PS1 mapping (Coconut's paddles: the left
     /// stick stays the d-pad too).
@@ -169,14 +178,14 @@ final class ControllerInput {
         connectedName = pad?.vendorName ?? (pad == nil ? nil : "Controller")
         guard let gamepad = pad?.extendedGamepad else {
             publish([])
-            if ps1 || reportsAxes { publishAxes([0, 0, 0, 0]) }
+            if ps1 || psp || reportsAxes { publishAxes([0, 0, 0, 0]) }
             return
         }
         // PS1 pauses with Home, so Menu can be Start; ask iOS to hand Home to the app.
-        if ps1, let home = gamepad.buttonHome { home.preferredSystemGestureState = .disabled }
+        if ps1 || psp, let home = gamepad.buttonHome { home.preferredSystemGestureState = .disabled }
         gamepad.valueChangedHandler = { [weak self] pad, element in
             guard let self else { return }
-            let homePauses = self.ps1 && pad.buttonHome != nil
+            let homePauses = (self.ps1 || self.psp) && pad.buttonHome != nil
             if homePauses, let home = pad.buttonHome, element == home {
                 if home.isPressed { self.onMenu?() }
                 return
@@ -187,8 +196,8 @@ final class ControllerInput {
             }
             self.activity &+= 1
             let snapshot = PadSnapshot(pad)
-            self.publish(ControllerMapping.mask(snapshot, ps1: self.ps1))
-            if self.ps1 || self.reportsAxes { self.publishAxes(ControllerMapping.axes(snapshot)) }
+            self.publish(ControllerMapping.mask(snapshot, ps1: self.ps1, psp: self.psp))
+            if self.ps1 || self.psp || self.reportsAxes { self.publishAxes(ControllerMapping.axes(snapshot)) }
         }
     }
 

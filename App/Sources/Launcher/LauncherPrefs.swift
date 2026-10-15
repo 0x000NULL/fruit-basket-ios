@@ -44,6 +44,7 @@ extension Fruit {
     /// Runs on the frame queue (UI-SPEC §7): a fruit whose frames vary a lot in cost.
     var usesFrameQueue: Bool {
         switch self {
+        case .kumquat: true
         default: false
         }
     }

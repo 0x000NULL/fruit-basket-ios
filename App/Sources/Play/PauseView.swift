@@ -139,7 +139,7 @@ struct PauseView: View {
             .accessibilityIdentifier("pause.load")
 
         switch fruit {
-        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum:
+        case .strawberry, .olive, .mulberry, .fig, .coconut, .kiwi, .cherry, .durian, .plum, .kumquat:
             Button("Fast forward 2×") { session.fastForward.toggle() }
                 .buttonStyle(SecondaryButtonStyle(height: height, fullWidth: true, onShelf: true, isOn: session.fastForward))
                 .accessibilityIdentifier("pause.fastForward")
@@ -315,7 +315,7 @@ struct PauseView: View {
             Spacer()
             // Mulberry's Cartridge row already says "no battery save"; don't repeat it here.
             if session.hasBatterySave || fruit != .mulberry {
-                Text(session.info.width > 0 && session.hasBatterySave ? ".\(fruit.saveExtension) written" : "no battery save")
+                Text(session.saveFooter)
                     .typeStyle(TypeScale.dataS)
                     .foregroundStyle(Ink.shelfMuted)
             }

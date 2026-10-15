@@ -101,6 +101,13 @@ final class GameSession {
     /// there's neither.
     var cartridgeLine: String { Self.cartridgeLine(chip: cartChip, batterySave: hasBatterySave) }
 
+    /// Pause's footer: ".sav written", "no battery save", or Kumquat's "saves on the memory
+    /// stick" (UI-SPEC §20).
+    var saveFooter: String {
+        if game.fruit == .kumquat { return "saves on the memory stick" }
+        return info.width > 0 && hasBatterySave ? ".\(game.fruit.saveExtension) written" : "no battery save"
+    }
+
     static func cartridgeLine(chip: String, batterySave: Bool) -> String {
         let parts = [chip.isEmpty ? nil : chip, batterySave ? "battery save" : nil].compactMap { $0 }
         return parts.isEmpty ? "no battery save" : parts.joined(separator: " · ")
@@ -149,6 +156,8 @@ final class GameSession {
     /// Fig: the DualShock's analog LED, which lights the overlay's Analog key.
     private(set) var analogLit = false
     @ObservationIgnored private var analogTimer: Timer?
+    /// Kumquat: copies settled save folders to `ms0-backup`, on the loop thread (UI-SPEC §20).
+    @ObservationIgnored private var stickBackup: StickBackup?
     @ObservationIgnored private var saveTimer: Timer?
     @ObservationIgnored private var undoneToast: UUID?
     @ObservationIgnored private var clock = PlayClock()
@@ -169,6 +178,13 @@ final class GameSession {
         let core: any FruitCore
         if game.fruit == .durian {
             let booted = try Self.bootDurian(game: game, store: store)
+            core = booted.core
+            resumed = booted.resumed
+            states = booted.states
+            romSHA1 = booted.gameKey
+            discs = nil
+        } else if game.fruit == .kumquat {
+            let booted = try Self.bootKumquat(game: game, store: store)
             core = booted.core
             resumed = booted.resumed
             states = booted.states
@@ -223,6 +239,10 @@ final class GameSession {
         loop.setTurbo(turbo)
         slots = states.allInfo()
         applyRewindRecording()
+        if game.fruit == .kumquat {
+            stickBackup = StickBackup(stick: KumquatLibrary.stick(documents: store.documents),
+                                      backup: KumquatLibrary.stickBackup(documents: store.documents))
+        }
     }
 
     deinit {
@@ -283,6 +303,32 @@ final class GameSession {
         // Before the boot restores the save: Game.saveURL follows it.
         DurianLibrary.setGameID(id, for: game)
         let key = DurianLibrary.statesKey(id)
+        let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: key)
+        let (core, resumed) = try boot(game: game, store: store, states: states) {
+            if let core = first {
+                first = nil
+                return core
+            }
+            return try make()
+        }
+        return (core, resumed, states, key)
+    }
+
+    /// A PSP game (UI-SPEC §20): a UMD image read through its file, or a .pbp/.elf from memory,
+    /// with the shared memory stick set before the first frame. States key on the game_id.
+    static func bootKumquat(game: Game, store: GameStore) throws -> (core: any FruitCore, resumed: Bool, states: StateStore, gameKey: String) {
+        let stick = KumquatLibrary.stick(documents: store.documents)
+        KumquatLibrary.makeStick(documents: store.documents)
+        func make() throws -> KumquatCore {
+            let core = KumquatLibrary.isImage(game.url)
+                ? try KumquatCore(image: game.url)
+                : try KumquatCore(rom: Data(contentsOf: game.url))
+            try core.setMemstick(stick)
+            return core
+        }
+        // The first core tells the game_id, then boots.
+        var first: KumquatCore? = try make()
+        let key = first?.gameID ?? game.title
         let states = StateStore(documents: store.documents, fruit: game.fruit, romSHA1: key)
         let (core, resumed) = try boot(game: game, store: store, states: states) {
             if let core = first {
@@ -481,6 +527,7 @@ final class GameSession {
         loop.perform { core in
             (core as? FigCore)?.setAxes(port: port, axes)
             (core as? CoconutCore)?.setAxes(port: port, axes)
+            (core as? KumquatCore)?.setAxes(port: port, axes)
         }
     }
 
@@ -519,6 +566,11 @@ final class GameSession {
         analogTimer = nil
         savedToast = nil // keeps the new state; drops the Undo copy
         clock.pause()
+        if let stickBackup {
+            loop.perform { core in
+                if let kumquat = core as? KumquatCore { stickBackup.settle(writes: kumquat.memstickWrites) }
+            }
+        }
         suspend()
         loop.stop()
         audio.stop()
@@ -622,11 +674,19 @@ final class GameSession {
     }
 
     /// Reads SRAM on the loop thread and writes the `.sav` from there (exact bytes, atomic).
+    /// Kumquat has no `.sav`: its memory-stick backup ticks instead (UI-SPEC §20).
     private func flushSave(onlyIfDirty: Bool) {
         let game = game
         let store = store
         let log = log
         let known = hasBatterySave
+        if let stickBackup {
+            loop.perform { core in
+                guard let kumquat = core as? KumquatCore else { return }
+                stickBackup.tick(writes: kumquat.memstickWrites)
+            }
+            return
+        }
         loop.perform { [weak self] core in
             // Read first: for Cherry, a dirty cart RAM is what makes the save worth keeping.
             let dirty = core.sramDirty

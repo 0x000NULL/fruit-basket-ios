@@ -91,6 +91,13 @@ struct GameSheet: View {
                         let machine = NeoSettings.load(for: game)
                         FactRow("Machine", "\(machine.system.title) · \(machine.region.title)\(machine.freePlay ? " · free play" : "")")
                     }
+                    if game.fruit == .kumquat {
+                        // UI-SPEC §20: listed, but a retail image that was never decrypted can't run.
+                        if KumquatLibrary.probe(game)?.encrypted == true {
+                            FactRow("Status", "Encrypted. Kumquat plays decrypted games only.")
+                        }
+                        FactRow("Saves", "On the memory stick, Kumquat/ms0, shared by every PSP game.")
+                    }
                     FactRow(label: "Fruit") {
                         Button {
                             openLibrary(game.fruit)

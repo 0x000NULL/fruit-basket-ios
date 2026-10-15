@@ -11,15 +11,19 @@ struct TouchOverlay: View {
     let rewinding: Bool
     /// Fig: the pad is in analog mode, so the Analog key stays lit.
     var analogLit = false
+    /// Kumquat: where the nub is (left X, left Y, -32767...32767), for drawing its knob.
+    var stick: (x: Int16, y: Int16) = (0, 0)
     var opacity: Double = 1
     var haptics = true
     let onInput: (InputMask) -> Void
     let onAction: (OverlayControl, _ began: Bool) -> Void
+    /// Kumquat: the nub moved (left X, left Y; the centre when let go).
+    var onStick: ((Int16, Int16) -> Void)?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(layout.items) { item in
-                OverlayControlView(item: item, active: isActive(item))
+                OverlayControlView(item: item, active: isActive(item), stick: stick)
                     .frame(width: item.frame.width, height: item.frame.height)
                     .position(x: item.frame.midX, y: item.frame.midY)
             }
@@ -29,7 +33,7 @@ struct TouchOverlay: View {
         // The drawing is decoration; the capture view below exposes the controls.
         .accessibilityHidden(true)
         .overlay {
-            TouchCaptureView(layout: layout, haptics: haptics, onInput: onInput, onAction: onAction)
+            TouchCaptureView(layout: layout, haptics: haptics, onInput: onInput, onAction: onAction, onStick: onStick)
         }
     }
 
@@ -41,6 +45,7 @@ struct TouchOverlay: View {
         case .fastForward: fastForward
         case .rewind: rewinding
         case .pause: false
+        case .stick: stick.x != 0 || stick.y != 0
         }
     }
 }
@@ -50,6 +55,7 @@ struct TouchOverlay: View {
 private struct OverlayControlView: View {
     let item: OverlayItem
     let active: Bool
+    var stick: (x: Int16, y: Int16) = (0, 0)
 
     var body: some View {
         let fill = active ? Ink.shelfInk.opacity(0.45) : Ink.shelfInk.opacity(0.10)
@@ -70,6 +76,18 @@ private struct OverlayControlView: View {
         case .cross:
             CrossShape().fill(fill)
                 .overlay(CrossShape().stroke(Ink.shelfInk, lineWidth: Border.strong))
+        case .stick:
+            // The base, and a knob (40% of it) that follows the finger to the rim.
+            let knob = item.frame.width * 0.4
+            let travel = (item.frame.width - knob) / 2
+            Circle().fill(Ink.shelfInk.opacity(0.10))
+                .overlay(Circle().strokeBorder(Ink.shelfInk, lineWidth: Border.strong))
+                .overlay(
+                    Circle().fill(fill)
+                        .overlay(Circle().strokeBorder(Ink.shelfInk, lineWidth: Border.strong))
+                        .frame(width: knob, height: knob)
+                        .offset(x: CGFloat(stick.x) / 32767 * travel, y: CGFloat(stick.y) / 32767 * travel)
+                )
         }
     }
 
@@ -114,6 +132,7 @@ private struct TouchCaptureView: UIViewRepresentable {
     let haptics: Bool
     let onInput: (InputMask) -> Void
     let onAction: (OverlayControl, Bool) -> Void
+    let onStick: ((Int16, Int16) -> Void)?
 
     func makeUIView(context: Context) -> TouchCaptureUIView {
         let view = TouchCaptureUIView()
@@ -127,6 +146,7 @@ private struct TouchCaptureView: UIViewRepresentable {
         view.hapticsEnabled = haptics
         view.onInput = onInput
         view.onAction = onAction
+        view.onStick = onStick
     }
 }
 
@@ -140,14 +160,18 @@ final class TouchCaptureUIView: UIView {
     var hapticsEnabled = true
     var onInput: ((InputMask) -> Void)?
     var onAction: ((OverlayControl, Bool) -> Void)?
+    /// The nub's left X and Y on every change; (0, 0) when the finger lifts.
+    var onStick: ((Int16, Int16) -> Void)?
 
     private struct Tracked {
         var startedOnDpad: Bool
+        var startedOnStick = false
         var action: OverlayControl?
     }
 
     private var tracked: [ObjectIdentifier: Tracked] = [:]
     private var lastMask: InputMask = []
+    private var lastStick: (x: Int16, y: Int16) = (0, 0)
     private let haptics = UIImpactFeedbackGenerator(style: .light)
 
     /// One accessibility element per control, with stable identifiers ("overlay.pause",
@@ -175,7 +199,7 @@ final class TouchCaptureUIView: UIView {
         guard let layout else { return }
         for touch in touches {
             let control = layout.control(at: touch.location(in: self))
-            var entry = Tracked(startedOnDpad: control == .dpad, action: nil)
+            var entry = Tracked(startedOnDpad: control == .dpad, startedOnStick: control == .stick, action: nil)
             switch control {
             case .pause?, .fastForward?, .rewind?, .turbo?:
                 entry.action = control
@@ -216,7 +240,13 @@ final class TouchCaptureUIView: UIView {
         guard let layout else { return }
         let live = (event?.allTouches ?? []).subtracting(ending).compactMap { touch -> OverlayTouch? in
             guard let entry = tracked[ObjectIdentifier(touch)], entry.action == nil else { return nil }
-            return OverlayTouch(point: touch.location(in: self), startedOnDpad: entry.startedOnDpad)
+            return OverlayTouch(point: touch.location(in: self), startedOnDpad: entry.startedOnDpad,
+                                startedOnStick: entry.startedOnStick)
+        }
+        let stick = layout.stickAxes(for: live) ?? (0, 0)
+        if stick != lastStick {
+            lastStick = stick
+            onStick?(stick.x, stick.y)
         }
         let mask = layout.mask(for: live)
         if mask != lastMask {

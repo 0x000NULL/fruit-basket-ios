@@ -30,6 +30,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
     /// Genesis / Mega Drive (CORE-ABI v1.3, `fb_plum_*`): 256 or 320 wide, every frame 4:3, a
     /// six-face pad when the cart's header lists one.
     case plum
+    /// PlayStation Portable (CORE-ABI v1.6, `fb_kumquat_*`): UMD images read through FbFile
+    /// callbacks, a fixed 480x272, the memory stick a folder, on the frame queue.
+    case kumquat
 
     var id: String { rawValue }
 
@@ -46,6 +49,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .cherry: "Cherry"
         case .durian: "Durian"
         case .plum: "Plum"
+        case .kumquat: "Kumquat"
         }
     }
 
@@ -64,6 +68,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .cherry: "SMS"
         case .durian: "Neo Geo"
         case .plum: "Genesis"
+        case .kumquat: "PSP"
         }
     }
 
@@ -92,6 +97,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .cherry: 17
         case .durian: 21
         case .plum: 11
+        case .kumquat: 14
         }
     }
 
@@ -114,6 +120,9 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .durian: ["neo"]
         // Not .bin: a lone .bin is a PS1 disc image (UI-SPEC §14).
         case .plum: ["md", "gen", "smd"]
+        // UMD images and homebrew. An .iso is Kumquat's only when the probe takes it (a
+        // PSP_GAME); a PS1 .iso stays Fig's (the importer routes it, UI-SPEC §20). Not .prx.
+        case .kumquat: ["iso", "cso", "chd", "pbp", "elf"]
         }
     }
 
@@ -142,6 +151,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         case .cherry: String(cString: fbcore_cherry_version())
         case .durian: String(cString: fbcore_durian_version())
         case .plum: String(cString: fbcore_plum_version())
+        case .kumquat: String(cString: fbcore_kumquat_version())
         }
     }
 
@@ -169,6 +179,8 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         // A .neo in memory; Library games boot through their files (GameSession.bootDurian).
         case .durian: try DurianCore(rom: rom)
         case .plum: try PlumCore(rom: rom)
+        // A .pbp or .elf in memory; UMD images boot through KumquatCore(image:) (GameSession).
+        case .kumquat: try KumquatCore(rom: rom)
         }
     }
 }
@@ -196,7 +208,7 @@ struct CoreInfo: Equatable, Sendable {
 
 /// CORE-ABI's input mask: GBA hardware bit order, one layout for every core. NES ignores L/R;
 /// X and Y (v1.1, bits 10/11) are SNES, DS and PS1 only and the v1.0 cores ignore them; bits
-/// 12-16 (v1.3) are PS1 only. The 2600 reads L, R and X on port 0 as console switches.
+/// 12-16 (v1.3) are PS1 only. PSP uses 0-11, the faces by position. The 2600 reads L, R and X on port 0 as console switches.
 struct InputMask: OptionSet, Hashable, Sendable {
     let rawValue: UInt32
 

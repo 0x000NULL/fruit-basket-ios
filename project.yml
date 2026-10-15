@@ -54,7 +54,7 @@ targets:
              "${SRCROOT}/test-roms/gb/dmg-acid2.gb" "${SRCROOT}/test-roms/gb/cgb-acid2.gbc" \
              "${SRCROOT}/test-roms/snes/hdma-2100-glitch-2ch-0a.sfc" \
              "${SRCROOT}/test-roms/nds/pear-hello.nds" "${SRCROOT}/test-roms/ps1/fig-hello.exe" \
-             "${SRCROOT}/test-roms/a26/coconut-hello.a26" "${SRCROOT}/test-roms/pce/kiwi-hello.pce" "${SRCROOT}/test-roms/sms/cherry-hello.sms" "${SRCROOT}/test-roms/neo/durian-hello.zip" "${SRCROOT}/test-roms/md/plum-hello.md" "$dest/"
+             "${SRCROOT}/test-roms/a26/coconut-hello.a26" "${SRCROOT}/test-roms/pce/kiwi-hello.pce" "${SRCROOT}/test-roms/sms/cherry-hello.sms" "${SRCROOT}/test-roms/neo/durian-hello.zip" "${SRCROOT}/test-roms/md/plum-hello.md" "${SRCROOT}/test-roms/psp/kumquat-hello.pbp" "$dest/"
           rm -rf "$dest/fig-test-disc"
           cp -R "${SRCROOT}/test-roms/ps1/fig-test-disc" "$dest/"
     info:
@@ -121,6 +121,10 @@ targets:
       - path: test-roms/neo/durian-helloc.zip
         buildPhase: resources
       - path: test-roms/md/plum-hello.md
+        buildPhase: resources
+      - path: test-roms/psp/kumquat-hello.pbp
+        buildPhase: resources
+      - path: test-roms/psp/kumquat-stick.pbp
         buildPhase: resources
       # A folder reference: the bundle gets fig-test-disc/ with the cue and both bins.
       - path: test-roms/ps1/fig-test-disc

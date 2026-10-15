@@ -40,6 +40,11 @@ final class CoreTests: XCTestCase {
     // Plum: plum's own golden (docs/ffi-v1.3.md), MD_HELLO_HASH in golden.rs.
     static let mdHelloFrames = 60
     static let mdHelloHash: UInt64 = 0x01aa_248b_2266_abdd
+    // Kumquat: kumquat's frozen golden (docs/ffi-v1.6.md), PSP_HELLO_HASH and PSP_HELLO_GAME_ID
+    // in golden.rs.
+    static let pspHelloFrames = 60
+    static let pspHelloHash: UInt64 = 0x4ffb_41d1_7f97_02b5
+    static let pspHelloGameID = "psp-06494e2a2f2d5d8a"
 
     private func rom(_ name: String, _ ext: String) throws -> Data {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext), "\(name).\(ext) not bundled")
@@ -87,6 +92,37 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fb_plum_abi_version(), 1)
         XCTAssertEqual(fb_plum_abi_minor(), 3, "Plum is a CORE-ABI v1.3 core")
         XCTAssertTrue(Fruit.plum.coreVersion.contains("+"), Fruit.plum.coreVersion)
+        XCTAssertEqual(fb_kumquat_abi_version(), 1)
+        XCTAssertEqual(fb_kumquat_abi_minor(), 6, "Kumquat is a CORE-ABI v1.6 core")
+        XCTAssertTrue(Fruit.kumquat.coreVersion.contains("+"), Fruit.kumquat.coreVersion)
+    }
+
+    /// Kumquat: 480x272 at 59.94 Hz, square pixels, one port, no save (the stick holds them);
+    /// the game_id is the executable's hash (its PARAM.SFO has pspsdk's default DISC_ID).
+    func testPSPHelloFramebufferHash() throws {
+        let core = try KumquatCore(rom: rom("kumquat-hello", "pbp"))
+        XCTAssertEqual(core.info.width, 480)
+        XCTAssertEqual(core.info.height, 272)
+        XCTAssertEqual(core.info.fpsNum, 2997)
+        XCTAssertEqual(core.info.fpsDen, 50)
+        XCTAssertEqual(core.info.ports, 1)
+        XCTAssertFalse(core.display.variableSize)
+        XCTAssertFalse(core.display.aspect43)
+        XCTAssertEqual(core.display.tvParNum, core.display.tvParDen)
+        XCTAssertEqual(core.sramSize, 0)
+        XCTAssertEqual(core.gameID, Self.pspHelloGameID)
+        XCTAssertEqual(core.title, "Kumquat hello")
+        try run(core, frames: Self.pspHelloFrames)
+        assertOpaque(core)
+        XCTAssertEqual(hash(core), Self.pspHelloHash, String(format: "got %016llx", hash(core)))
+    }
+
+    /// Kumquat: the core-less probe, through the FbFile read callback, agrees with the core.
+    func testPSPProbeReadsTheFileWithoutBooting() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "kumquat-hello", withExtension: "pbp"))
+        XCTAssertEqual(KumquatCore.probe(url), KumquatCore.Probe(gameID: Self.pspHelloGameID, title: "Kumquat hello", encrypted: false))
+        let gba = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "hello", withExtension: "gba"))
+        XCTAssertNil(KumquatCore.probe(gba), "not a PSP game")
     }
 
     /// Plum: 320x224 filling 4:3, a variable size, two ports, no save on hello.
@@ -326,7 +362,8 @@ final class CoreTests: XCTestCase {
                      try KiwiCore(rom: rom("kiwi-hello", "pce")),
                      try CherryCore(rom: rom("cherry-hello", "sms")),
                      try DurianCore(rom: rom("durian-hello", "neo")),
-                     try PlumCore(rom: rom("plum-hello", "md"))] {
+                     try PlumCore(rom: rom("plum-hello", "md")),
+                     try KumquatCore(rom: rom("kumquat-hello", "pbp"))] {
             let warmUp = 10
             let frames = 120
             let buffer = UnsafeMutablePointer<Int16>.allocate(capacity: 1024 * 2)
@@ -356,7 +393,8 @@ final class CoreTests: XCTestCase {
                      try KiwiCore(rom: rom("kiwi-hello", "pce")),
                      try CherryCore(rom: rom("cherry-hello", "sms")),
                      try DurianCore(rom: rom("durian-hello", "neo")),
-                     try PlumCore(rom: rom("plum-hello", "md"))] {
+                     try PlumCore(rom: rom("plum-hello", "md")),
+                     try KumquatCore(rom: rom("kumquat-hello", "pbp"))] {
             try run(core, frames: 60)
             let state = try core.saveState()
             XCTAssertFalse(state.isEmpty)
@@ -432,6 +470,8 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try DurianCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         // No "SEGA" at $100.
         XCTAssertThrowsError(try PlumCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
+        // Neither a PBP nor an ELF.
+        XCTAssertThrowsError(try KumquatCore(rom: garbage)) { XCTAssertEqual($0 as? CoreError, .rom) }
         XCTAssertThrowsError(try GBACore(rom: Data())) { XCTAssertNotNil($0 as? CoreError) }
     }
 

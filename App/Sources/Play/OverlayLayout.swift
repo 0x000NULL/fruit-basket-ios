@@ -12,6 +12,8 @@ enum OverlayControl: Hashable, Sendable {
     case fastForward
     /// NES rewind, active while held.
     case rewind
+    /// PSP: the nub, a virtual analog stick (`OverlayLayout.stickAxes`, UI-SPEC §20).
+    case stick
 }
 
 extension OverlayControl {
@@ -24,6 +26,7 @@ extension OverlayControl {
         case .pause: "pause"
         case .fastForward: "fastForward"
         case .rewind: "rewind"
+        case .stick: "stick"
         }
     }
 
@@ -35,6 +38,7 @@ extension OverlayControl {
         case .pause: "Pause"
         case .fastForward: "Fast forward"
         case .rewind: "Rewind"
+        case .stick: "Analog stick"
         }
     }
 }
@@ -71,6 +75,8 @@ enum OverlayShape: Sendable {
     case shoulderLeft
     case shoulderRight
     case cross
+    /// A round stick base; its knob follows the finger.
+    case stick
 }
 
 struct OverlayItem: Identifiable, Sendable {
@@ -84,10 +90,12 @@ struct OverlayItem: Identifiable, Sendable {
 }
 
 /// One finger on the overlay. A touch that starts on the d-pad stays bound to it while it slides
-/// (UI-SPEC 4.1: slide between directions without lifting), even past the d-pad's edge.
+/// (UI-SPEC 4.1: slide between directions without lifting), even past the d-pad's edge; one that
+/// starts on the PSP nub stays bound to the nub the same way (UI-SPEC §20).
 struct OverlayTouch: Sendable {
     var point: CGPoint
     var startedOnDpad: Bool
+    var startedOnStick = false
 }
 
 /// Touch-control positions for a fruit and orientation (UI-SPEC 4.1/4.2), in full-screen points,
@@ -106,6 +114,11 @@ struct OverlayLayout: Sendable {
     static let dpadDeadZone: CGFloat = 0.18
 
     var dpad: OverlayItem? { items.first { $0.control == .dpad } }
+    /// The PSP nub, if this layout has one.
+    var stick: OverlayItem? { items.first { $0.control == .stick } }
+
+    /// Fraction of the nub's radius with no deflection (UI-SPEC §20: 10%).
+    static let stickDeadZone: CGFloat = 0.10
 
     /// Landscape: the widest region centred on the screen that no control covers, inside
     /// `safeRect` (UI-SPEC 4.2: in Integer mode the controls never cover the picture). The half
@@ -147,6 +160,8 @@ struct OverlayLayout: Sendable {
         case (.durian, true): return durianLandscape(size, safe, aes: neoAES)
         case (.plum, false): return plumPortrait(size, safe, sixButton: sixButton)
         case (.plum, true): return plumLandscape(size, safe, sixButton: sixButton)
+        case (.kumquat, false): return pspPortrait(size, safe)
+        case (.kumquat, true): return pspLandscape(size, safe)
         }
     }
 
@@ -155,7 +170,7 @@ struct OverlayLayout: Sendable {
     /// The input bits for all current touches (d-pad and buttons; toggles and actions excluded).
     func mask(for touches: [OverlayTouch]) -> InputMask {
         var mask: InputMask = []
-        for touch in touches {
+        for touch in touches where !touch.startedOnStick {
             if touch.startedOnDpad, let dpad {
                 mask.formUnion(Self.directions(from: dpad.frame, to: touch.point))
             } else if case .button(let bit)? = control(at: touch.point) {
@@ -165,11 +180,33 @@ struct OverlayLayout: Sendable {
         return mask
     }
 
+    /// The nub's position for the touch bound to it (the first one), as `set_axes`' left X and Y;
+    /// nil when no finger is on it (the app then sends the centre).
+    func stickAxes(for touches: [OverlayTouch]) -> (x: Int16, y: Int16)? {
+        guard let stick, let touch = touches.first(where: \.startedOnStick) else { return nil }
+        return Self.stickAxes(from: stick.frame, to: touch.point)
+    }
+
+    /// A virtual stick: the finger's offset from the centre, clamped to the circle, as
+    /// -32767...32767 per axis (Y positive down, as the screen's); the inner 10% is (0, 0).
+    static func stickAxes(from frame: CGRect, to point: CGPoint) -> (x: Int16, y: Int16) {
+        let radius = max(frame.width / 2, 1)
+        var dx = (point.x - frame.midX) / radius
+        var dy = (point.y - frame.midY) / radius
+        let r = (dx * dx + dy * dy).squareRoot()
+        guard r > stickDeadZone else { return (0, 0) }
+        if r > 1 {
+            dx /= r
+            dy /= r
+        }
+        return (Int16((dx * 32767).rounded()), Int16((dy * 32767).rounded()))
+    }
+
     /// The control under a point: buttons and toggles by their slop-grown frames (nearest centre
-    /// wins on overlap), the d-pad by its frame.
+    /// wins on overlap), the d-pad and the nub by their frames.
     func control(at point: CGPoint) -> OverlayControl? {
         let hits = items.filter { item in
-            let grow = item.control == .dpad ? Self.buttonSlop / 2 : Self.buttonSlop
+            let grow = item.control == .dpad || item.control == .stick ? Self.buttonSlop / 2 : Self.buttonSlop
             return item.frame.insetBy(dx: -grow, dy: -grow).contains(point)
         }
         return hits.min { distance($0.frame.center, point) < distance($1.frame.center, point) }?.control
@@ -655,6 +692,54 @@ struct OverlayLayout: Sendable {
         if sixButton {
             items.append(OverlayItem(control: .button(.select), frame: CGRect(x: l + 44 + 8, y: bottomRow, width: 64, height: 36), shape: .rect, label: "Mode"))
         }
+        return OverlayLayout(items: items, reservedBottom: 0)
+    }
+
+    /// Kumquat (PSP) portrait (UI-SPEC §20): L and R at the top corners, the d-pad (140) at left
+    /// 20 with the nub (104) centred under it, the four faces (56 pt) in a 168 diamond at right 16
+    /// level with the d-pad (Triangle north = bit X, Circle east = A, Cross south = B, Square west
+    /// = Y), and Select and Start centred along the bottom.
+    private static func pspPortrait(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let sb = s.height - safe.bottom
+        let l = safe.leading + 16
+        let r = s.width - safe.trailing - 16
+        let dpad = CGRect(x: safe.leading + 20, y: sb - 380, width: 140, height: 140)
+        let ssY = sb - 52
+        var items: [OverlayItem] = [
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: sb - 440, width: 112, height: 44), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 112, y: sb - 440, width: 112, height: 44), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .stick, frame: CGRect(x: dpad.midX - 52, y: sb - 224, width: 104, height: 104), shape: .stick, label: ""),
+        ]
+        items += diamond(CGRect(x: r - 168, y: sb - 380, width: 168, height: 168), button: 56, labels: psLabels)
+        items += [
+            OverlayItem(control: .button(.select), frame: CGRect(x: s.width / 2 - 12 - 72, y: ssY, width: 72, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: s.width / 2 + 12, y: ssY, width: 72, height: 36), shape: .rect, label: "Start"),
+        ]
+        return OverlayLayout(items: items, reservedBottom: 440 + 8)
+    }
+
+    /// Kumquat (PSP) landscape: Pause + FF top left, L and R below the top edge, the d-pad (120)
+    /// with the nub (88) under it, the diamond (120, 40 pt faces), Select + Start bottom right.
+    /// Everything is at most 120 pt in from the symmetric inset, so the 3x picture (480 pt wide)
+    /// fits between the controls on an iPhone 15.
+    private static func pspLandscape(_ s: CGSize, _ safe: Safe) -> OverlayLayout {
+        let i = SymmetricInsets.horizontal(leading: safe.leading, trailing: safe.trailing, minimum: 12)
+        let l = i
+        let r = s.width - i
+        let bottomRow = s.height - max(safe.bottom, 8) - 36 - 6
+        let dpad = CGRect(x: l, y: 104, width: 120, height: 120)
+        var items: [OverlayItem] = [
+            OverlayItem(control: .pause, frame: CGRect(x: l, y: 14, width: 44, height: 36), shape: .rect, label: "Pause"),
+            OverlayItem(control: .fastForward, frame: CGRect(x: l + 44 + 8, y: 14, width: 44, height: 36), shape: .rect, label: "FF"),
+            OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 58, width: 120, height: 40), shape: .shoulderLeft, label: "L"),
+            OverlayItem(control: .button(.r), frame: CGRect(x: r - 120, y: 58, width: 120, height: 40), shape: .shoulderRight, label: "R"),
+            OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
+            OverlayItem(control: .stick, frame: CGRect(x: dpad.midX - 44, y: dpad.maxY + 12, width: 88, height: 88), shape: .stick, label: ""),
+            OverlayItem(control: .button(.select), frame: CGRect(x: r - 56 - 8 - 56, y: bottomRow, width: 56, height: 36), shape: .rect, label: "Select"),
+            OverlayItem(control: .button(.start), frame: CGRect(x: r - 56, y: bottomRow, width: 56, height: 36), shape: .rect, label: "Start"),
+        ]
+        items += diamond(CGRect(x: r - 120, y: 104, width: 120, height: 120), button: 40, labels: psLabels)
         return OverlayLayout(items: items, reservedBottom: 0)
     }
 
