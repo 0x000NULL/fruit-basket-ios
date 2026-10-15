@@ -157,6 +157,7 @@ private struct SavesSheet: View {
                                   savedAt: info.map { PauseView.slotTime($0.savedAt) },
                                   width: rowWidth > 0 ? ((rowWidth - Spacing.s10) / 2).rounded(.down) : nil)
                         .onTapGesture { if info != nil { load(slot) } }
+                        .accessibilityIdentifier("saves.slot.\(slot)")
                         .contextMenu {
                             if info != nil {
                                 Button("Load state \(slot)") { load(slot) }

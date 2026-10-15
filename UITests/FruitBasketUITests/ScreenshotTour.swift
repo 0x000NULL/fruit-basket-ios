@@ -59,8 +59,7 @@ final class ScreenshotTour: XCTestCase {
         shot("12c-xxxl-pause")
         // Quit sits below the fold at this size; it must still be reachable by scrolling.
         let quit = element("pause.quit")
-        if !quit.isHittable { app.swipeUp() }
-        XCTAssertTrue(quit.isHittable, "Pause scrolls to Quit at XXXL")
+        revealInPause(quit, "Pause scrolls to Quit at XXXL")
         shot("12d-xxxl-pause-scrolled")
     }
 
@@ -214,8 +213,7 @@ final class ScreenshotTour: XCTestCase {
         shot("40e-pear-landscape-top-large")
         tap("overlay.pause", expecting: "pause.screens")
         let sideBySide = app.buttons["Side by side"].firstMatch
-        for _ in 0..<3 where !sideBySide.isHittable { app.swipeUp() }
-        XCTAssertTrue(waitForHittable(sideBySide), "Screens › Side by side")
+        revealInPause(sideBySide, "Screens › Side by side")
         sideBySide.tap()
         settle(0.5)
         shot("40f-pear-pause-landscape")
@@ -381,8 +379,7 @@ final class ScreenshotTour: XCTestCase {
         shot("70e-kiwi-landscape")
         tap("overlay.pause", expecting: "pause.quit")
         let square = app.buttons["Square"].firstMatch
-        for _ in 0..<3 where !square.isHittable { app.swipeUp() }
-        XCTAssertTrue(waitForHittable(square), "Aspect › Square")
+        revealInPause(square, "Aspect › Square")
         square.tap()
         settle(0.5)
         shot("70f-kiwi-pause-landscape")
@@ -665,6 +662,18 @@ final class ScreenshotTour: XCTestCase {
         quitToLibrary()
         shot("06d-library-with-continue")
 
+        // Game sheet › Saves: the same tiles as Pause, two across, slot 1 holding the state
+        // saved above. Loading it from here plays the game.
+        tap("library.cover.hello", expecting: "game.saves")
+        settle(0.5)
+        tap("game.saves", expecting: "saves.slot.1")
+        settle(0.7)
+        shot("06e-saves-sheet")
+        assertSlotsReadable(minWidth: 85, prefix: "saves.slot")
+        element("saves.slot.1").tap()
+        tap("play.pause", expecting: "pause.quit")
+        quitToLibrary()
+
         // Crabapple playing
         tap("library.cover.AccuracyCoin", expecting: "game.continue")
         tap("game.continue", expecting: "play.rewind")
@@ -743,7 +752,10 @@ final class ScreenshotTour: XCTestCase {
     /// Expects the tab bar, not a cover: in landscape the Library's cover grid starts below the
     /// fold, and its lazy cells don't exist until scrolled into view. Never retried, since Quit
     /// dismisses Play.
+    /// Every Pause that quits checks Quit can be reached (in landscape the panel scrolls once
+    /// the state slots take their full size).
     private func quitToLibrary() {
+        revealInPause(element("pause.quit"), "Pause reaches Quit")
         tap("pause.quit", expecting: "tab.library", retry: false)
         XCUIDevice.shared.orientation = .portrait
         // Wait for the rotation itself (it lags under load), not just a fixed second.
@@ -835,6 +847,17 @@ final class ScreenshotTour: XCTestCase {
         XCTFail("\(what): expected label \"\(label)\", shown \(shown) after 20 s", file: file, line: line)
     }
 
+    /// Scrolls Pause until `target` is hittable. Swipes go to the Pause scroll view itself: in
+    /// landscape the panel is on the right, and app.swipeUp() lands on the game.
+    private func revealInPause(_ target: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let scroll = element("pause.scroll")
+        for _ in 0..<4 where !target.isHittable {
+            if scroll.exists { scroll.swipeUp() } else { app.swipeUp() }
+            settle(0.3)
+        }
+        XCTAssertTrue(waitForHittable(target), what, file: file, line: line)
+    }
+
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -842,9 +865,9 @@ final class ScreenshotTour: XCTestCase {
     /// The Pause state slots share the panel's width. In the 0.9.0 tour they had collapsed to
     /// "E…" boxes (a LazyVGrid at its 10 pt column minimum) and only the shots showed it.
     /// Portrait has four across (~85 pt on a 402 pt phone), landscape two (~96 pt).
-    private func assertSlotsReadable(minWidth: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertSlotsReadable(minWidth: CGFloat, prefix: String = "pause.slot", file: StaticString = #filePath, line: UInt = #line) {
         for slot in 1...4 {
-            let tile = element("pause.slot.\(slot)")
+            let tile = element("\(prefix).\(slot)")
             XCTAssertTrue(tile.waitForExistence(timeout: timeout), "slot \(slot) is in Pause", file: file, line: line)
             XCTAssertGreaterThanOrEqual(tile.frame.width, minWidth, "slot \(slot) is \(tile.frame.width) pt wide", file: file, line: line)
         }

@@ -50,6 +50,7 @@ struct PauseView: View {
         ScrollView {
             portraitContent
         }
+        .accessibilityIdentifier("pause.scroll")
         .scrollBounceBehavior(.basedOnSize)
     }
 
@@ -100,6 +101,7 @@ struct PauseView: View {
                 }
             }
         }
+        .accessibilityIdentifier("pause.scroll") // the tour swipes here: app.swipeUp() lands on the game
         .scrollBounceBehavior(.basedOnSize)
         // UI-SPEC 4.4: padding 16 44 16 20, the trailing side clearing the cutout.
         .padding(.top, Spacing.s16)
