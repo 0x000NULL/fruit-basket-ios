@@ -1543,6 +1543,191 @@ FbStatus fb_kumquat_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_kumquat_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- Starfruit (Nintendo 64), from starfruit-ffi ---- */
+
+uint32_t fb_starfruit_abi_version(void);
+
+/**
+ * v1.1+: 5 (v1.5).
+ */
+uint32_t fb_starfruit_abi_minor(void);
+
+/**
+ * The core's version as a NUL-terminated string.
+ */
+const char *fb_starfruit_version(void);
+
+/**
+ * Create a core from a cartridge image in memory (.z64, .v64 or .n64; the byte order from the
+ * first word), booted by the HLE boot (no PIF ROM), with the Expansion Pak. `bios` is ignored.
+ * Anything that is not a cartridge image is `FB_ERR_ROM`.
+ */
+FbCore *fb_starfruit_create(const uint8_t *rom,
+                            size_t rom_len,
+                            const uint8_t *_bios,
+                            size_t _bios_len,
+                            FbStatus *out);
+
+void fb_starfruit_destroy(FbCore *core);
+
+/**
+ * 320 x 240 (PAL 288), NTSC 2863636/47775 fps (PAL 1418758/28375, MPAL 48628316/812175), 48 kHz,
+ * four ports.
+ */
+FbInfo fb_starfruit_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base 320 x 240 (PAL 288), max 640 x 576, pixel aspect 1/1, variable size and
+ * always 4:3 (`FB_DISPLAY_ASPECT_4_3`).
+ */
+FbDisplay fb_starfruit_display(const FbCore *core);
+
+/**
+ * v1.1. The frame `fb_starfruit_framebuffer` holds now; a NULL or poisoned core writes 0 x 0.
+ * NULL pointers are skipped.
+ */
+void fb_starfruit_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power cycle with the same cartridge. The save chip, the paks and the host inputs stay.
+ */
+FbStatus fb_starfruit_reset(FbCore *core);
+
+/**
+ * Runs to the next VI field.
+ */
+FbStatus fb_starfruit_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, `frame_size` pixels, row stride width * 4. The pointer is the same for
+ * the core's lifetime (a 640 x 576 buffer).
+ */
+const uint8_t *fb_starfruit_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_starfruit_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Ports 0-3, by position: B (south) = A, Y (west) = B, L2 (bit 12) = Z, Start, the D-pad, L, R;
+ * v1.5: bits 17-20 C-Up, C-Down, C-Left, C-Right (OR'd with RX/RY). Other bits are ignored. A host input: kept across reset and state load.
+ */
+void fb_starfruit_set_input(FbCore *core,
+                            uint32_t port,
+                            uint32_t mask);
+
+/**
+ * v1.3. Plugs a controller into `port` (any kind but `FB_PAD_NONE`) or pulls it out. Defaults:
+ * port 0 in, 1-3 out. A host input.
+ */
+void fb_starfruit_set_pad(FbCore *core, uint32_t port, uint32_t kind);
+
+/**
+ * v1.3. `count` axes for a port: left X, left Y (the stick), right X, right Y (the C buttons past
+ * half deflection); -32768..32767, 0 = centre, Y positive down. Values past `count` are left as
+ * they were. A host input.
+ */
+void fb_starfruit_set_axes(FbCore *core, uint32_t port, const int16_t *axes, uint32_t count);
+
+/**
+ * v1.3. True while a controller is plugged into `port`: the N64's stick is always analog.
+ */
+bool fb_starfruit_pad_analog(const FbCore *core, uint32_t port);
+
+/**
+ * v1.3. The Rumble Pak's motor after the last frame: [255 while it runs, else 0; 0]. The N64's
+ * motor is on or off. Zero unless `port` holds a Rumble Pak.
+ */
+void fb_starfruit_rumble(const FbCore *core, uint32_t port, uint8_t *out);
+
+/**
+ * v1.3. 32768 for controller `slot` (0-3): v1.5 (b), its Controller Pak plugged in or not. 0 for
+ * another slot.
+ */
+size_t fb_starfruit_card_size(const FbCore *core, uint32_t slot);
+
+/**
+ * v1.3. Copies controller `slot`'s Controller Pak (up to `cap` bytes; plugged in or not) and
+ * clears its dirty flag.
+ */
+size_t fb_starfruit_card_read(const FbCore *core, uint32_t slot, uint8_t *out, size_t cap);
+
+/**
+ * v1.3. Replaces controller `slot`'s Controller Pak contents with exactly 32768 bytes
+ * (`FB_ERR_SAVE` otherwise), plugged in or not (v1.5 (b)). When it is plugged in after the first
+ * frame, the game sees it as a newly inserted pak.
+ */
+FbStatus fb_starfruit_card_write(FbCore *core, uint32_t slot, const uint8_t *data, size_t len);
+
+/**
+ * v1.3. True if the game wrote the Controller Pak in `slot` since the app last read it.
+ */
+bool fb_starfruit_card_dirty(const FbCore *core, uint32_t slot);
+
+/**
+ * v1.3. Puts a Controller Pak into controller `slot` (the game sees a new pak, holding what
+ * `card_write` or the game left in it) or takes it out: v1.5 (a), `false` over a Rumble Pak does
+ * nothing. A host input: kept across reset and state load.
+ */
+void fb_starfruit_card_insert(FbCore *core, uint32_t slot, bool inserted);
+
+/**
+ * The cartridge's save chip: 512 or 2048 (EEPROM), 32768 (SRAM), 131072 (FlashRAM); 0 for none,
+ * and for a cartridge Starfruit does not know until the game uses its chip.
+ */
+size_t fb_starfruit_sram_size(const FbCore *core);
+
+size_t fb_starfruit_sram_read(const FbCore *core, uint8_t *out, size_t cap);
+
+/**
+ * Restores the save chip, after create and before the first frame. A cartridge in Starfruit's
+ * table takes exactly its chip's size (`FB_ERR_SAVE` otherwise); one it does not know takes 512,
+ * 2048, 32768 or 131072 bytes and is fixed at that chip (any other size is `FB_ERR_ARG`).
+ */
+FbStatus fb_starfruit_sram_write(FbCore *core, const uint8_t *data, size_t len);
+
+bool fb_starfruit_sram_dirty(const FbCore *core);
+
+/**
+ * Starfruit's own versioned state (magic `STFR`, version, the cartridge's identity and RDRAM
+ * size, the machine): no save chip and no Controller Paks. Free it with
+ * `fb_starfruit_buffer_free`.
+ */
+FbStatus fb_starfruit_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_starfruit_state_save`. A state from another game or another version, or garbage, is
+ * `FB_ERR_STATE` and changes nothing; one of the other RDRAM size runs at its own size until the
+ * next reset (v1.5). The save chip and the paks stay; the
+ * host inputs are re-applied.
+ */
+FbStatus fb_starfruit_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+/**
+ * v1.5. The pak in controller `port`: 0 none, 1 Controller Pak, 2 Rumble Pak (one at a time). A
+ * change reads to the game as a pak swap. A host input; default none. A port above 3 or another
+ * kind does nothing.
+ */
+void fb_starfruit_set_pak(FbCore *core, uint32_t port, uint32_t kind);
+
+/**
+ * v1.5. The Expansion Pak (8 MiB RDRAM; default on), a power-on setting: before the first
+ * `run_frame` it applies at once, after that at the next reset. It survives `reset` and
+ * `state_load`; a loaded state runs at its own RDRAM size until the next reset.
+ */
+FbStatus fb_starfruit_set_expansion(FbCore *core, bool on);
+
+/**
+ * v1.5. What the apps key saves and states on: the desktop's save stem (docs/ffi-v1.5.md part 2
+ * item 4, `Header::game_id`), ASCII [a-z0-9-], at most 32 bytes. snprintf style: returns the full
+ * length whatever `cap`, writes at most `cap - 1` bytes and a NUL when `cap > 0`; 0 for a NULL or
+ * poisoned core.
+ */
+size_t fb_starfruit_game_id(const FbCore *core, char *out, size_t cap);
+
+void fb_starfruit_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -1610,6 +1795,11 @@ const char *fbcore_plum_version(void);
  * The linked kumquat-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_kumquat_version(void);
+
+/**
+ * The linked starfruit-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_starfruit_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

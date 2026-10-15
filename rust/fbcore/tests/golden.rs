@@ -4,7 +4,7 @@
 
 use fbcore::{
     cherry_ffi, coconut_ffi, durian_ffi, fig_ffi, gba_ffi, kiwi_ffi, kumquat_ffi, nes_ffi,
-    olive_ffi, pear_ffi, plum_ffi, snes_ffi,
+    olive_ffi, pear_ffi, plum_ffi, snes_ffi, starfruit_ffi,
 };
 use std::ptr::null;
 
@@ -1597,4 +1597,221 @@ fn psp_stick_save_lands_in_the_folder() {
     }
     assert!(dir.join("PSP/SAVEDATA/KQST00001SLOT0/PARAM.SFO").is_file());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Starfruit (Nintendo 64, CORE-ABI v1.5): starfruit's own MIT hello.z64 (tests/roms/bin at
+// v1.0.0, the release asset starfruit-hello.z64), built with libdragon. After 60 frames with no
+// input and the default Expansion Pak it is the frozen golden (docs/ffi-v1.5.md). Its header has a
+// blank game code and zero CRCs, so its game_id is the FNV-1a 64 of the whole big-endian image
+// (rule (c)): the same number as the file hash below.
+pub const N64_HELLO_FRAMES: usize = 60;
+pub const N64_HELLO_HASH: u64 = 0xd48b_2152_7211_f159;
+pub const N64_HELLO_GAME_ID: &str = "n64-2db94bd5470db650";
+/// FNV-1a 64 of the vendored file's bytes (sha256 in test-roms/README.md).
+const N64_HELLO_FILE_HASH: u64 = 0x2db9_4bd5_470d_b650;
+
+fn n64_hello() -> Vec<u8> {
+    let rom = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../test-roms/n64/starfruit-hello.z64"
+    ))
+    .unwrap();
+    assert_eq!(fnv1a64(&rom), N64_HELLO_FILE_HASH, "starfruit-hello.z64 changed");
+    rom
+}
+
+/// The image in the other two byte orders: `.v64` swaps each 16-bit pair, `.n64` reverses each
+/// 32-bit word (CORE-ABI v1.5: the core reads the order from the first word).
+fn n64_reordered(z64: &[u8], ext: &str) -> Vec<u8> {
+    match ext {
+        "v64" => z64.chunks(2).flat_map(|c| [c[1], c[0]]).collect(),
+        "n64" => z64.chunks(4).flat_map(|c| [c[3], c[2], c[1], c[0]]).collect(),
+        _ => z64.to_vec(),
+    }
+}
+
+fn n64_create(rom: &[u8]) -> *mut starfruit_ffi::FbCore {
+    unsafe {
+        let mut st = starfruit_ffi::FbStatus::ErrPanic;
+        let core = starfruit_ffi::fb_starfruit_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        core
+    }
+}
+
+fn n64_game_id(core: *const starfruit_ffi::FbCore) -> String {
+    unsafe {
+        let n = starfruit_ffi::fb_starfruit_game_id(core, std::ptr::null_mut(), 0);
+        let mut buf = vec![0u8; n + 1];
+        starfruit_ffi::fb_starfruit_game_id(core, buf.as_mut_ptr().cast(), buf.len());
+        buf.truncate(n);
+        String::from_utf8(buf).unwrap()
+    }
+}
+
+fn n64_frame_hash(core: *mut starfruit_ffi::FbCore, frames: usize) -> (u64, u32, u32) {
+    unsafe {
+        for _ in 0..frames {
+            assert_eq!(
+                starfruit_ffi::fb_starfruit_run_frame(core),
+                starfruit_ffi::FbStatus::Ok
+            );
+        }
+        let (mut w, mut h) = (0u32, 0u32);
+        starfruit_ffi::fb_starfruit_frame_size(core, &mut w, &mut h);
+        let px = std::slice::from_raw_parts(
+            starfruit_ffi::fb_starfruit_framebuffer(core),
+            (w * h * 4) as usize,
+        );
+        (fnv1a64(px), w, h)
+    }
+}
+
+#[test]
+fn n64_hello_framebuffer_hash() {
+    let rom = n64_hello();
+    let core = n64_create(&rom);
+    unsafe {
+        let info = starfruit_ffi::fb_starfruit_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (320, 240, 2_863_636, 47_775, 48_000, 4)
+        );
+        let d = starfruit_ffi::fb_starfruit_display(core);
+        assert_eq!(
+            (
+                d.base_width,
+                d.base_height,
+                d.max_width,
+                d.max_height,
+                d.tv_par_num,
+                d.tv_par_den,
+                d.flags
+            ),
+            (
+                320,
+                240,
+                640,
+                576,
+                1,
+                1,
+                starfruit_ffi::FbDisplayFlags::DisplayVariableSize as u32
+                    | starfruit_ffi::FB_DISPLAY_ASPECT_4_3
+            )
+        );
+        assert!(starfruit_ffi::fb_starfruit_pad_analog(core, 0), "port 0 is plugged in");
+        assert!(!starfruit_ffi::fb_starfruit_pad_analog(core, 1), "ports 1-3 start unplugged");
+    }
+    assert_eq!(n64_game_id(core), N64_HELLO_GAME_ID);
+    let (hash, w, h) = n64_frame_hash(core, N64_HELLO_FRAMES);
+    unsafe { starfruit_ffi::fb_starfruit_destroy(core) };
+    eprintln!("starfruit-hello.z64 after {N64_HELLO_FRAMES} frames: {hash:#018x} ({w}x{h})");
+    assert_eq!((w, h), (320, 237));
+    assert_eq!(hash, N64_HELLO_HASH, "got {hash:#018x}");
+}
+
+/// The app keys saves and states on the game_id and names the files by it, so a `.v64` or `.n64`
+/// of the same cartridge must give the same id (and play the same frames).
+#[test]
+fn n64_byte_orders_share_the_game_id_and_the_golden() {
+    let rom = n64_hello();
+    for ext in ["v64", "n64"] {
+        let core = n64_create(&n64_reordered(&rom, ext));
+        assert_eq!(n64_game_id(core), N64_HELLO_GAME_ID, "{ext}");
+        let (hash, _, _) = n64_frame_hash(core, N64_HELLO_FRAMES);
+        unsafe { starfruit_ffi::fb_starfruit_destroy(core) };
+        assert_eq!(hash, N64_HELLO_HASH, "{ext}: got {hash:#018x}");
+    }
+}
+
+/// CORE-ABI tests 3 and 4 for Starfruit, which the Swift CoreTests also run: 48000 audio frames
+/// per emulated second, and save, run, hash; load, run, the same hash.
+#[test]
+fn n64_audio_rate_and_state_round_trip() {
+    let rom = n64_hello();
+    let core = n64_create(&rom);
+    unsafe {
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(
+                starfruit_ffi::fb_starfruit_run_frame(core),
+                starfruit_ffi::FbStatus::Ok
+            );
+            loop {
+                let n = starfruit_ffi::fb_starfruit_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 47_775.0 / 2_863_636.0;
+        eprintln!("starfruit audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            starfruit_ffi::fb_starfruit_state_save(core, &mut out, &mut len),
+            starfruit_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        starfruit_ffi::fb_starfruit_buffer_free(out, len);
+        eprintln!("starfruit state: {len} bytes");
+        let first = n64_frame_hash(core, 60);
+        assert_eq!(
+            starfruit_ffi::fb_starfruit_state_load(core, state.as_ptr(), state.len()),
+            starfruit_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            n64_frame_hash(core, 60),
+            first,
+            "a loaded state replays the same frames"
+        );
+        starfruit_ffi::fb_starfruit_destroy(core);
+    }
+}
+
+/// The Controller Pak as the app uses it (CORE-ABI v1.5 `card_*`, slot = port): 32 KiB addressed
+/// whether or not a pak is plugged in, so the `.mpk` is restored right after create and read
+/// back unchanged; the pak choice through set_pak keeps it. hello never touches a save chip.
+#[test]
+fn n64_controller_pak_round_trip() {
+    let rom = n64_hello();
+    let core = n64_create(&rom);
+    unsafe {
+        assert_eq!(starfruit_ffi::fb_starfruit_card_size(core, 0), 32768);
+        let mpk: Vec<u8> = (0..32768u32).map(|i| (i * 7 + 3) as u8).collect();
+        assert_eq!(
+            starfruit_ffi::fb_starfruit_card_write(core, 0, mpk.as_ptr(), mpk.len()),
+            starfruit_ffi::FbStatus::Ok
+        );
+        starfruit_ffi::fb_starfruit_set_pak(core, 0, 1);
+        let _ = n64_frame_hash(core, 10);
+        // A Rumble Pak in its place and back: the Controller Pak's bytes survive (rule (a)).
+        starfruit_ffi::fb_starfruit_set_pak(core, 0, 2);
+        starfruit_ffi::fb_starfruit_set_pak(core, 0, 1);
+        let mut back = vec![0u8; 32768];
+        assert_eq!(
+            starfruit_ffi::fb_starfruit_card_read(core, 0, back.as_mut_ptr(), back.len()),
+            32768
+        );
+        assert_eq!(back, mpk);
+        let mut motor = [9u8; 2];
+        starfruit_ffi::fb_starfruit_rumble(core, 0, motor.as_mut_ptr());
+        assert_eq!(motor, [0, 0], "no motor without a Rumble Pak running");
+        assert_eq!(starfruit_ffi::fb_starfruit_sram_size(core), 0, "hello keeps no save");
+        starfruit_ffi::fb_starfruit_destroy(core);
+    }
 }

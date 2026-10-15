@@ -37,3 +37,5 @@ durian-ffi = { git = "https://github.com/0x000NULL/durian", rev = "3f748f2b474ac
 plum-ffi = { git = "https://github.com/0x000NULL/plum", rev = "c3cdba1ec429d60fc45f7500de51800d154367d9" }
 # Kumquat (PlayStation Portable), CORE-ABI v1.6 (prefix fb_kumquat_; UMD images through FbFile, the memory stick, game_id, probe), v1.0.0.
 kumquat-ffi = { git = "https://github.com/0x000NULL/kumquat", rev = "37d56d2920194dfff4637d9b4e28f63179e1b1f7" }
+# Starfruit (Nintendo 64), CORE-ABI v1.5 (prefix fb_starfruit_; the 4:3 flag, pads, axes, rumble, the Controller Pak, set_pak, set_expansion, game_id), v1.0.0.
+starfruit-ffi = { git = "https://github.com/0x000NULL/starfruit", rev = "8ab3a1bd0eb6de08150919759aa7982769c08e08" }

@@ -27,3 +27,6 @@ test-roms/md/*.md binary
 *.iso binary
 *.cso binary
 *.chd binary
+*.z64 binary
+*.n64 binary
+*.v64 binary
