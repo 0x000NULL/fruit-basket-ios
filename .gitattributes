@@ -22,3 +22,8 @@ test-roms/ps1/*.NOTICE.txt -text
 test-roms/md/*.md binary
 *.gen binary
 *.smd binary
+*.pbp binary
+*.elf binary
+*.iso binary
+*.cso binary
+*.chd binary

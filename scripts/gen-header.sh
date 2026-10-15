@@ -23,6 +23,7 @@
 #   cherry-ffi         fb_cherry_* (v1.0 + v1.1 types only)
 #   durian-ffi         fb_durian_* and FbDurianCab (v1.4; FbFile comes from fig-ffi)
 #   plum-ffi           fb_plum_* (v1.0 + v1.1 types and the 4:3 flag)
+#   kumquat-ffi        fb_kumquat_* (v1.6; FbFile comes from fig-ffi)
 #   fbcore             fbcore_*
 # Shared types are excluded from every other fragment; fbcore const-asserts that all crates agree.
 # The crate sources are found through `cargo metadata` (git checkouts of the pinned revs).
@@ -134,6 +135,7 @@ done
 [[ -z "$(crate_dir cherry-ffi)" ]] || add_section cherry-ffi "$cfg/cherry.toml" "Cherry (Master System / Game Gear), from cherry-ffi" "$work/cherry.h"
 [[ -z "$(crate_dir durian-ffi)" ]] || add_section durian-ffi "$cfg/durian.toml" "Durian (Neo Geo), from durian-ffi" "$work/durian.h"
 [[ -z "$(crate_dir plum-ffi)" ]] || add_section plum-ffi "$cfg/plum.toml" "Plum (Genesis / Mega Drive), from plum-ffi" "$work/plum.h"
+[[ -z "$(crate_dir kumquat-ffi)" ]] || add_section kumquat-ffi "$cfg/kumquat.toml" "Kumquat (PlayStation Portable), from kumquat-ffi" "$work/kumquat.h"
 add_section fbcore "$cfg/fbcore.toml" "build info, from fbcore" "$work/fbcore.h"
 
 {

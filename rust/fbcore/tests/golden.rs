@@ -3,8 +3,8 @@
 //! mismatch between the two points at the platform, not the core.
 
 use fbcore::{
-    cherry_ffi, coconut_ffi, durian_ffi, fig_ffi, gba_ffi, kiwi_ffi, nes_ffi, olive_ffi, pear_ffi,
-    plum_ffi, snes_ffi,
+    cherry_ffi, coconut_ffi, durian_ffi, fig_ffi, gba_ffi, kiwi_ffi, kumquat_ffi, nes_ffi,
+    olive_ffi, pear_ffi, plum_ffi, snes_ffi,
 };
 use std::ptr::null;
 
@@ -1343,4 +1343,258 @@ fn md_audio_rate_and_state_round_trip() {
         );
         plum_ffi::fb_plum_destroy(core);
     }
+}
+
+// Kumquat (PSP, CORE-ABI v1.6): kumquat's own MIT test programs (tests/roms/bin at v1.0.0).
+// hello.pbp after 60 frames is the frozen golden (docs/ffi-v1.6.md), with its game_id: its
+// PARAM.SFO carries pspsdk's default DISC_ID, so the id is the executable's hash. stick.pbp makes
+// a save through sceUtilitySavedata on the memory stick.
+pub const PSP_HELLO_FRAMES: usize = 60;
+pub const PSP_HELLO_HASH: u64 = 0x4ffb_41d1_7f97_02b5;
+pub const PSP_HELLO_GAME_ID: &str = "psp-06494e2a2f2d5d8a";
+
+fn psp_file(name: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/../../test-roms/psp/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+fn psp_create(rom: &[u8]) -> *mut kumquat_ffi::FbCore {
+    unsafe {
+        let mut st = kumquat_ffi::FbStatus::ErrPanic;
+        let core = kumquat_ffi::fb_kumquat_create(rom.as_ptr(), rom.len(), null(), 0, &mut st);
+        assert!(!core.is_null(), "{st:?}");
+        core
+    }
+}
+
+/// An snprintf-style string call, read whole.
+fn psp_string(call: impl Fn(*mut std::ffi::c_char, usize) -> usize) -> String {
+    let n = call(std::ptr::null_mut(), 0);
+    let mut buf = vec![0u8; n + 1];
+    assert_eq!(call(buf.as_mut_ptr().cast(), buf.len()), n);
+    String::from_utf8(buf[..n].to_vec()).unwrap()
+}
+
+#[test]
+fn psp_hello_framebuffer_hash() {
+    let core = psp_create(&psp_file("kumquat-hello.pbp"));
+    unsafe {
+        assert_eq!(kumquat_ffi::fb_kumquat_abi_minor(), 6);
+        let info = kumquat_ffi::fb_kumquat_info(core);
+        assert_eq!(
+            (
+                info.width,
+                info.height,
+                info.fps_num,
+                info.fps_den,
+                info.sample_rate,
+                info.ports
+            ),
+            (480, 272, 2997, 50, 48000, 1)
+        );
+        let d = kumquat_ffi::fb_kumquat_display(core);
+        assert_eq!((d.tv_par_num, d.tv_par_den, d.flags), (1, 1, 0));
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_sram_size(core),
+            0,
+            "saves live on the stick"
+        );
+        for _ in 0..PSP_HELLO_FRAMES {
+            assert_eq!(
+                kumquat_ffi::fb_kumquat_run_frame(core),
+                kumquat_ffi::FbStatus::Ok
+            );
+        }
+        let px =
+            std::slice::from_raw_parts(kumquat_ffi::fb_kumquat_framebuffer(core), 480 * 272 * 4);
+        let hash = fnv1a64(px);
+        let id = psp_string(|p, n| kumquat_ffi::fb_kumquat_game_id(core, p, n));
+        let title = psp_string(|p, n| kumquat_ffi::fb_kumquat_title(core, p, n));
+        kumquat_ffi::fb_kumquat_destroy(core);
+        eprintln!(
+            "kumquat-hello.pbp after {PSP_HELLO_FRAMES} frames: {hash:#018x}, {id}, {title:?}"
+        );
+        assert_eq!(hash, PSP_HELLO_HASH, "got {hash:#018x}");
+        assert_eq!(id, PSP_HELLO_GAME_ID);
+        assert_eq!(title, "Kumquat hello");
+    }
+}
+
+struct PspMem(Vec<u8>);
+
+unsafe extern "C" fn psp_mem_read(
+    ctx: *mut std::ffi::c_void,
+    offset: u64,
+    buf: *mut u8,
+    len: usize,
+) -> i64 {
+    let file = unsafe { &*(ctx as *const PspMem) };
+    let start = (offset as usize).min(file.0.len());
+    let n = len.min(file.0.len() - start);
+    unsafe { std::ptr::copy_nonoverlapping(file.0.as_ptr().add(start), buf, n) };
+    n as i64
+}
+
+/// What the app's Library does: the core-less probe on the file, through the read callback.
+#[test]
+fn psp_probe_matches_the_running_game() {
+    let mem = PspMem(psp_file("kumquat-hello.pbp"));
+    let name = std::ffi::CString::new("kumquat-hello.pbp").unwrap();
+    let file = kumquat_ffi::FbFile {
+        name: name.as_ptr(),
+        size: mem.0.len() as u64,
+        ctx: &mem as *const PspMem as *mut std::ffi::c_void,
+        read: Some(psp_mem_read),
+    };
+    unsafe {
+        let mut encrypted = true;
+        let mut id = [0u8; 33];
+        let mut title = [0u8; 128];
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_probe(
+                &file,
+                id.as_mut_ptr().cast(),
+                id.len(),
+                title.as_mut_ptr().cast(),
+                title.len(),
+                &mut encrypted
+            ),
+            kumquat_ffi::FbStatus::Ok
+        );
+        let id = std::ffi::CStr::from_bytes_until_nul(&id)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let title = std::ffi::CStr::from_bytes_until_nul(&title)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert_eq!(
+            (id, title, encrypted),
+            (PSP_HELLO_GAME_ID, "Kumquat hello", false)
+        );
+
+        // Garbage is refused, without a crash.
+        let junk = PspMem(vec![0u8; 4096]);
+        let file = kumquat_ffi::FbFile {
+            ctx: &junk as *const PspMem as *mut std::ffi::c_void,
+            size: 4096,
+            ..file
+        };
+        let st = kumquat_ffi::fb_kumquat_probe(
+            &file,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+        );
+        assert_eq!(st, kumquat_ffi::FbStatus::ErrRom);
+    }
+}
+
+/// CORE-ABI tests 3 and 4 for Kumquat, which the Swift CoreTests also run: 48 kHz audio paced by
+/// emulated time, and save, run, hash; load, run, the same hash.
+#[test]
+fn psp_audio_rate_and_state_round_trip() {
+    let core = psp_create(&psp_file("kumquat-hello.pbp"));
+    unsafe {
+        let mut buf = vec![0i16; 1024 * 2];
+        let (warm_up, frames) = (10, 120);
+        let mut total = 0usize;
+        for i in 0..warm_up + frames {
+            assert_eq!(
+                kumquat_ffi::fb_kumquat_run_frame(core),
+                kumquat_ffi::FbStatus::Ok
+            );
+            loop {
+                let n = kumquat_ffi::fb_kumquat_audio_read(core, buf.as_mut_ptr(), 1024);
+                if i >= warm_up {
+                    total += n;
+                }
+                if n < 1024 {
+                    break;
+                }
+            }
+        }
+        let expected = 48_000.0 * frames as f64 * 50.0 / 2997.0;
+        eprintln!("kumquat audio: {total} frames, expected {expected:.0}");
+        assert!((total as f64 - expected).abs() <= expected * 0.02);
+
+        let hash_after = |core: *mut kumquat_ffi::FbCore| {
+            for _ in 0..60 {
+                assert_eq!(
+                    kumquat_ffi::fb_kumquat_run_frame(core),
+                    kumquat_ffi::FbStatus::Ok
+                );
+            }
+            fnv1a64(std::slice::from_raw_parts(
+                kumquat_ffi::fb_kumquat_framebuffer(core),
+                480 * 272 * 4,
+            ))
+        };
+        let mut out: *mut u8 = std::ptr::null_mut();
+        let mut len = 0usize;
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_state_save(core, &mut out, &mut len),
+            kumquat_ffi::FbStatus::Ok
+        );
+        let state = std::slice::from_raw_parts(out, len).to_vec();
+        kumquat_ffi::fb_kumquat_buffer_free(out, len);
+        let first = hash_after(core);
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_state_load(core, state.as_ptr(), state.len()),
+            kumquat_ffi::FbStatus::Ok
+        );
+        assert_eq!(
+            hash_after(core),
+            first,
+            "a loaded state replays the same frames"
+        );
+        // Garbage is refused and changes nothing.
+        let junk = [0u8; 64];
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_state_load(core, junk.as_ptr(), junk.len()),
+            kumquat_ffi::FbStatus::ErrState
+        );
+        kumquat_ffi::fb_kumquat_destroy(core);
+    }
+}
+
+/// The memory stick as the app sets it: a folder before the first frame, and stick.pbp's save
+/// lands in it, counted by memstick_writes. A folder that doesn't exist is refused.
+#[test]
+fn psp_stick_save_lands_in_the_folder() {
+    let dir = std::env::temp_dir().join(format!("fbcore-psp-stick-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let core = psp_create(&psp_file("kumquat-stick.pbp"));
+    unsafe {
+        let missing = std::ffi::CString::new(dir.join("missing").to_str().unwrap()).unwrap();
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_set_memstick(core, missing.as_ptr()),
+            kumquat_ffi::FbStatus::ErrArg
+        );
+        let path = std::ffi::CString::new(dir.to_str().unwrap()).unwrap();
+        assert_eq!(
+            kumquat_ffi::fb_kumquat_set_memstick(core, path.as_ptr()),
+            kumquat_ffi::FbStatus::Ok
+        );
+        assert_eq!(kumquat_ffi::fb_kumquat_memstick_writes(core), 0);
+        for _ in 0..120 {
+            assert_eq!(
+                kumquat_ffi::fb_kumquat_run_frame(core),
+                kumquat_ffi::FbStatus::Ok
+            );
+        }
+        let writes = kumquat_ffi::fb_kumquat_memstick_writes(core);
+        kumquat_ffi::fb_kumquat_destroy(core);
+        eprintln!("kumquat-stick.pbp: {writes} stick writes");
+        assert_eq!(writes, 8);
+    }
+    assert!(dir.join("PSP/SAVEDATA/KQST00001SLOT0/PARAM.SFO").is_file());
+    let _ = std::fs::remove_dir_all(&dir);
 }

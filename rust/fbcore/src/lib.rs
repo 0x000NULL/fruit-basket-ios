@@ -1,9 +1,9 @@
 //! fbcore: the one Rust staticlib the iOS app links.
 //!
 //! It depends on `gba-ffi`, `nes-ffi` (CORE-ABI v1.0), `olive-ffi`, `snes-ffi` (v1.1),
-//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `plum-ffi` (v1.3) and `durian-ffi` (v1.4) as rlibs and re-exports them. Their
+//! `pear-ffi` (v1.2), `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `plum-ffi` (v1.3), `durian-ffi` (v1.4) and `kumquat-ffi` (v1.6) as rlibs and re-exports them. Their
 //! `#[unsafe(no_mangle)] extern "C"` functions (`fb_gba_*`, `fb_nes_*`, `fb_gb_*`, `fb_snes_*`,
-//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*`, `fb_plum_*`) are kept in `libfbcore.a` because the crates are linked here.
+//! `fb_pear_*`, `fb_fig_*`, `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*`, `fb_plum_*`, `fb_kumquat_*`) are kept in `libfbcore.a` because the crates are linked here.
 //! `scripts/gen-header.sh` writes `include/fbcore.h` with one cbindgen run per crate.
 //!
 //! fbcore adds only a few `fbcore_*` functions that describe the build.
@@ -16,6 +16,7 @@ pub use durian_ffi;
 pub use fig_ffi;
 pub use gba_ffi;
 pub use kiwi_ffi;
+pub use kumquat_ffi;
 pub use nes_ffi;
 pub use olive_ffi;
 pub use pear_ffi;
@@ -135,8 +136,8 @@ macro_rules! assert_fbfile {
     };
 }
 
-assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi, plum_ffi);
-assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi, plum_ffi);
+assert_v1_types!(gba_ffi, nes_ffi, olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi, plum_ffi, kumquat_ffi);
+assert_v1_1_types!(olive_ffi, snes_ffi, pear_ffi, fig_ffi, coconut_ffi, kiwi_ffi, cherry_ffi, durian_ffi, plum_ffi, kumquat_ffi);
 assert_v1_2_types!(pear_ffi);
 assert_v1_3_types!(fig_ffi);
 // Coconut is v1.3 with only the 4:3 flag of its shared types (no discs, so no FbFile; no pad kinds).
@@ -147,6 +148,8 @@ const _: () = assert!(durian_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
 const _: () = assert!(std::mem::size_of::<durian_ffi::FbDurianCab>() == 6 * 4);
 // Plum is v1.3 with only the 4:3 flag of its shared types.
 const _: () = assert!(plum_ffi::FB_DISPLAY_ASPECT_4_3 == 1 << 1);
+// Kumquat (v1.6) shares v1.3's FbFile (UMD images); no pad kinds, and it sets no display flag.
+assert_fbfile!(kumquat_ffi);
 
 /// fbcore's own ABI version. Bumped together with CORE-ABI.
 #[unsafe(no_mangle)]
@@ -221,6 +224,12 @@ pub extern "C" fn fbcore_plum_version() -> *const c_char {
     versions::PLUM_FFI.as_ptr().cast()
 }
 
+/// The linked kumquat-ffi version, in the same format as `fbcore_gba_version`.
+#[unsafe(no_mangle)]
+pub extern "C" fn fbcore_kumquat_version() -> *const c_char {
+    versions::KUMQUAT_FFI.as_ptr().cast()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -241,6 +250,7 @@ mod tests {
             fbcore_cherry_version(),
             fbcore_durian_version(),
             fbcore_plum_version(),
+            fbcore_kumquat_version(),
         ] {
             let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
             // All are pinned by git rev, so all carry "+<short sha>".
@@ -294,6 +304,12 @@ mod tests {
     fn plum_is_v1_3() {
         assert_eq!(plum_ffi::fb_plum_abi_version(), 1);
         assert_eq!(plum_ffi::fb_plum_abi_minor(), 3);
+    }
+
+    #[test]
+    fn kumquat_is_v1_6() {
+        assert_eq!(kumquat_ffi::fb_kumquat_abi_version(), 1);
+        assert_eq!(kumquat_ffi::fb_kumquat_abi_minor(), 6);
     }
 
     #[test]
@@ -373,6 +389,18 @@ mod tests {
             let m = plum_ffi::fb_plum_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
             assert!(m.is_null());
             assert_eq!(st, plum_ffi::FbStatus::ErrRom);
+
+            // The same 4096 zero bytes: neither a PBP nor an ELF.
+            let mut st = kumquat_ffi::FbStatus::Ok;
+            let k =
+                kumquat_ffi::fb_kumquat_create(rom.as_ptr(), rom.len(), ptr::null(), 0, &mut st);
+            assert!(k.is_null());
+            assert_eq!(st, kumquat_ffi::FbStatus::ErrRom);
+            // No files at all: no image.
+            let mut st = kumquat_ffi::FbStatus::Ok;
+            let d = kumquat_ffi::fb_kumquat_create_disc(ptr::null(), 0, &mut st);
+            assert!(d.is_null());
+            assert_ne!(st, kumquat_ffi::FbStatus::Ok);
         }
     }
 
@@ -421,6 +449,29 @@ mod tests {
             durian_ffi::fb_durian_destroy(ptr::null_mut());
             assert_eq!(plum_ffi::fb_plum_sram_size(ptr::null()), 0);
             plum_ffi::fb_plum_destroy(ptr::null_mut());
+            assert_eq!(kumquat_ffi::fb_kumquat_sram_size(ptr::null()), 0);
+            assert_eq!(kumquat_ffi::fb_kumquat_memstick_writes(ptr::null()), 0);
+            assert_eq!(
+                kumquat_ffi::fb_kumquat_game_id(ptr::null(), ptr::null_mut(), 0),
+                0
+            );
+            assert_eq!(
+                kumquat_ffi::fb_kumquat_set_memstick(ptr::null_mut(), ptr::null()),
+                kumquat_ffi::FbStatus::ErrArg
+            );
+            assert_eq!(
+                kumquat_ffi::fb_kumquat_probe(
+                    ptr::null(),
+                    ptr::null_mut(),
+                    0,
+                    ptr::null_mut(),
+                    0,
+                    ptr::null_mut()
+                ),
+                kumquat_ffi::FbStatus::ErrArg
+            );
+            kumquat_ffi::fb_kumquat_set_axes(ptr::null_mut(), 0, ptr::null(), 0);
+            kumquat_ffi::fb_kumquat_destroy(ptr::null_mut());
         }
     }
 }

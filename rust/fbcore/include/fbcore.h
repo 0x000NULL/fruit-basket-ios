@@ -1395,6 +1395,154 @@ FbStatus fb_plum_state_load(FbCore *core, const uint8_t *data, size_t len);
 
 void fb_plum_buffer_free(uint8_t *ptr, size_t len);
 
+/* ---- Kumquat (PlayStation Portable), from kumquat-ffi ---- */
+
+/**
+ * The core's version, as a NUL-terminated string with static lifetime.
+ */
+const char *fb_kumquat_version(void);
+
+uint32_t fb_kumquat_abi_version(void);
+
+/**
+ * v1.1+: 6.
+ */
+uint32_t fb_kumquat_abi_minor(void);
+
+/**
+ * Create a core from an executable in memory: a DRM-free PBP or a bare ELF/PRX. `bios` is
+ * ignored (HLE kernel only, never firmware). Anything else, an encrypted executable included, is
+ * `FB_ERR_ROM`. No memory stick is inserted.
+ */
+FbCore *fb_kumquat_create(const uint8_t *rom,
+                          size_t rom_len,
+                          const uint8_t *_bios,
+                          size_t _bios_len,
+                          FbStatus *out);
+
+/**
+ * v1.6. Create a core from a UMD image read through `files[0]` (ISO, CSO or CHD, by content;
+ * the rest are ignored). Its `ctx` and `read` stay valid until `destroy`. `FB_ERR_ROM` for
+ * anything that is not a bootable image, an encrypted-only one included.
+ */
+FbCore *fb_kumquat_create_disc(const FbFile *files, size_t count, FbStatus *out);
+
+/**
+ * v1.6. A game's key, title and whether it is encrypted, without booting it: `file` is a UMD
+ * image or an executable (PBP, ELF), read only inside the call. `id`, `title` (snprintf style)
+ * and `encrypted` may be NULL when not wanted.
+ */
+FbStatus fb_kumquat_probe(const FbFile *file,
+                          char *id,
+                          size_t id_cap,
+                          char *title,
+                          size_t title_cap,
+                          bool *encrypted);
+
+void fb_kumquat_destroy(FbCore *core);
+
+/**
+ * 480 x 272, 2997/50 fps (59.94 Hz), 48 kHz, one port.
+ */
+FbInfo fb_kumquat_info(const FbCore *core);
+
+/**
+ * v1.1. Constant: base = max = 480 x 272, pixel aspect 1/1, no flags (fixed size).
+ */
+FbDisplay fb_kumquat_display(const FbCore *core);
+
+/**
+ * v1.1. Always 480 x 272; a NULL or poisoned core writes 0 x 0. NULL pointers are skipped.
+ */
+void fb_kumquat_frame_size(const FbCore *core, uint32_t *width, uint32_t *height);
+
+/**
+ * Power cycle: the same game boots again; the buttons, the nub and the stick folder stay (a
+ * folder set since the first frame takes effect now).
+ */
+FbStatus fb_kumquat_reset(FbCore *core);
+
+/**
+ * Runs to the next vblank. A game that exited keeps its last picture (still `FB_OK`).
+ */
+FbStatus fb_kumquat_run_frame(FbCore *core);
+
+/**
+ * The frame, RGBA8888, 480 x 272, row stride 1920, A = 255. The pointer is the same for the
+ * core's lifetime.
+ */
+const uint8_t *fb_kumquat_framebuffer(const FbCore *core);
+
+/**
+ * Stereo frames at 48 kHz, interleaved L, R.
+ */
+size_t fb_kumquat_audio_read(FbCore *core, int16_t *out, size_t max_frames);
+
+/**
+ * Port 0, by position: A Circle, B Cross, Select, Start, Right, Left, Up, Down, R, L,
+ * X Triangle, Y Square; bits 12 and up are ignored. A host input: kept across reset and state
+ * load.
+ */
+void fb_kumquat_set_input(FbCore *core, uint32_t port, uint32_t mask);
+
+/**
+ * v1.3. Port 0's axes: left X, left Y (the nub; -32768..32767, 0 = centre, Y positive down);
+ * right X and Y are ignored. Values past `count` are left as they were. A host input.
+ */
+void fb_kumquat_set_axes(FbCore *core, uint32_t port, const int16_t *axes, uint32_t count);
+
+/**
+ * v1.6. The host folder that is ms0:/ (UTF-8 path; it must exist), or NULL / "" for no stick.
+ * A power-on setting: before the first frame it applies at once, after that at the next reset.
+ * It survives reset and state load. A folder that does not exist is `FB_ERR_ARG` and changes
+ * nothing.
+ */
+FbStatus fb_kumquat_set_memstick(FbCore *core, const char *dir_utf8);
+
+/**
+ * v1.6. Successful writes the game made to the stick since `create`: monotonic, never reset.
+ */
+uint64_t fb_kumquat_memstick_writes(const FbCore *core);
+
+/**
+ * v1.6. The game's key (docs/ffi-v1.6.md part 2, item 3), snprintf style.
+ */
+size_t fb_kumquat_game_id(const FbCore *core, char *out, size_t cap);
+
+/**
+ * v1.6. The game's title (PARAM.SFO's TITLE; a bare ELF's module name), UTF-8, snprintf style.
+ */
+size_t fb_kumquat_title(const FbCore *core, char *out, size_t cap);
+
+/**
+ * No battery save: a PSP game saves to the memory stick (docs/ffi-v1.6.md). Always 0.
+ */
+size_t fb_kumquat_sram_size(const FbCore *core);
+
+size_t fb_kumquat_sram_read(const FbCore *_core, uint8_t *_out, size_t _cap);
+
+/**
+ * `FB_ERR_SAVE`: there is no save blob (NULL core: `FB_ERR_ARG`).
+ */
+FbStatus fb_kumquat_sram_write(FbCore *core, const uint8_t *_data, size_t _len);
+
+bool fb_kumquat_sram_dirty(const FbCore *_core);
+
+/**
+ * Kumquat's own versioned state (magic `KMQF`, version, the game's identity, then the core's
+ * KQST state): the machine only, about 36 MB. Free it with `fb_kumquat_buffer_free`.
+ */
+FbStatus fb_kumquat_state_save(FbCore *core, uint8_t **out, size_t *out_len);
+
+/**
+ * See `fb_kumquat_state_save`. A state of another game, version or build, or garbage, or one
+ * whose open stick files have gone, is `FB_ERR_STATE` and changes nothing. The host settings
+ * are re-applied.
+ */
+FbStatus fb_kumquat_state_load(FbCore *core, const uint8_t *data, size_t len);
+
+void fb_kumquat_buffer_free(uint8_t *ptr, size_t len);
+
 /* ---- build info, from fbcore ---- */
 
 /**
@@ -1457,6 +1605,11 @@ const char *fbcore_durian_version(void);
  * The linked plum-ffi version, in the same format as `fbcore_gba_version`.
  */
 const char *fbcore_plum_version(void);
+
+/**
+ * The linked kumquat-ffi version, in the same format as `fbcore_gba_version`.
+ */
+const char *fbcore_kumquat_version(void);
 
 #ifdef __cplusplus
 }  /* extern "C" */

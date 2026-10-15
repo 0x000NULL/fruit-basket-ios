@@ -1,6 +1,6 @@
 [package]
 name = "fbcore"
-description = "The app's one Rust staticlib: links every core's FFI crate (CORE-ABI v1.0-v1.3) and re-exports their fb_* symbols."
+description = "The app's one Rust staticlib: links every core's FFI crate (CORE-ABI v1.0-v1.6) and re-exports their fb_* symbols."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -35,3 +35,5 @@ cherry-ffi = { git = "https://github.com/0x000NULL/cherry", rev = "41aa1d1f5f3ac
 durian-ffi = { git = "https://github.com/0x000NULL/durian", rev = "3f748f2b474aca53520a7e1d7e354e5db97ca24b" }
 # Plum (Genesis / Mega Drive), CORE-ABI v1.3 (prefix fb_plum_; v1.0 + v1.1 and the 4:3 flag), v1.0.0.
 plum-ffi = { git = "https://github.com/0x000NULL/plum", rev = "c3cdba1ec429d60fc45f7500de51800d154367d9" }
+# Kumquat (PlayStation Portable), CORE-ABI v1.6 (prefix fb_kumquat_; UMD images through FbFile, the memory stick, game_id, probe), v1.0.0.
+kumquat-ffi = { git = "https://github.com/0x000NULL/kumquat", rev = "37d56d2920194dfff4637d9b4e28f63179e1b1f7" }

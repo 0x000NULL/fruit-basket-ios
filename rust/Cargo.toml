@@ -16,6 +16,12 @@ publish = false
 # objects and rustc's LTO output exports only fbcore's own #[no_mangle] items: the fb_gba_* /
 # fb_nes_* functions stay behind as LLVM bitcode that Xcode's nm and ld cannot read (rustc's
 # LLVM is newer), so the app would fail to link. scripts/check-symbols.sh guards this.
+# Kumquat's workspace patches its AVC decoder (kumquat vendor/README.md: the Crisis Core fix), but a
+# [patch] never carries over to a git dependency, so without this the app builds the unpatched
+# crates.io 0.16.0 (movies get a green bottom row). Same rev as kumquat-ffi.
+[patch.crates-io]
+rusty_h264-decoder = { git = "https://github.com/0x000NULL/kumquat", rev = "37d56d2920194dfff4637d9b4e28f63179e1b1f7" }
+
 [profile.release]
 lto = false
 codegen-units = 1
