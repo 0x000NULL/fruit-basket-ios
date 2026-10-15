@@ -160,7 +160,7 @@ The cores tag their releases. On Windows:
 4. Run `scripts/gen-header.sh --check`. If the ABI changed, regenerate and commit `fbcore.h`.
 5. Run `cargo build -p fbcore --release --locked --target aarch64-apple-ios` (and `-ios-sim`),
    then `scripts/check-symbols.sh rust/target/<target>/release/libfbcore.a`. Expect every
-   header function (278 with Kumquat, 250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83 before Pear) to be exported.
+   header function (311 with Starfruit, 278 with Kumquat, 250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83 before Pear) to be exported.
 6. Commit, push the branch, and wait for green CI.
 7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
    required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
@@ -196,14 +196,16 @@ CORE-ABI v1.6.
 | `cherry-ffi` (cherry) | v1.0.0 | `1d5a162` | new in 0.8.0 |
 | `durian-ffi` (durian) | v1.0.0 | `aba5862` | new in 0.8.0 |
 | `plum-ffi` (plum) | v1.0.0 | `8731c2e` | new in 0.8.0 |
-| `kumquat-ffi` (kumquat) | v1.0.0 | `b82dc14` | new after 0.8.0 |
+| `kumquat-ffi` (kumquat) | v1.0.0 | `b82dc14` | new in 0.9.0 |
+| `starfruit-ffi` (starfruit) | v1.0.0 | `d31cb51` | new after 0.9.0 (branch `starfruit`) |
 
 
 ## Adding a core
 
 A new fruit, as done for Olive and Mulberry (2026-10-05), Pear (2026-10-07), Fig (2026-10-08)
-Coconut, Kiwi, Cherry, Durian and Plum (2026-10-13), and Kumquat (2026-10-15, the first fruit
-on the frame queue: `Fruit.usesFrameQueue`). Start only on
+Coconut, Kiwi, Cherry, Durian and Plum (2026-10-13), Kumquat (2026-10-15, the first fruit
+on the frame queue: `Fruit.usesFrameQueue`), and Starfruit (2026-10-15, the second, and the
+first with two saves and rumble). Start only on
 an agreed ABI: a core that needs calls CORE-ABI lacks
 gets a new additive revision first (Pear: v1.2), written into [CORE-ABI.md](CORE-ABI.md).
 Work on a branch named after the fruit.

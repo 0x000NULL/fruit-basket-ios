@@ -27,8 +27,8 @@ first core in the app to link it (TestFlight 0.8.0). See [v1.4 additions](#v14-a
 
 **v1.5** (frozen 2026-10-14 with Starfruit and Android) adds the N64's
 C buttons as mask bits 17-20, the pak choice, the Expansion Pak and a game key for Starfruit
-(Nintendo 64, `fb_starfruit_`). Additive again. No core in the app links it yet; Starfruit lands
-after its v1.0 tag. See [v1.5 additions](#v15-additions).
+(Nintendo 64, `fb_starfruit_`). Additive again; Starfruit v1.0.0 links it (branch `starfruit`,
+for the build after 0.9.0). See [v1.5 additions](#v15-additions).
 
 **v1.6** (frozen 2026-10-14 with Kumquat and Android) adds UMD images
 (ISO, CSO, CHD), a memory stick that is a host folder, a game key, a title and a core-less probe
@@ -52,8 +52,9 @@ v1.0.0):**
 | Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` |
 | Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `8731c2e` |
 | Kumquat (PSP) | `kumquat-ffi` (kumquat) | `fb_kumquat_` | 1.6 | v1.0.0 `b82dc14` |
+| Starfruit (N64) | `starfruit-ffi` (starfruit) | `fb_starfruit_` | 1.5 | v1.0.0 `d31cb51` (branch `starfruit`) |
 
-`fbcore.h` declares 278 functions with Kumquat (250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
+`fbcore.h` declares 311 functions with Starfruit (278 with Kumquat, 250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
 before Pear). The release pins changed no signatures or
 layouts.
 
@@ -787,8 +788,8 @@ Frozen on 2026-10-14 at starfruit `3736e11`, agreed between fruit-basket-ios, fr
 and Starfruit (Nintendo 64, No. 5, `fb_starfruit_`); Android agreed to
 the iOS review's amendments and added no ABI changes. Starfruit's copy, `docs/ffi-v1.5.md` in the
 starfruit repo, is the full text; this section is the summary the apps work from. No core in the
-app links v1.5 yet: Starfruit is added after its v1.0 tag ("Adding a core" in
-[RELEASING](RELEASING.md#adding-a-core)). The Rust names are binding, and any change is a new
+app linked v1.5 until starfruit-ffi v1.0.0 (`d31cb51`, branch `starfruit`); it was added as
+"Adding a core" in [RELEASING](RELEASING.md#adding-a-core) says. The Rust names are binding, and any change is a new
 revision.
 
 ### Compatibility rule

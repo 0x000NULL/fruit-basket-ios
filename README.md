@@ -1,22 +1,23 @@
 # Fruit Basket for iOS
 
-One iOS app with twelve Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
-**Fig** (PlayStation, No. 4), **Crabapple** (NES / Famicom,
+One iOS app with thirteen Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
+**Fig** (PlayStation, No. 4), **Starfruit** (Nintendo 64, No. 5), **Crabapple** (NES / Famicom,
 No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game Boy / Game Boy Color, No. 9),
 **Pear** (Nintendo DS, No. 10), **Plum** (Genesis / Mega Drive, No. 11), **Kumquat**
 (PlayStation Portable, No. 14), **Cherry** (Master System / Game Gear, No. 17), **Kiwi** (PC
 Engine, No. 18), **Durian** (Neo Geo, No. 21) and **Coconut** (Atari 2600, No. 22). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
-**Status (2026-10-13):** on TestFlight as **0.8.0, build 20261013.0351** (App Store name "Fruit
-Basket Emu"), from main `6ce1859`, with all eleven fruits: Strawberry v1.7.1, Fig v1.0.0,
-Crabapple v1.0.0, Olive v0.3.0, Mulberry v0.3.1, Pear v1.0.0, and v1.0.0 of Plum, Cherry, Kiwi,
-Durian and Coconut (new in 0.8.0).
+**Status (2026-10-15):** on TestFlight as **0.9.0, build 20261015.2158** (App Store name "Fruit
+Basket Emu"), from main `c63d1a0`, with twelve fruits: Strawberry v1.7.1, Fig v1.0.1,
+Crabapple v1.0.0, Olive v0.3.0, Mulberry v0.3.1, Pear v1.0.0, Kumquat v1.0.0 (new in 0.9.0, the
+first on the frame queue), and v1.0.0 of Plum, Cherry, Kiwi, Durian and Coconut. 0.8.0
+(`20261013.0351`) added those five.
 Earlier builds were 0.1.0 (`20261004.2122`, GBA + NES, play-tested on a device), 0.2.0
 (`20261005.2308`, Olive and Mulberry added), 0.3.0 (`20261006.0219`, Mulberry v0.3.0), 0.4.0
 (`20261007.0414`, all four re-pinned), 0.5.0 (`20261007.2302`, Pear added), 0.6.0
-(`20261008.1414`, Fig added) and 0.7.0 (`20261008.1720`, Pear and Fig v1.0.0). Kumquat (v1.0.0, the first fruit on the
-frame queue) and Fig v1.0.1 are on branch `kumquat`, for the next build. See
+(`20261008.1414`, Fig added) and 0.7.0 (`20261008.1720`, Pear and Fig v1.0.0). Starfruit
+(v1.0.0, on the frame queue) is on branch `starfruit`, for the next build. See
 the git history for the earlier milestones.
 
 ## What it does
