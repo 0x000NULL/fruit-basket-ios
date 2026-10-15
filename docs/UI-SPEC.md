@@ -433,8 +433,8 @@ Documents/
 - Fast-forward 2× runs two frames per tick and drops the extra audio. Rewind steps back through
   the app-side state ring (CORE-ABI, v1) while held.
 - **Frame queue** (2026-10-13 for Starfruit, 2026-10-15 for Kumquat). A fruit whose frames
-  vary a lot in cost opts in: Kumquat today, Starfruit when it lands. Every other fruit keeps the
-  lockstep loop above.
+  vary a lot in cost opts in: Kumquat and Starfruit. Every other fruit keeps the lockstep loop
+  above.
   - The emulation runs on its own thread, **ahead of the display**: it runs a frame whenever
     fewer than 2 finished frames are waiting, and waits otherwise. Each finished frame keeps its
     picture and its audio together.
@@ -449,7 +449,8 @@ Documents/
     on the emulation thread between two frames.
   - **Settings › Play › Frame queue: 2 / Off**, default 2. Off runs those fruits in lockstep
     for the lowest input lag, at the cost of stutter on heavy scenes. The row's footer: "Kumquat
-    runs two frames ahead of the screen so heavy scenes don't stutter. Off lowers input lag."
+    and Starfruit run two frames ahead of the screen so heavy scenes don't stutter. Off lowers
+    input lag."
     It applies from the next game started. Android has the same row.
 
 ## 8. Not in v1
@@ -1024,3 +1025,84 @@ the game's id and title, and a core-less probe. It's the first fruit on the fram
 - **Test ROM:** kumquat's own `hello.pbp` (MIT), vendored as `kumquat-hello.pbp`, seeded in the
   Library. Its golden (60 frames: `4ffb41d17f9702b5`) and `game_id` (`psp-06494e2a2f2d5d8a`)
   are in `golden.rs` and `CoreTests.swift`.
+
+## 21. Starfruit (Nintendo 64)
+
+There is no phone mock for Starfruit; this section is the spec, and the Android app follows it
+too. The core is CORE-ABI v1.5 ([CORE-ABI.md](CORE-ABI.md#v15-additions); starfruit's
+`docs/ffi-v1.5.md`): a cartridge in memory, an analog stick, the C buttons, the cartridge's save
+chip, the Controller Pak or Rumble Pak, the Expansion Pak and a `game_id`. It runs on the frame
+queue (§7), as Kumquat does.
+
+- **Games:** files in `Starfruit/games/`: `.z64`, `.n64` and `.v64`, any byte order (the core
+  reads it from the first word). A zip holding one is unpacked into `Starfruit/games` (the 1.5 GB
+  zip limit applies, §14). The title is the file name, as for every fruit.
+- **Keys:** the game key (covers, play time, states, saves) is the `game_id`, CORE-ABI v1.5
+  rule (c): `<game code>-<CRC1>` ("nsme-635a2bff"), else `n64-<CRC1><CRC2>`, else (both CRCs
+  zero) `n64-<FNV-1a 64 of the big-endian image>`. The app computes it from the header itself,
+  byte-swapping a `.v64` or `.n64` first, so the Library never makes a core (a create reads the
+  whole cartridge, up to 64 MB); it's remembered per file (path, size, modification date).
+  Unit tests check the app's id against `fb_starfruit_game_id` for every byte order. So a `.z64`
+  and a `.v64` of the same game share states, saves, cover and play time.
+- **Saves**, beside the games and named as CORE-ABI v1.5 rule (c) says:
+  - The **cartridge save**: `Starfruit/games/<game_id>.sav`, the raw chip (512 or 2048 bytes of
+    EEPROM, 32 KiB SRAM or 128 KiB FlashRAM), byte for byte the desktop's `.eep`/`.sra`/`.fla`.
+    Restored with `sram_write` right after create, before the first frame. The chip size is
+    whatever the game settles on; the app re-reads `sram_size` on every flush (it's 0 until the
+    game first touches its save) and writes the file only once it's non-zero.
+  - The **Controller Pak**: `Starfruit/games/<game_id>.mpk`, exactly 32 KiB, through `card_*`
+    on slot 0 (port 0). It's restored with `card_write` after create whether or not a Controller
+    Pak is plugged in, and flushed when `card_dirty` says so, the same way as the `.sav`.
+  - The Pause footer says "`.sav` written" or "`.mpk` written", whichever was last.
+  - A state never holds the save chip or the pak, so it never rolls a save back.
+- **The pak** (Game sheet › Settings… › Controller pak, per game): **Controller Pak** (default),
+  **Rumble Pak** or **None**, set with `set_pak(0, kind)` right after create. It applies the
+  next time the game starts (a pak changed mid-game reads to the game as a swap; not offered).
+  The Game sheet's facts show "Pak · Controller Pak".
+- **Rumble** (Rumble Pak only): while `rumble(0)` reports the motor running, the connected
+  controller's haptics run if it has them; otherwise the phone's (a continuous CoreHaptics event
+  on iOS, the vibrator on Android), only while Settings › Play › "Haptics on touch controls" is on. Polled once per
+  presented frame; it stops at Pause and on quit.
+- **The Expansion Pak** is always in (the core's default, 8 MB); there's no setting. A state
+  made at the other RDRAM size still loads (rule (b)).
+- **Picture:** variable size (256-640 wide, 1-576 high; `hello.z64` is 320×237) with
+  `FB_DISPLAY_ASPECT_4_3`: every frame fills 4:3, as Fig's (§14), so there's no Aspect row.
+  Integer / Fill as for Fig. Covers and thumbnails are 4:3.
+- **Controls** (the N64 pad; CORE-ABI v1.5 maps by position):
+  - **A** = mask bit B (south), **B** = bit Y (west), **Z** = bit L2 (12), **L** = bit L,
+    **R** = bit R, **Start** = bit Start, the **d-pad**, and the **C buttons** = bits 17-20
+    (C-Up, C-Down, C-Left, C-Right). There's no Select.
+  - **The stick** is Kumquat's nub (§20: a touch that starts on it stays bound to it, its offset
+    clamped to the circle, the inner 10% a dead zone, the knob drawn at the finger) sending LX/LY
+    through `set_axes`; the core scales them to ±80 counts. RX/RY stay 0 from the touch overlay.
+  - Portrait (from the top, 440 pt above the safe-area bottom): **L** (88×44) top left and
+    **R** (88×44) top right; **Z** (88×44) under L. On the left, the **d-pad** (120) at left 20,
+    with the **stick** (128) under it, centred on it. On the right, the **C buttons** as a
+    diamond (132, 44 pt yellow keys marked ▲ ▼ ◀ ▶) at right 16, level with the d-pad, and
+    under it **B** (52, round) up and left of **A** (64, round), as on the pad. **Start**
+    (72×36) centred along the bottom.
+  - Landscape: Pause + FF top left; L (72×36) and Z (72×36) side by side below the top edge on
+    the left, R (72×36) on the right; the d-pad (100) under L, the stick (108) under the d-pad;
+    the C diamond (112, 36 pt keys) under R, B (44) and A (56) under it; Start (64×32) bottom
+    right. Everything is at most **150 pt** in from the symmetric inset, so the 4:3 picture fits
+    between the controls on an iPhone 15.
+  - Controllers (§4.6): the left stick is the stick (`set_axes` LX/LY), the d-pad the d-pad;
+    the **right stick presses the C buttons** (`set_axes` RX/RY: past half deflection, CORE-ABI
+    v1.5); south = A, west = B, north = C-Left, east = C-Down (so a pad without a right stick
+    still has two C buttons); L1 = L, R1 = R, **both triggers = Z**. Start follows Fig's rule
+    (§14) minus Select: a pad with Home has Menu = Start and Home = Pause; a pad without Home has
+    Options = Start and Menu = Pause.
+- **Ports:** port 0 only, as every fruit. Ports 1-3 stay unplugged (the core's default).
+- **Speed:** on the frame queue, at depth 2 by default (§7). **Fast forward 2×**, best effort,
+  in the portrait top bar, the landscape overlay and Pause. **No rewind** (an 8 MB-plus state
+  can't be snapshotted every other frame). Speed on a phone is the A18 bar starfruit's M8 met;
+  GoldenEye runs slow in its heavy scenes (a documented exemption), with nothing in the UI
+  about it.
+- **Pause:** the portrait sheet is 520 pt (no extra rows).
+- **Library:** No. 5, "N64". The Basket card is starfruit's 256 px icon (its night variant in
+  Night); the 16 px sprite is starfruit's 16 px favicon, with a night one rasterised from
+  `starfruit-mark-small-night.svg`.
+- **Test ROM:** starfruit's own `hello.z64` (MIT, `tests/roms`), vendored as
+  `starfruit-hello.z64`, seeded in the Library. Its golden (60 frames, default Expansion Pak:
+  320×237, `d48b21527211f159`) and `game_id` (`n64-2db94bd5470db650`) are in `golden.rs` and
+  `CoreTests.swift`.
