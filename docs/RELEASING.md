@@ -34,6 +34,7 @@ Builds so far, all uploaded by `scripts/release.sh` from a logged-in Terminal on
 | 0.6.0 | `20261008.1414` | `1358635` | + Fig v0.1.1 (PS1), Pear v0.2.0; tour 7/7 on `1358635`; VALID |
 | 0.7.0 | `20261008.1720` | `8be5b1d` | Pear v1.0.0, Fig v1.0.0 (Fig states from 0.6.0 reset, cards kept); tour 7/7 on `8be5b1d`; VALID |
 | 0.8.0 | `20261013.0351` | `6ce1859` | + Plum (Genesis), Cherry (SMS / GG), Kiwi (PCE), Durian (Neo Geo), Coconut (2600), all v1.0.0; tour 12/12 on `a2081f9` (same code); VALID |
+| 0.9.0 | `20261015.2158` | `c63d1a0` | + Kumquat v1.0.0 (PSP, the frame queue), Fig v1.0.1 (Fig states from 0.8.0 reset, cards kept), status-bar backing, full-size Pause slots; tour 14/14 on `c63d1a0` (Cherry and Kiwi on a re-run alone); VALID |
 
 - **Version:** `MARKETING_VERSION` in `project.yml` (target `FruitBasket`, `settings.base`) is
   the version TestFlight shows. It is `0.8.0` today, which is already on TestFlight. **Bump it on
@@ -171,7 +172,7 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (branch `kumquat`, for the build after 0.8.0).** Every core is at its latest tag.
+**Current pins (main, shipped in TestFlight 0.9.0).** Every core is at its latest tag.
 The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
 golden unchanged. Pear states carry over (STATE_VERSION 2 in both; a v0.2.0 state loads in v1.0.0
 and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0.2.0 or later

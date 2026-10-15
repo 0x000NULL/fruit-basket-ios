@@ -35,8 +35,8 @@ after its v1.0 tag. See [v1.5 additions](#v15-additions).
 for Kumquat (PlayStation Portable, `fb_kumquat_`). Additive again; Kumquat v1.0.0 is the first
 core in the app to link it (branch `kumquat`). See [v1.6 additions](#v16-additions).
 
-**Linked today (branch `kumquat`, for the build after TestFlight 0.8.0; 0.8.0 shipped the first
-eleven, with Fig at v1.0.0):**
+**Linked today (main, shipped in TestFlight 0.9.0; 0.8.0 shipped the first eleven, with Fig at
+v1.0.0):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
