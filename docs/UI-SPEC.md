@@ -259,7 +259,7 @@ Grouped list, styled with `eyebrow` group labels and `ui` rows:
 
 - **Appearance:** System / Paper / Night.
 - **Play:** default Screen (Integer / Fill), haptics on touch controls, show FPS in the top bar,
-  touch-control opacity.
+  touch-control opacity, and **Frame queue** (§7).
 - **Controllers:** connected controller name, and "Hide touch controls when a controller connects"
   (on).
 - **Storage:** "Open in Files" (shows how to find Fruit Basket in Files), and the space used by
@@ -432,6 +432,24 @@ Documents/
   display frames).
 - Fast-forward 2× runs two frames per tick and drops the extra audio. Rewind steps back through
   the app-side state ring (CORE-ABI, v1) while held.
+- **Frame queue** (2026-10-13 for Starfruit, 2026-10-15 for Kumquat). A fruit whose frames
+  vary a lot in cost opts in: Kumquat today, Starfruit when it lands. Every other fruit keeps the
+  lockstep loop above.
+  - The emulation runs on its own thread, **ahead of the display**: it runs a frame whenever
+    fewer than 2 finished frames are waiting, and waits otherwise. Each finished frame keeps its
+    picture and its audio together.
+  - The presenter takes one frame per owed tick at the core's rate (two under fast-forward,
+    keeping only the first one's audio), shows its picture and only then feeds its audio to the
+    output. An empty queue shows the last picture again. So the picture and the sound follow the
+    display's clock, and a heavy frame is absorbed by the lead instead of stuttering.
+  - Input is read when a frame starts, so the queue adds 1-2 frames of input lag.
+  - A state load, a reset and a rewind step drop the waiting frames (their picture and sound
+    belong to the old timeline). Jobs (save, load, battery and memory-stick flushes) run on the
+    emulation thread between two frames.
+  - **Settings › Play › Frame queue: 2 / Off**, default 2. Off runs those fruits in lockstep
+    for the lowest input lag, at the cost of stutter on heavy scenes. The row's footer: "Kumquat
+    runs two frames ahead of the screen so heavy scenes don't stutter. Off lowers input lag."
+    It applies from the next game started. Android has the same row.
 
 ## 8. Not in v1
 
@@ -913,3 +931,96 @@ The core is CORE-ABI v1.3 with only the v1.0 and v1.1 calls and the 4:3 flag (pl
 - **Library:** No. 11, "Genesis" ("Genesis · Mega Drive" in the Basket). The Basket card is
   plum's 256 px icon; the 16 px sprite is plum's, with its night variant.
 - **Test ROM:** plum's own `plum-hello.md` (a 3-button cart), seeded in the Library.
+
+## 20. Kumquat (PlayStation Portable)
+
+There is no phone mock for Kumquat; this section is the spec, and the Android app follows it too.
+The core is CORE-ABI v1.6 ([CORE-ABI.md](CORE-ABI.md#v16-additions); kumquat's
+`docs/ffi-v1.6.md`): UMD images read through FbFile callbacks, a memory stick that is a folder,
+the game's id and title, and a core-less probe. It's the first fruit on the frame queue (§7).
+
+- **Games:** files in `Kumquat/games/`, each one game, never a folder:
+  - UMD images: `.iso`, `.cso` (CISO) and `.chd`, booted with `create_disc` and read through
+    FbFile callbacks (a 1.8 GB image is never loaded into memory);
+  - homebrew and DRM-free downloads: `.pbp` (an `EBOOT.PBP`) and `.elf`, booted from memory
+    with `create`. Not `.prx`: a PRX is a module, not a game.
+
+  The title is the file name, as for every fruit.
+- **Import.** Every picked `.iso`, `.cso`, `.chd`, `.pbp` and `.elf` goes through
+  `fb_kumquat_probe` first:
+  - **`.iso` is shared with Fig.** A lone `.iso` the probe accepts (a `PSP_GAME`) goes to
+    `Kumquat/games`; anything else stays Fig's (§14: its own folder). A `.chd` the probe refuses
+    is skipped with "`<name>`: not a PSP disc".
+  - An `.elf`, `.pbp`, `.cso` or `.chd` the probe refuses is skipped with "`<name>`: not a
+    PSP game".
+  - A file named `EBOOT.PBP` (any case) is renamed to its title, `<TITLE>.pbp` (the probe's
+    PARAM.SFO `TITLE`, with `/ \ : * ? " < > |` replaced by spaces), so two homebrew games
+    don't both import as "EBOOT". With no title it stays "EBOOT", and " 2" and so on follow.
+  - A zip holding one PSP image or PBP is unpacked into `Kumquat/games` (the 1.5 GB zip limit
+    applies, §14). A zip holding a PS1 disc is Fig's, as before.
+  - Files the app already owns are moved, not copied (as §14).
+- **Encrypted games.** The probe reports an encrypted boot executable (`encrypted = true`); a
+  retail image that was never decrypted can't run. It's **listed** anyway, so a file dropped in
+  through Files doesn't silently vanish, with a fact in the Game sheet, "Status · Encrypted.
+  Kumquat plays decrypted games only.", and Play says "`<Title>` is encrypted. Kumquat plays
+  decrypted games only." instead of booting. The importer still copies it, and its result line
+  says "`<name>`: encrypted, can't be played".
+- **Keys:** the game key (covers, play time, states) is **the probe's `game_id`**: the PARAM.SFO's
+  `DISC_ID` in lower case ("ulus10002"), or `psp-<hash>` for homebrew. Never the file's SHA-1:
+  hashing a 1.8 GB image on every launch is too slow on a phone. The probe runs once per file
+  and is remembered (by path, size and modification date). Two consequences, both intended:
+  - an ISO and a CSO of the same game share one game_id, so they share states, cover and play
+    time, and a state made with one loads with the other;
+  - a state from another version or build of the game (an update, a re-built homebrew) is
+    refused by the core's identity check (CORE-ABI v1.6 rule (b)), and the slot says "couldn't
+    be loaded", as for any foreign state.
+- **The memory stick:** `Documents/Kumquat/ms0`, made when the app starts, **one folder for
+  every PSP game** (as on a PSP): saves are `ms0/PSP/SAVEDATA/<save>/` with their `PARAM.SFO`
+  and `ICON0.PNG`. It's visible in the Files app, so saves move to and from a PSP or the desktop
+  by copying folders. `set_memstick` gets its path right after create, before the first frame.
+  - **No `.sav`:** `sram_size` is 0. The Pause footer says "saves on the memory stick".
+  - **Backup.** The app watches `memstick_writes`. Once it has changed and then stayed the same
+    for a second (the game finished saving), the app copies each save folder that changed since
+    the last backup to `Documents/Kumquat/ms0-backup/PSP/SAVEDATA/`, on the emulation thread
+    between two frames (CORE-ABI v1.6: the folder is quiet only between calls). So a crash
+    during a save keeps the last complete one there, and a player can copy it back in Files.
+    (Android: `filesDir/Kumquat/ms0`, not visible in a file manager, so it adds Export and
+    Import of the stick as a zip in Settings › Storage; iOS has Files instead.)
+  - Changes made in Files while a game runs reach the game at its next start (CORE-ABI v1.6,
+    a live stick).
+  - **Remove** (Game sheet) deletes the image and its states, **never the stick**: the saves
+    on it belong to the PSP, not to one file (another image of the same game uses them).
+- **States:** under `States/Kumquat/<game_id>`. A PSP state is about 36 MB, so the app stores
+  every Kumquat state (slots and `auto.state`) **LZ4-compressed** (3-7 MB on disk) and
+  decompresses it before loading. A state never holds the UMD or the stick, so it never rolls a
+  save back.
+- **Picture:** 480×272, square pixels (the PSP's screen is 16:9 at 1:1), fixed size; no Aspect
+  row. Integer scale: on an iPhone 15 **2×** in portrait (960×544 px) and **3×** in landscape
+  (1440×816 px) between the controls. Covers and state thumbnails are 30:17 (480:272).
+- **Controls** (the PSP by position: △ north = bit X, ○ east = A, ✕ south = B, □ west = Y,
+  so ✕ is the B = confirm convention; CORE-ABI v1.6):
+  - Portrait: **L** and **R** shoulders (112×44) at the top corners, 440 pt above the safe-area
+    bottom; the **d-pad** (140) at left 20 below L; the **nub** (a 104 pt round stick) under the
+    d-pad, centred on it; the **face diamond** (168, 56 pt faces) at right 16, level with the
+    d-pad; **Select** and **Start** (72×36) centred along the bottom.
+  - Landscape: Pause + FF top left; L and R (120×40) below the top edge; the d-pad (120) under
+    L, the nub (88) under the d-pad; the diamond (120, 40 pt faces) under R; Select + Start
+    bottom right. Everything is at most **120 pt** in from the symmetric inset, so the 3×
+    picture fits between the controls on an iPhone 15.
+  - **The nub** is a virtual stick: a touch that starts on it stays bound to it (as the d-pad's)
+    and its offset from the stick's centre, clamped to the circle, is the stick: LX/LY through
+    `set_axes`, -32768..32767, Y positive down. The inner 10% of the radius is the dead zone
+    (0, 0); lifting returns it to the centre. A knob drawn at the finger shows where it is.
+  - Controllers: the left stick goes to `set_axes` (the nub), not to the d-pad; the d-pad is the
+    d-pad; the faces by position; L/R and the triggers are L/R. Select and Start follow Fig's
+    rule (§14): a pad with Home has Options = Select, Menu = Start and Home = Pause; a pad
+    without Home has Options = Start, Menu = Pause and Select on screen.
+- **Speed:** on the frame queue, at depth 2 by default (§7). **Fast forward 2×**, best effort, in
+  the portrait top bar, the landscape overlay and Pause. **No rewind** (a 36 MB state can't be
+  snapshotted every other frame).
+- **Pause:** the portrait sheet is 520 pt (no extra rows).
+- **Library:** No. 14, "PSP". The Basket card is kumquat's 256 px icon; the 16 px sprite is
+  kumquat's, with its night variant.
+- **Test ROM:** kumquat's own `hello.pbp` (MIT), vendored as `kumquat-hello.pbp`, seeded in the
+  Library. Its golden (60 frames: `4ffb41d17f9702b5`) and `game_id` (`psp-06494e2a2f2d5d8a`)
+  are in `golden.rs` and `CoreTests.swift`.
