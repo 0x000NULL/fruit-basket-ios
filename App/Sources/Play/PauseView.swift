@@ -207,26 +207,44 @@ struct PauseView: View {
         }
     }
 
+    /// Rows of equal-width tiles. This was a LazyVGrid of flexible columns, and in the 0.9.0 tour
+    /// (iPhone 17 simulator) its columns fell to their 10 pt minimum, leaving "E…" boxes. Plain
+    /// stacks share the width out themselves, and the 64 pt floor keeps a tile readable even if
+    /// the width offered is none (4 tiles fit in an iPhone SE's 343 pt).
     private func slotGrid(columns: Int) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.s10), count: columns), spacing: Spacing.s10) {
-            ForEach(1...StateStore.slotCount, id: \.self) { slot in
-                let info = session.slots[slot - 1]
-                StateSlotTile(
-                    number: slot,
-                    aspect: session.game.slotAspect,
-                    thumbnail: info?.thumbnail,
-                    savedAt: info.map { Self.slotTime($0.savedAt) },
-                    selected: slot == session.selectedSlot
-                )
-                .onTapGesture { tap(slot) }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(picking && info != nil ? "Loads this state" : "Makes this the slot Save and Load use")
-                .accessibilityIdentifier("pause.slot.\(slot)")
-                .contextMenu {
-                    if info != nil {
-                        Button("Delete state \(slot)", role: .destructive) { session.deleteState(slot: slot) }
+        VStack(spacing: Spacing.s10) {
+            ForEach(Array(stride(from: 1, through: StateStore.slotCount, by: columns)), id: \.self) { first in
+                HStack(alignment: .top, spacing: Spacing.s10) {
+                    ForEach(first..<(first + columns), id: \.self) { slot in
+                        if slot <= StateStore.slotCount {
+                            slotTile(slot)
+                        } else {
+                            Color.clear.frame(minWidth: 64, maxWidth: .infinity, maxHeight: 0)
+                        }
                     }
                 }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func slotTile(_ slot: Int) -> some View {
+        let info = session.slots[slot - 1]
+        return StateSlotTile(
+            number: slot,
+            aspect: session.game.slotAspect,
+            thumbnail: info?.thumbnail,
+            savedAt: info.map { Self.slotTime($0.savedAt) },
+            selected: slot == session.selectedSlot
+        )
+        .frame(minWidth: 64, maxWidth: .infinity)
+        .onTapGesture { tap(slot) }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(picking && info != nil ? "Loads this state" : "Makes this the slot Save and Load use")
+        .accessibilityIdentifier("pause.slot.\(slot)")
+        .contextMenu {
+            if info != nil {
+                Button("Delete state \(slot)", role: .destructive) { session.deleteState(slot: slot) }
             }
         }
     }

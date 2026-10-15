@@ -265,6 +265,7 @@ final class ScreenshotTour: XCTestCase {
         tap("play.pause", expecting: "pause.fastForward")
         settle(0.7)
         shot("50d-fig-pause")
+        assertSlotsReadable(minWidth: 70)
         XCTAssertFalse(element("pause.swapDisc").exists, "one disc: no Swap disc")
         tap("pause.resume", expecting: "play.pause")
         settle(1)
@@ -275,6 +276,7 @@ final class ScreenshotTour: XCTestCase {
         tap("overlay.pause", expecting: "pause.fastForward")
         settle(0.5)
         shot("50f-fig-pause-landscape")
+        assertSlotsReadable(minWidth: 85)
         tap("pause.resume", expecting: "overlay.pause")
         settle(0.5)
         tap("overlay.pause", expecting: "pause.quit")
@@ -546,6 +548,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertFalse(element("pause.aspect").exists, "square pixels: no Aspect row")
         settle(0.7)
         shot("96c-kumquat-pause")
+        assertSlotsReadable(minWidth: 70)
         tap("pause.resume", expecting: "play.pause")
         settle(1)
 
@@ -555,6 +558,7 @@ final class ScreenshotTour: XCTestCase {
         tap("overlay.pause", expecting: "pause.quit")
         settle(0.5)
         shot("96e-kumquat-pause-landscape")
+        assertSlotsReadable(minWidth: 85)
         quitToLibrary()
         XCUIDevice.shared.orientation = .portrait
         settle(1)
@@ -628,6 +632,7 @@ final class ScreenshotTour: XCTestCase {
         tap("play.pause", expecting: "pause.resume")
         settle(0.7)
         shot("03-pause-portrait")
+        assertSlotsReadable(minWidth: 70)
 
         // Save state, then the Saved toast. No retry: a second tap would save twice.
         tap("pause.save", expecting: "toast.saved", retry: false)
@@ -679,6 +684,7 @@ final class ScreenshotTour: XCTestCase {
         tap("overlay.pause", expecting: "pause.resume")
         settle(0.7)
         shot("09b-pause-landscape")
+        assertSlotsReadable(minWidth: 85)
         quitToLibrary()
 
         // M4: Basket, a fruit library, Settings
@@ -831,6 +837,17 @@ final class ScreenshotTour: XCTestCase {
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// The Pause state slots share the panel's width. In the 0.9.0 tour they had collapsed to
+    /// "E…" boxes (a LazyVGrid at its 10 pt column minimum) and only the shots showed it.
+    /// Portrait has four across (~85 pt on a 402 pt phone), landscape two (~96 pt).
+    private func assertSlotsReadable(minWidth: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+        for slot in 1...4 {
+            let tile = element("pause.slot.\(slot)")
+            XCTAssertTrue(tile.waitForExistence(timeout: timeout), "slot \(slot) is in Pause", file: file, line: line)
+            XCTAssertGreaterThanOrEqual(tile.frame.width, minWidth, "slot \(slot) is \(tile.frame.width) pt wide", file: file, line: line)
+        }
     }
 
     // XCTNSPredicateExpectation re-checks on a ~1 s timer, which cost about a second per wait
