@@ -1081,7 +1081,7 @@ queue (§7), as Kumquat does.
   - Portrait (from the top, 440 pt above the safe-area bottom): **L** (88×44) top left and
     **R** (88×44) top right; **Z** (88×44) under L. On the left, the **d-pad** (120) at left 20,
     with the **stick** (128) under it, centred on it. On the right, the **C buttons** as a
-    diamond (132, 44 pt yellow keys marked ▲ ▼ ◀ ▶) at right 16, level with the d-pad, and
+    diamond (132, 44 pt keys marked ▲ ▼ ◀ ▶, drawn like every overlay key in shelf ink: no new colour) at right 16, level with the d-pad, and
     under it **B** (52, round) up and left of **A** (64, round), as on the pad. **Start**
     (72×36) centred along the bottom.
   - Landscape: Pause + FF top left; L (72×36) and Z (72×36) side by side below the top edge on
