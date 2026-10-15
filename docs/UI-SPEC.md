@@ -443,9 +443,10 @@ Documents/
     output. An empty queue shows the last picture again. So the picture and the sound follow the
     display's clock, and a heavy frame is absorbed by the lead instead of stuttering.
   - Input is read when a frame starts, so the queue adds 1-2 frames of input lag.
-  - A state load, a reset and a rewind step drop the waiting frames (their picture and sound
-    belong to the old timeline). Jobs (save, load, battery and memory-stick flushes) run on the
-    emulation thread between two frames.
+  - A state load, a reset and the start of a rewind drop the waiting frames (their picture and
+    sound belong to the old timeline). The rewind's own steps then go through the queue like
+    frames, so the presenter paces them. Jobs (save, load, battery and memory-stick flushes) run
+    on the emulation thread between two frames.
   - **Settings › Play › Frame queue: 2 / Off**, default 2. Off runs those fruits in lockstep
     for the lowest input lag, at the cost of stutter on heavy scenes. The row's footer: "Kumquat
     runs two frames ahead of the screen so heavy scenes don't stutter. Off lowers input lag."

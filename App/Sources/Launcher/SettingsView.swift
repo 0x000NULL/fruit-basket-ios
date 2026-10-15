@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("hideControlsWithController") private var hideWithController = true
     @AppStorage(GameSession.DefaultsKey.turboA) private var turboA = true
     @AppStorage(GameSession.DefaultsKey.turboB) private var turboB = false
+    @AppStorage(FrameQueuePrefs.key) private var frameQueue = true
     @AppStorage(DMGPalette.defaultKey) private var dmgPalette: DMGPalette = .peaSoup
     @AppStorage(PixelAspect.defaultsKey) private var snesAspect: PixelAspect = .square
     @Environment(GameStore.self) private var store
@@ -37,6 +38,21 @@ struct SettingsView: View {
                 }
                 Toggle("Turbo A on (Crabapple)", isOn: $turboA)
                 Toggle("Turbo B on (Crabapple)", isOn: $turboB)
+            }
+
+            Section {
+                LabeledContent("Frame queue") {
+                    Picker("Frame queue", selection: $frameQueue) {
+                        Text("2").tag(true)
+                        Text("Off").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 140)
+                    .accessibilityIdentifier("settings.frameQueue")
+                }
+            } footer: {
+                Text("Kumquat runs two frames ahead of the screen so heavy scenes don't stutter. Off lowers input lag.")
             }
 
             Section {

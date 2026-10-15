@@ -25,7 +25,29 @@ enum LauncherPrefs {
     static func sixButtonKey(_ game: Game) -> String { "sixButton.\(game.relativePath)" }
 }
 
+/// Settings › Play › Frame queue (UI-SPEC §7): 2 or Off, for the fruits that opt in.
+enum FrameQueuePrefs {
+    static let key = "frameQueueOn"
+    /// The lead when the queue is on.
+    static let onDepth = 2
+
+    /// The lead a new session runs `fruit` with: 2 for a fruit on the queue unless the setting is
+    /// Off, else 0 (the lockstep loop). Read at game start, so a change applies from the next one.
+    static func depth(for fruit: Fruit, defaults: UserDefaults = .standard) -> Int {
+        guard fruit.usesFrameQueue else { return 0 }
+        let on = (defaults.object(forKey: key) as? Bool) ?? true
+        return on ? onDepth : 0
+    }
+}
+
 extension Fruit {
+    /// Runs on the frame queue (UI-SPEC §7): a fruit whose frames vary a lot in cost.
+    var usesFrameQueue: Bool {
+        switch self {
+        default: false
+        }
+    }
+
     /// 16 px pixel mark (asset catalog, with a night variant).
     var spriteAsset: String { "sprite-\(rawValue)" }
     /// 256 px icon for the Basket card.

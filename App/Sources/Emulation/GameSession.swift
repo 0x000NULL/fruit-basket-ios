@@ -201,7 +201,7 @@ final class GameSession {
         screens = core.screens
         let audio = AudioOutput()
         self.audio = audio
-        loop = EmulationLoop(core: core, audio: audio.ring)
+        loop = EmulationLoop(core: core, audio: audio.ring, queueDepth: FrameQueuePrefs.depth(for: game.fruit))
         loop.onError = { [weak self] error in
             DispatchQueue.main.async { self?.error = error }
         }
@@ -605,6 +605,7 @@ final class GameSession {
             do {
                 try core.loadState(data)
                 loop.clearRewindOnLoopThread() // the ring's past belongs to the old timeline
+                loop.flushQueueOnLoopThread() // and so do the frames waiting to be shown
                 core.setInput(port: 0, mask: [])
                 try core.runFrame()
                 core.publishFrame(to: loop.frames)
