@@ -286,7 +286,8 @@ final class FigTests: XCTestCase {
         launcher.quit()
     }
 
-    /// An `auto.state` from an older fig-ffi (0.6.0 shipped STATE_VERSION 1; v0.2.0 is 2) is
+    /// An `auto.state` from an older fig-ffi (0.6.0 shipped STATE_VERSION 1; v0.2.0 and v1.0.0
+    /// are 2, v1.0.1 is 3, so 0.7.0's and 0.8.0's states are refused too) is
     /// refused: the boot discards it, cold-boots the disc and keeps memory card 1. Old slot
     /// states are refused the same way, and the session reports that, not a crash.
     func testAnOlderStateVersionFallsBackToAColdBootWithTheCard() throws {

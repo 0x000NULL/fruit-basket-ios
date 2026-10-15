@@ -88,8 +88,8 @@ dependencies = [
 
 [[package]]
 name = "fig-core"
-version = "1.0.0"
-source = "git+https://github.com/0x000NULL/fig?rev=56726e7680e7425e34ccad69d0431e5f55b4abdf#56726e7680e7425e34ccad69d0431e5f55b4abdf"
+version = "1.0.1"
+source = "git+https://github.com/0x000NULL/fig?rev=cef65e176f3de08a9f675c05d55348946a299624#cef65e176f3de08a9f675c05d55348946a299624"
 dependencies = [
  "bincode",
  "serde",
@@ -97,8 +97,8 @@ dependencies = [
 
 [[package]]
 name = "fig-ffi"
-version = "1.0.0"
-source = "git+https://github.com/0x000NULL/fig?rev=56726e7680e7425e34ccad69d0431e5f55b4abdf#56726e7680e7425e34ccad69d0431e5f55b4abdf"
+version = "1.0.1"
+source = "git+https://github.com/0x000NULL/fig?rev=cef65e176f3de08a9f675c05d55348946a299624#cef65e176f3de08a9f675c05d55348946a299624"
 dependencies = [
  "fig-core",
 ]
