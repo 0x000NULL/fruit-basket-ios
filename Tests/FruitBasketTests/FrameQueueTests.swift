@@ -144,7 +144,8 @@ final class FrameQueueTests: XCTestCase {
         var shown = 0
         _ = loop.frames.read(since: 0) { pixels, width, height in
             shown = Int(pixels[0])
-            XCTAssertEqual((width, height), (4, 4))
+            XCTAssertEqual(width, 4)
+            XCTAssertEqual(height, 4)
         }
         XCTAssertGreaterThan(shown, 0, "a picture was published")
         XCTAssertLessThanOrEqual(shown, core.runs, "the picture shown is never ahead of the emulation")
