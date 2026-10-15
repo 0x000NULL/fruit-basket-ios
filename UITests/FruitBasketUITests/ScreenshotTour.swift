@@ -565,6 +565,26 @@ final class ScreenshotTour: XCTestCase {
         shot("96f-kumquat-library")
     }
 
+    /// The status-bar backing: the Library and the Basket scrolled so covers and cards would run
+    /// under the clock, in Paper and in Night. A strip of the ground colour sits behind the status
+    /// bar instead.
+    func testStatusBarBacking() throws {
+        launch(seed: true)
+        libraryIsUp()
+        for (mode, tag) in [("Paper", "paper"), ("Night", "night")] {
+            setAppearance(mode)
+            reveal(element("library.cover.kumquat-hello"))
+            settle(0.5)
+            shot("97a-library-scrolled-\(tag)")
+            tap("tab.basket", expecting: "basket.fruit.kumquat")
+            reveal(element("basket.fruit.kumquat"))
+            settle(0.5)
+            shot("97b-basket-scrolled-\(tag)")
+            tap("tab.library", expecting: "library.sortLink")
+        }
+        setAppearance("System")
+    }
+
     /// First run: no games yet.
     func testFirstRun() throws {
         launch(seed: false)
