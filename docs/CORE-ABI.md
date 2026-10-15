@@ -32,10 +32,11 @@ after its v1.0 tag. See [v1.5 additions](#v15-additions).
 
 **v1.6** (frozen 2026-10-14 with Kumquat and Android) adds UMD images
 (ISO, CSO, CHD), a memory stick that is a host folder, a game key, a title and a core-less probe
-for Kumquat (PlayStation Portable, `fb_kumquat_`). Additive again. No core in the app links it
-yet; Kumquat lands after its v1.0 tag. See [v1.6 additions](#v16-additions).
+for Kumquat (PlayStation Portable, `fb_kumquat_`). Additive again; Kumquat v1.0.0 is the first
+core in the app to link it (branch `kumquat`). See [v1.6 additions](#v16-additions).
 
-**Linked today (main; TestFlight 0.8.0, build 20261013.0351, ships exactly these):**
+**Linked today (branch `kumquat`, for the build after TestFlight 0.8.0; 0.8.0 shipped the first
+eleven, with Fig at v1.0.0):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
@@ -44,20 +45,21 @@ yet; Kumquat lands after its v1.0 tag. See [v1.6 additions](#v16-additions).
 | Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
 | Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
 | Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `af9fb81` |
-| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.0 `2521759` |
+| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.1 `9d0f877` |
 | Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` |
 | Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` |
 | Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `1d5a162` |
 | Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` |
 | Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `8731c2e` |
+| Kumquat (PSP) | `kumquat-ffi` (kumquat) | `fb_kumquat_` | 1.6 | v1.0.0 `b82dc14` |
 
-`fbcore.h` declares 250 functions with Plum (230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
+`fbcore.h` declares 278 functions with Kumquat (250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
 before Pear). The release pins changed no signatures or
 layouts.
 
 ## Crate layout
 
-- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `durian-ffi`, `plum-ffi`) are `crate-type = ["rlib"]`
+- **The FFI crates** (`gba-ffi`, `nes-ffi`, `olive-ffi`, `snes-ffi`, `pear-ffi`, `fig-ffi`, `coconut-ffi`, `kiwi-ffi`, `cherry-ffi`, `durian-ffi`, `plum-ffi`, `kumquat-ffi`) are `crate-type = ["rlib"]`
   and must not be `staticlib`. They live
   in the emulator repos, next to the core whose API they wrap. Each exports `#[unsafe(no_mangle)]
   pub extern "C"` functions and depends only on its core (with `savestate` enabled), plus anything
@@ -73,7 +75,7 @@ layouts.
   pear-ffi; then `fb_pear_*`; then a types-only run for the v1.3 shared types
   `FB_DISPLAY_ASPECT_4_3`/`FbPadKind`/`FbFile` on the first v1.3 crate, fig-ffi; then `fb_fig_*`
   `fb_coconut_*`, `fb_kiwi_*`, `fb_cherry_*`, `fb_durian_*` with its own `FbDurianCab`, and
-  `fb_plum_*`,
+  `fb_plum_*`, `fb_kumquat_*` (v1.6; FbFile from fig-ffi),
   then `fbcore_*`, with the shared types excluded) and stitches
   `fbcore.h` together. A core missing from fbcore's
   dependencies is skipped, so any combination builds. `--check` fails if the committed header is
@@ -883,8 +885,8 @@ mirrored in `CoreTests.swift`, with the `game_id`.
 Frozen on 2026-10-14 at kumquat `932c9b4`, agreed between fruit-basket-ios, fruit-basket-android
 and Kumquat (PlayStation Portable, No. 14, `fb_kumquat_`), with both
 apps' review amendments folded in. Kumquat's copy, `docs/ffi-v1.6.md` in the kumquat repo, is the
-full text; this section is the summary the apps work from. No core in the app links v1.6 yet:
-Kumquat is added after its v1.0 tag ("Adding a core" in [RELEASING](RELEASING.md#adding-a-core)).
+full text; this section is the summary the apps work from. kumquat-ffi v1.0.0 (`b82dc14`) is
+the first linked v1.6 core (branch `kumquat`).
 The Rust names are binding, and any change is a new revision.
 
 ### Compatibility rule
@@ -1116,3 +1118,12 @@ doc), on Windows and on a case-sensitive Linux leg. The golden: **`hello.pbp` (K
   case-insensitive paths, containment, quiet between calls, a live stick, fixed PSP error codes,
   a 1 GiB free-space cap. States carry an identity and no host paths. No JIT on mobile. No core
   in the app links it yet; `fbcore.h` unchanged.
+- kumquat-ffi v1.0.0 (`b82dc14`, 2026-10-15, branch `kumquat`): the first v1.6 core in the app.
+  `fbcore.h` has 278 functions; fbcore checks Kumquat's v1.0 and v1.1 types and its `FbFile`
+  (`assert_fbfile!`). The workspace patches `rusty_h264-decoder` to kumquat's own copy at the
+  same rev and holds `chd` at 0.3.4; no `-sys` crate or `cc` step joins `libfbcore.a`. The
+  golden `kumquat-hello.pbp` (`4ffb41d17f9702b5`, `game_id` "psp-06494e2a2f2d5d8a") is in
+  `golden.rs` and `CoreTests.swift`. On disk its states are zlib-compressed like every fruit's (StateStore).
+- fig-ffi v1.0.1 (`9d0f877`, 2026-10-15): no ABI change; `fbcore.h` and the goldens unchanged.
+  Its state format is version 3 (the MDEC timing), so earlier Fig states are `FB_ERR_STATE` and
+  the boot falls back to the card, as FigTests checks.

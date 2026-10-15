@@ -159,7 +159,7 @@ The cores tag their releases. On Windows:
 4. Run `scripts/gen-header.sh --check`. If the ABI changed, regenerate and commit `fbcore.h`.
 5. Run `cargo build -p fbcore --release --locked --target aarch64-apple-ios` (and `-ios-sim`),
    then `scripts/check-symbols.sh rust/target/<target>/release/libfbcore.a`. Expect every
-   header function (250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83 before Pear) to be exported.
+   header function (278 with Kumquat, 250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83 before Pear) to be exported.
 6. Commit, push the branch, and wait for green CI.
 7. Have the Mac run the full 5-test FruitBasketScreenshots scheme on the branch head. It's
    required before a TestFlight build, and its Basket shot (10a) shows the pinned core versions.
@@ -171,11 +171,16 @@ The cores tag their releases. On Windows:
 Every re-pin so far (olive 0.1.0 → 0.2.0, mulberry 0.1.0 → 0.2.0 → 0.3.0, and all four cores
 on 2026-10-06) left `fbcore.h` and all six goldens unchanged.
 
-**Current pins (main; TestFlight 0.8.0, build `20261013.0351`, ships exactly these).** Every
-core is at its latest tag. The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
+**Current pins (branch `kumquat`, for the build after 0.8.0).** Every core is at its latest tag.
+The v1.0.0 re-pins moved only pear's three packages and fig's two, and left `fbcore.h` and every
 golden unchanged. Pear states carry over (STATE_VERSION 2 in both; a v0.2.0 state loads in v1.0.0
 and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0.2.0 or later
 (version 2): the app cold-boots and keeps the card (FigTests), and 0.7.0's What to Test said so.
+Fig v1.0.1 moves to state version 3 (the MDEC timing), so 0.7.0's and 0.8.0's Fig states are
+refused the same way; the movie fix and that go in the next What to Test. Kumquat's pin also
+patches `rusty_h264-decoder` to kumquat's own copy at the same rev (`rust/Cargo.toml`: a
+`[patch]` doesn't carry over to a git dependency) and holds `chd` at 0.3.4, as frozen in
+CORE-ABI v1.6.
 
 | Crate (repo) | Pinned | Commit (peeled) | Was |
 |---|---|---|---|
@@ -184,18 +189,20 @@ and replays the same frames). Fig states from 0.6.0 (version 1) don't load in v0
 | `olive-ffi` (olive) | v0.3.0 | `ac01397` | v0.2.0 `3ef3b93` |
 | `snes-ffi` (mulberry) | v0.3.1 | `fbb2790` | v0.3.0 `4a15cee` |
 | `pear-ffi` (pear) | v1.0.0 | `af9fb81` | v0.2.0 `0610ea7` (0.6.0); v0.1.1 `bdeb233` (0.5.0) |
-| `fig-ffi` (fig) | v1.0.0 | `2521759` | v0.2.0 `14f6a23` (never shipped); v0.1.1 `535fb12` (0.6.0) |
+| `fig-ffi` (fig) | v1.0.1 | `9d0f877` | v1.0.0 `2521759` (0.7.0, 0.8.0); v0.2.0 `14f6a23` (never shipped); v0.1.1 `535fb12` (0.6.0) |
 | `coconut-ffi` (coconut) | v1.0.0 | `52e57fb` | new in 0.8.0 |
 | `kiwi-ffi` (kiwi) | v1.0.0 | `c5e4afd` | new in 0.8.0 |
 | `cherry-ffi` (cherry) | v1.0.0 | `1d5a162` | new in 0.8.0 |
 | `durian-ffi` (durian) | v1.0.0 | `aba5862` | new in 0.8.0 |
 | `plum-ffi` (plum) | v1.0.0 | `8731c2e` | new in 0.8.0 |
+| `kumquat-ffi` (kumquat) | v1.0.0 | `b82dc14` | new after 0.8.0 |
 
 
 ## Adding a core
 
 A new fruit, as done for Olive and Mulberry (2026-10-05), Pear (2026-10-07), Fig (2026-10-08)
-Coconut, Kiwi, Cherry, Durian and Plum (2026-10-13). Start only on
+Coconut, Kiwi, Cherry, Durian and Plum (2026-10-13), and Kumquat (2026-10-15, the first fruit
+on the frame queue: `Fruit.usesFrameQueue`). Start only on
 an agreed ABI: a core that needs calls CORE-ABI lacks
 gets a new additive revision first (Pear: v1.2), written into [CORE-ABI.md](CORE-ABI.md).
 Work on a branch named after the fruit.

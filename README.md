@@ -1,9 +1,10 @@
 # Fruit Basket for iOS
 
-One iOS app with eleven Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
+One iOS app with twelve Fruit Basket emulators built in: **Strawberry** (Game Boy Advance, No. 2),
 **Fig** (PlayStation, No. 4), **Crabapple** (NES / Famicom,
 No. 7), **Mulberry** (Super Nintendo, No. 8), **Olive** (Game Boy / Game Boy Color, No. 9),
-**Pear** (Nintendo DS, No. 10), **Plum** (Genesis / Mega Drive, No. 11), **Cherry** (Master System / Game Gear, No. 17), **Kiwi** (PC
+**Pear** (Nintendo DS, No. 10), **Plum** (Genesis / Mega Drive, No. 11), **Kumquat**
+(PlayStation Portable, No. 14), **Cherry** (Master System / Game Gear, No. 17), **Kiwi** (PC
 Engine, No. 18), **Durian** (Neo Geo, No. 21) and **Coconut** (Atari 2600, No. 22). The Rust cores are linked in-process behind a C ABI; the app is
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
@@ -14,7 +15,8 @@ Durian and Coconut (new in 0.8.0).
 Earlier builds were 0.1.0 (`20261004.2122`, GBA + NES, play-tested on a device), 0.2.0
 (`20261005.2308`, Olive and Mulberry added), 0.3.0 (`20261006.0219`, Mulberry v0.3.0), 0.4.0
 (`20261007.0414`, all four re-pinned), 0.5.0 (`20261007.2302`, Pear added), 0.6.0
-(`20261008.1414`, Fig added) and 0.7.0 (`20261008.1720`, Pear and Fig v1.0.0). See
+(`20261008.1414`, Fig added) and 0.7.0 (`20261008.1720`, Pear and Fig v1.0.0). Kumquat (v1.0.0, the first fruit on the
+frame queue) and Fig v1.0.1 are on branch `kumquat`, for the next build. See
 the git history for the earlier milestones.
 
 ## What it does
