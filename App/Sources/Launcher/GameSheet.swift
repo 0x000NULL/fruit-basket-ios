@@ -144,6 +144,8 @@ private struct SavesSheet: View {
     let states: StateStore
     let load: (Int) -> Void
     @State private var slots: [SlotInfo?] = []
+    /// Measured, so the tiles take their column (PauseView.slotGrid says why).
+    @State private var rowWidth: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
@@ -152,7 +154,8 @@ private struct SavesSheet: View {
                 ForEach(1...StateStore.slotCount, id: \.self) { slot in
                     let info = slots.indices.contains(slot - 1) ? slots[slot - 1] : nil
                     StateSlotTile(number: slot, aspect: game.slotAspect, thumbnail: info?.thumbnail,
-                                  savedAt: info.map { PauseView.slotTime($0.savedAt) })
+                                  savedAt: info.map { PauseView.slotTime($0.savedAt) },
+                                  width: rowWidth > 0 ? ((rowWidth - Spacing.s10) / 2).rounded(.down) : nil)
                         .onTapGesture { if info != nil { load(slot) } }
                         .contextMenu {
                             if info != nil {
@@ -165,6 +168,8 @@ private struct SavesSheet: View {
                         }
                 }
             }
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             FactRow("Battery save", FileManager.default.fileExists(atPath: game.saveURL.path(percentEncoded: false))
                 ? "\(game.saveURL.lastPathComponent), beside the game" : "none yet", onShelf: true)
             Spacer()

@@ -11,24 +11,35 @@ struct StateSlotTile: View {
     var thumbnail: UIImage?
     var savedAt: String?
     var selected = false
+    /// The tile's width, measured by the grid. On iOS 26 (iPhone 17 simulator) a tile left to
+    /// size itself shrank to its content: a ~20 pt box under a label-wide tile (0.8.0 and 0.9.0
+    /// tours). Nil keeps the flexible sizing, for previews.
+    var width: CGFloat?
+
+    /// The picture box sits inside the 3 pt selection outline, so it is that much narrower.
+    private var boxWidth: CGFloat? {
+        width.map { $0 - 2 * (selected ? Border.heavy : 0) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s6) {
-            ZStack {
-                if let thumbnail {
-                    Image(uiImage: thumbnail)
-                        .resizable()
-                        .interpolation(.none) // pixel art: never smooth
-                        .aspectRatio(aspect, contentMode: .fill)
-                } else {
-                    Text("Empty")
-                        .typeStyle(TypeScale.fieldLabel)
-                        .foregroundStyle(Ink.shelfMuted)
+            Color.clear
+                .aspectRatio(aspect, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .frame(width: boxWidth, height: boxWidth.map { $0 / aspect })
+                .overlay {
+                    if let thumbnail {
+                        Image(uiImage: thumbnail)
+                            .resizable()
+                            .interpolation(.none) // pixel art: never smooth
+                            .aspectRatio(aspect, contentMode: .fill)
+                    } else {
+                        Text("Empty")
+                            .typeStyle(TypeScale.fieldLabel)
+                            .foregroundStyle(Ink.shelfMuted)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity)
-            .aspectRatio(aspect, contentMode: .fit)
-            .clipped()
+                .clipped()
             .overlay {
                 if thumbnail != nil {
                     Rectangle().strokeBorder(Ink.shelfInk, lineWidth: Border.strong)
@@ -52,6 +63,7 @@ struct StateSlotTile: View {
                 }
             }
         }
+        .frame(width: width, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(thumbnail == nil ? "State \(number), empty" : "State \(number), saved \(savedAt ?? "")")

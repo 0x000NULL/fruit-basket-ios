@@ -14,6 +14,8 @@ struct PauseView: View {
     @State private var showingDiscs = false
     /// Olive: whether a palette pick applies to every Game Boy game (default) or this one.
     @State private var paletteEveryGame = true
+    /// The slot row's width, measured (slotGrid).
+    @State private var slotRowWidth: CGFloat = 0
     @Environment(\.symmetricInset) private var symmetricInset
 
     private var fruit: Fruit { session.game.fruit }
@@ -207,37 +209,37 @@ struct PauseView: View {
         }
     }
 
-    /// Rows of equal-width tiles. This was a LazyVGrid of flexible columns, and in the 0.9.0 tour
-    /// (iPhone 17 simulator) its columns fell to their 10 pt minimum, leaving "E…" boxes. Plain
-    /// stacks share the width out themselves, and the 64 pt floor keeps a tile readable even if
-    /// the width offered is none (4 tiles fit in an iPhone SE's 343 pt).
+    /// Rows of tiles at a width measured from the row. Left to size themselves, the tiles shrank
+    /// to their content on iOS 26 (iPhone 17 simulator): "E…" boxes in the 0.8.0 and 0.9.0 tours,
+    /// first under a LazyVGrid, then under plain stacks. The 64 pt floor keeps a tile readable
+    /// (4 fit in an iPhone SE's 343 pt).
     private func slotGrid(columns: Int) -> some View {
-        VStack(spacing: Spacing.s10) {
+        let tileWidth: CGFloat? = slotRowWidth > 0
+            ? max(64, ((slotRowWidth - Spacing.s10 * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down))
+            : nil
+        return VStack(alignment: .leading, spacing: Spacing.s10) {
             ForEach(Array(stride(from: 1, through: StateStore.slotCount, by: columns)), id: \.self) { first in
                 HStack(alignment: .top, spacing: Spacing.s10) {
-                    ForEach(first..<(first + columns), id: \.self) { slot in
-                        if slot <= StateStore.slotCount {
-                            slotTile(slot)
-                        } else {
-                            Color.clear.frame(minWidth: 64, maxWidth: .infinity, maxHeight: 0)
-                        }
+                    ForEach(first..<min(first + columns, StateStore.slotCount + 1), id: \.self) { slot in
+                        slotTile(slot, width: tileWidth)
                     }
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { slotRowWidth = $0 }
     }
 
-    private func slotTile(_ slot: Int) -> some View {
+    private func slotTile(_ slot: Int, width: CGFloat?) -> some View {
         let info = session.slots[slot - 1]
         return StateSlotTile(
             number: slot,
             aspect: session.game.slotAspect,
             thumbnail: info?.thumbnail,
             savedAt: info.map { Self.slotTime($0.savedAt) },
-            selected: slot == session.selectedSlot
+            selected: slot == session.selectedSlot,
+            width: width
         )
-        .frame(minWidth: 64, maxWidth: .infinity)
         .onTapGesture { tap(slot) }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(picking && info != nil ? "Loads this state" : "Makes this the slot Save and Load use")
