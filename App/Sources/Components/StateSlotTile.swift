@@ -52,14 +52,16 @@ struct StateSlotTile: View {
                 if selected { Rectangle().strokeBorder(Ink.shelfInk, lineWidth: Border.heavy) }
             }
 
-            HStack(spacing: Spacing.s6) {
-                Text("State \(number)")
-                    .typeStyle(TypeScale.fieldLabel)
-                    .foregroundStyle(Ink.shelfInk)
-                if let savedAt {
-                    Text(savedAt)
-                        .typeStyle(TypeScale.dataS)
-                        .foregroundStyle(Ink.shelfMuted)
+            // One line when it fits (the Saves sheet); otherwise the time goes under the label.
+            // Squeezed into a Pause tile they wrapped mid-word: "STAT / E 1" beside "11:15 / AM".
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s6) {
+                    label
+                    time
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    label
+                    time
                 }
             }
         }
@@ -68,6 +70,24 @@ struct StateSlotTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(thumbnail == nil ? "State \(number), empty" : "State \(number), saved \(savedAt ?? "")")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var label: some View {
+        Text("State \(number)")
+            .typeStyle(TypeScale.fieldLabel)
+            .foregroundStyle(Ink.shelfInk)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    @ViewBuilder private var time: some View {
+        if let savedAt {
+            Text(savedAt)
+                .typeStyle(TypeScale.dataS)
+                .foregroundStyle(Ink.shelfMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
     }
 }
 

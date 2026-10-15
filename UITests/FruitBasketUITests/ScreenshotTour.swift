@@ -723,6 +723,10 @@ final class ScreenshotTour: XCTestCase {
             // Let the reveal's scroll come to rest: with more seeded covers, a tap mid-deceleration
             // once opened no Game sheet (testOliveTour, 7/8 at df1e87d; it passed alone).
             settle(0.4)
+        } else if identifier.hasPrefix("pause.") {
+            // Pause scrolls (landscape always, portrait for some fruits): bring the control into
+            // view first, whichever way it lies.
+            scrollPause(to: target)
         }
         if !waitForHittable(target) {
             // Record the state at the moment of failure; the hierarchy XCTest attaches later is
@@ -850,12 +854,28 @@ final class ScreenshotTour: XCTestCase {
     /// Scrolls Pause until `target` is hittable. Swipes go to the Pause scroll view itself: in
     /// landscape the panel is on the right, and app.swipeUp() lands on the game.
     private func revealInPause(_ target: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        scrollPause(to: target)
+        XCTAssertTrue(waitForHittable(target), what, file: file, line: line)
+    }
+
+    /// Scrolls Pause either way until `target` lies inside the scroll view. It works from frames,
+    /// not isHittable: asking an element scrolled off the top for its hittability fails the test
+    /// ("Activation point invalid", testPearTour at 3cb4ff1).
+    private func scrollPause(to target: XCUIElement) {
         let scroll = element("pause.scroll")
-        for _ in 0..<4 where !target.isHittable {
-            if scroll.exists { scroll.swipeUp() } else { app.swipeUp() }
+        guard poll(timeout, { target.exists }), scroll.exists else { return }
+        for _ in 0..<6 {
+            let view = scroll.frame.intersection(app.windows.firstMatch.frame)
+            let frame = target.frame
+            if frame.minY < view.minY {
+                scroll.swipeDown()
+            } else if frame.maxY > view.maxY {
+                scroll.swipeUp()
+            } else {
+                return
+            }
             settle(0.3)
         }
-        XCTAssertTrue(waitForHittable(target), what, file: file, line: line)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
