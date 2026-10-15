@@ -92,8 +92,28 @@ private struct OverlayControlView: View {
     }
 
     private func label(_ token: TypeToken) -> some View {
-        Text(item.label).typeStyle(token).foregroundStyle(Ink.shelfInk)
+        Group {
+            if let symbol = Self.arrowSymbols[item.label] {
+                // The N64's C keys. As text, U+25C0 and U+25B6 fall back to blue colour emoji
+                // on iOS (the 0.10.0 tour, 98b/98d); a symbol is always shelf ink.
+                Image(systemName: symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: item.frame.width * 0.34, height: item.frame.width * 0.34)
+                    .foregroundStyle(Ink.shelfInk)
+            } else {
+                Text(item.label).typeStyle(token).foregroundStyle(Ink.shelfInk)
+            }
+        }
     }
+
+    /// Arrow labels drawn as SF Symbols, never as text.
+    private static let arrowSymbols = [
+        "▲": "arrowtriangle.up.fill",
+        "▼": "arrowtriangle.down.fill",
+        "◀": "arrowtriangle.left.fill",
+        "▶": "arrowtriangle.right.fill",
+    ]
 }
 
 /// D-pad cross; arms are 31% of the size (48 of 156 in the mockup).

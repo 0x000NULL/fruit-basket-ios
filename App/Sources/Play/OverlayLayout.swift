@@ -754,7 +754,7 @@ struct OverlayLayout: Sendable {
     }
 
     /// Starfruit (N64) portrait (UI-SPEC §21), from the top 440 pt above the safe-area bottom:
-    /// L and R (88x44) at the top corners with Z (88x44) under L; the d-pad (120) at left 20 with
+    /// L and R (88x44) at the top corners with Z (88x44, a shoulder like L) under L; the d-pad (120) at left 20 with
     /// the stick (128) centred under it; the C buttons as a 132 diamond (44 pt keys) at right 16
     /// level with the d-pad, B (52) up and left of A (64) under it; Start centred along the bottom.
     /// A = bit B, B = bit Y, Z = bit L2, the C buttons bits 17-20 (CORE-ABI v1.5).
@@ -767,7 +767,7 @@ struct OverlayLayout: Sendable {
         var items: [OverlayItem] = [
             OverlayItem(control: .button(.l), frame: CGRect(x: l, y: sb - 440, width: 88, height: 44), shape: .shoulderLeft, label: "L"),
             OverlayItem(control: .button(.r), frame: CGRect(x: r - 88, y: sb - 440, width: 88, height: 44), shape: .shoulderRight, label: "R"),
-            OverlayItem(control: .button(.l2), frame: CGRect(x: l, y: sb - 390, width: 88, height: 44), shape: .rect, label: "Z"),
+            OverlayItem(control: .button(.l2), frame: CGRect(x: l, y: sb - 390, width: 88, height: 44), shape: .shoulderLeft, label: "Z"),
             OverlayItem(control: .dpad, frame: dpad, shape: .cross, label: ""),
             OverlayItem(control: .stick, frame: CGRect(x: dpad.midX - 64, y: dpad.maxY + 12, width: 128, height: 128), shape: .stick, label: ""),
         ]
@@ -795,7 +795,7 @@ struct OverlayLayout: Sendable {
             OverlayItem(control: .pause, frame: CGRect(x: l, y: 14, width: 44, height: 36), shape: .rect, label: "Pause"),
             OverlayItem(control: .fastForward, frame: CGRect(x: l + 44 + 8, y: 14, width: 44, height: 36), shape: .rect, label: "FF"),
             OverlayItem(control: .button(.l), frame: CGRect(x: l, y: 58, width: 72, height: 36), shape: .shoulderLeft, label: "L"),
-            OverlayItem(control: .button(.l2), frame: CGRect(x: l + 72 + 6, y: 58, width: 72, height: 36), shape: .rect, label: "Z"),
+            OverlayItem(control: .button(.l2), frame: CGRect(x: l + 72 + 6, y: 58, width: 72, height: 36), shape: .shoulderLeft, label: "Z"),
             OverlayItem(control: .button(.r), frame: CGRect(x: r - 72, y: 58, width: 72, height: 36), shape: .shoulderRight, label: "R"),
             OverlayItem(control: .dpad, frame: CGRect(x: stick.midX - 50, y: 104, width: 100, height: 100), shape: .cross, label: ""),
             OverlayItem(control: .stick, frame: stick, shape: .stick, label: ""),
