@@ -35,7 +35,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.ethanaldrich.fruitbasket
         # The version TestFlight shows. Bump it here for each release (docs/RELEASING.md);
         # scripts/release.sh --marketing X.Y.Z overrides it for one build.
-        MARKETING_VERSION: "0.10.0"
+        MARKETING_VERSION: "0.10.1"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic
         SUPPORTS_MACCATALYST: NO
