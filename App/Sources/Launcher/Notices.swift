@@ -10,12 +10,12 @@ struct Notices: Decodable, Sendable {
         /// Section order and titles on the Licences screen.
         var title: String {
             switch self {
-            case .core: "Fruit Basket cores"
+            case .core: "Fruit Basket"
             case .std: "Rust standard library"
             case .crate: "Libraries"
             case .data: "Data"
             case .font: "Fonts"
-            case .maven: "Android libraries"
+            case .maven: "Maven libraries"
             }
         }
     }
@@ -33,6 +33,8 @@ struct Notices: Decodable, Sendable {
         let usedBy: [String]
         let kind: Kind
         let credit: String?
+        /// The app's own entry (the root crate), first among the cores.
+        let root: Bool?
 
         var id: String { "\(kind.rawValue):\(name)" }
     }
@@ -52,8 +54,30 @@ struct Notices: Decodable, Sendable {
 
     func entries(_ kind: Kind) -> [Entry] { entries.filter { $0.kind == kind } }
 
-    /// The licence texts then the NOTICE texts of an entry, in order; unknown ids are skipped.
-    func fullText(_ entry: Entry) -> [String] {
-        (entry.texts + entry.notices).compactMap { texts[$0] }
+    /// An entry's licence texts, in order; unknown ids are skipped.
+    func licenceTexts(_ entry: Entry) -> [String] { entry.texts.compactMap { texts[$0] } }
+
+    /// An entry's NOTICE texts (Apache-2.0 4(d)), shown under a "Notice" eyebrow.
+    func noticeTexts(_ entry: Entry) -> [String] { entry.notices.compactMap { texts[$0] } }
+
+    /// The lines above an entry's copyright: version(s), licence, who uses it. Same wording as
+    /// Android's Notices.facts (UI-SPEC, Settings › About › Licences).
+    func facts(_ entry: Entry) -> [String] {
+        var lines: [String] = []
+        if !entry.versions.isEmpty {
+            lines.append((entry.versions.count == 1 ? "Version " : "Versions ") + entry.versions.joined(separator: ", "))
+        }
+        lines.append("Licence: " + entry.licence + (entry.chosen != entry.licence ? ", used under \(entry.chosen)" : ""))
+        if let used = usedBy(entry) { lines.append("Used by \(used)") }
+        return lines
     }
+
+    /// A crate no core links is the app's own; cores, std and fonts say nothing.
+    private func usedBy(_ entry: Entry) -> String? {
+        if entry.kind == .core || entry.usedBy.isEmpty { return entry.kind == .crate ? "the app" : nil }
+        if entry.usedBy.count == coreCount { return "every core" }
+        return entry.usedBy.joined(separator: ", ")
+    }
+
+    private var coreCount: Int { entries.filter { $0.kind == .core && $0.root != true }.count }
 }

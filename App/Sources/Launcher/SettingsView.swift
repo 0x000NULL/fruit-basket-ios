@@ -172,7 +172,8 @@ struct LicencesView: View {
                         Section(kind.title) {
                             ForEach(entries) { entry in
                                 NavigationLink {
-                                    NoticeView(entry: entry, texts: notices.fullText(entry))
+                                    NoticeView(entry: entry, facts: notices.facts(entry),
+                                               texts: notices.licenceTexts(entry), notices: notices.noticeTexts(entry))
                                 } label: {
                                     LabeledContent(entry.name, value: entry.chosen)
                                 }
@@ -195,25 +196,27 @@ struct LicencesView: View {
     }
 }
 
-/// One notice: what it is and who uses it, then each licence and NOTICE text in full.
+/// One notice: its facts (version, licence, who uses it), copyright, credit, then each licence
+/// text in full and each NOTICE under a "Notice" eyebrow.
 private struct NoticeView: View {
     let entry: Notices.Entry
+    let facts: [String]
     let texts: [String]
+    let notices: [String]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if !entry.versions.isEmpty {
-                    LabeledContent("Version", value: entry.versions.joined(separator: ", "))
-                }
-                LabeledContent("Licence", value: entry.licence)
-                if !entry.usedBy.isEmpty {
-                    LabeledContent("Used by", value: entry.usedBy.joined(separator: ", "))
-                }
+                ForEach(facts, id: \.self) { Text($0).font(.subheadline) }
                 ForEach(entry.copyright, id: \.self) { Text($0).font(.footnote) }
                 if let credit = entry.credit { Text(credit).font(.footnote) }
                 ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
                     Divider()
+                    Text(text).font(.system(.footnote, design: .monospaced))
+                }
+                ForEach(Array(notices.enumerated()), id: \.offset) { _, text in
+                    Divider()
+                    Text("Notice").typeStyle(TypeScale.eyebrow).foregroundStyle(Ink.muted)
                     Text(text).font(.system(.footnote, design: .monospaced))
                 }
             }

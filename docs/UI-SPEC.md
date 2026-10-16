@@ -267,11 +267,16 @@ Grouped list, styled with `eyebrow` group labels and `ui` rows:
   games, saves and states.
 - **About:** app version and build, core versions, Licences.
 - **Licences** shows the generated `notices.json` (schema 1), one section per kind in this
-  order: the app and its cores, the Rust standard library, Libraries (every linked crate), Data
-  (compiled-in data, a credit line only), Fonts, and on Android its Maven libraries. A row is the
-  name with the licence shipped; it opens the versions, the SPDX expression, the cores that use
-  it, the copyright lines, the credit, then each licence and NOTICE text in full. Debug builds
-  add the test-ROM credits at the end. `scripts/gen-licences.py` (in this repo; Android carries
+  order: **Fruit Basket** (the app, then the 13 cores), **Rust standard library**,
+  **Libraries** (every linked crate), **Data** (compiled-in data, a credit line only),
+  **Fonts**, and on Android **Maven libraries** (one row per group id, listing each module and
+  its version). A row is the name with the licence shipped. Opened, it shows its facts, then
+  the copyright lines, the credit, each licence text in full, and each NOTICE under a "Notice"
+  eyebrow. The facts, in this wording: "Version 1.3.3" (or "Versions 0.8.9, 0.9.1"; none when
+  the entry has no version); "Licence: <SPDX expression>", plus ", used under <chosen>" when
+  the shipped licence is a choice from it; for crates and data only, "Used by every core" when
+  all 13 link it, "Used by the app" for a crate no core links, else "Used by" and the cores'
+  names. Debug builds add the test-ROM credits at the end. `scripts/gen-licences.py` (in this repo; Android carries
   a byte-identical copy) writes the file from `cargo metadata` for the release targets plus
   `licences/` (`notes.toml`, `extra/`, `std.json`, `fonts.json`); CI fails when a linked crate
   has no text, a compiled-in data file isn't acknowledged, or the file is out of date.
