@@ -753,12 +753,13 @@ final class ScreenshotTour: XCTestCase {
         settle(0.5)
         shot("11-settings")
 
-        // Licences sits at the foot of About, below the fold.
-        let licences = element("settings.licences")
-        for _ in 0..<8 where !(licences.exists && licences.isHittable) { app.swipeUp() }
+        // Licences sits at the foot of About, below the fold; chd is in Libraries, below the app
+        // and its 13 cores, and the List doesn't create its row until it is scrolled near.
+        reveal(element("settings.licences"))
         tap("settings.licences", expecting: "licences.list")
         settle(0.5)
         shot("11a-licences")
+        reveal(element("licences.crate.chd"))
         tap("licences.crate.chd", expecting: "licences.notice")
         settle(0.5)
         shot("11b-licence-chd")
