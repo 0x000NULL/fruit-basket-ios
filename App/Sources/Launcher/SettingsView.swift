@@ -155,50 +155,71 @@ struct SettingsView: View {
     }
 }
 
-/// Licences: the bundled fonts (OFL 1.1), the cores, and the test-ROM credits.
+/// Licences: every entry of the generated `notices.json` (the cores, the Rust standard library,
+/// each linked crate, compiled-in data, the fonts), one section per kind, each opening its full
+/// licence and NOTICE texts; then the Debug-only test-ROM credits.
 struct LicencesView: View {
-    private struct Item: Identifiable {
-        let title: String
-        let detail: String
-        let file: String?
-        var id: String { title }
-    }
+    private let notices = Notices.bundled()
 
-    private let items = [
-        Item(title: "Archivo", detail: "SIL Open Font License 1.1", file: "OFL-Archivo"),
-        Item(title: "Source Serif 4", detail: "SIL Open Font License 1.1", file: "OFL-SourceSerif4"),
-        Item(title: "IBM Plex Mono", detail: "SIL Open Font License 1.1", file: "OFL-IBMPlexMono"),
-        Item(title: "Silkscreen", detail: "SIL Open Font License 1.1", file: "OFL-Silkscreen"),
-        Item(title: "Strawberry (GBA core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Crabapple (NES core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Olive (Game Boy core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Mulberry (SNES core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Pear (DS core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Fig (PS1 core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Coconut (2600 core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Kiwi (PC Engine core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Cherry (Master System / Game Gear core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Plum (Genesis core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Durian (Neo Geo core)", detail: "MIT · Ethan Aldrich; its set database comes from MAME's hash/neogeo.xml (CC0)", file: nil),
-        Item(title: "Starfruit (N64 core)", detail: "MIT · Ethan Aldrich", file: nil),
-        Item(title: "Kumquat (PSP core)", detail: "MIT · Ethan Aldrich; movies through rusty_h264 (BSD-2-Clause), CHD images through chd-rs (BSD-3-Clause)", file: "Licences-Kumquat"),
-        Item(title: "Test ROMs (Debug builds only)", detail: "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE) · Fig's hello.exe as fig-hello.exe and its test disc (MIT, Ethan Aldrich; built with PSn00bSDK, whose libpsn00b is MPL-2.0, notices in test-roms/ps1/fig-test-disc.NOTICE.txt) · Coconut's hello.a26 as coconut-hello.a26 (MIT, Ethan Aldrich; no third-party code) · Kiwi's hello.pce as kiwi-hello.pce (MIT, Ethan Aldrich; no third-party code) · Cherry's hello.sms as cherry-hello.sms (MIT, Ethan Aldrich; no third-party code) · Durian's test sets durian-hello.neo, durian-hello.zip and durian-helloc.zip (MIT, Ethan Aldrich; no BIOS) · Plum's plum-hello.md (MIT, Ethan Aldrich; no third-party code) · Kumquat's hello.pbp as kumquat-hello.pbp (MIT, Ethan Aldrich; built with pspsdk (BSD), newlib and libgcc, notices in test-roms/psp/kumquat-hello.NOTICE.txt) · Starfruit's hello.z64 as starfruit-hello.z64 (MIT, Ethan Aldrich; built with libdragon, released under the Unlicense)", file: nil),
-    ]
+    private static let testROMs = "jsmolka/gba-tests (MIT, Julian Smolka) · 100thCoin/AccuracyCoin (MIT, Chris Siebert) · dmg-acid2, cgb-acid2 (MIT, Matt Currie) · undisbeliever INIDISP tests (MIT, Marcus Rowe) · Pear's hello.nds as pear-hello.nds (MIT, Ethan Aldrich; built with BlocksDS, notices in test-roms/nds/NOTICE) · Fig's hello.exe as fig-hello.exe and its test disc (MIT, Ethan Aldrich; built with PSn00bSDK, whose libpsn00b is MPL-2.0, notices in test-roms/ps1/fig-test-disc.NOTICE.txt) · Coconut's hello.a26 as coconut-hello.a26 (MIT, Ethan Aldrich; no third-party code) · Kiwi's hello.pce as kiwi-hello.pce (MIT, Ethan Aldrich; no third-party code) · Cherry's hello.sms as cherry-hello.sms (MIT, Ethan Aldrich; no third-party code) · Durian's test sets durian-hello.neo, durian-hello.zip and durian-helloc.zip (MIT, Ethan Aldrich; no BIOS) · Plum's plum-hello.md (MIT, Ethan Aldrich; no third-party code) · Kumquat's hello.pbp as kumquat-hello.pbp (MIT, Ethan Aldrich; built with pspsdk (BSD), newlib and libgcc, notices in test-roms/psp/kumquat-hello.NOTICE.txt) · Starfruit's hello.z64 as starfruit-hello.z64 (MIT, Ethan Aldrich; built with libdragon, released under the Unlicense)"
 
     var body: some View {
-        List(items) { item in
-            if let file = item.file, let url = Bundle.main.url(forResource: file, withExtension: "txt"),
-               let text = try? String(contentsOf: url, encoding: .utf8) {
-                NavigationLink {
-                    ScrollView { Text(text).font(.system(.footnote, design: .monospaced)).padding() }
-                        .navigationTitle(item.title)
-                } label: {
-                    LabeledContent(item.title, value: item.detail)
+        List {
+            if let notices {
+                ForEach(Notices.Kind.allCases, id: \.self) { kind in
+                    let entries = notices.entries(kind)
+                    if !entries.isEmpty {
+                        Section(kind.title) {
+                            ForEach(entries) { entry in
+                                NavigationLink {
+                                    NoticeView(entry: entry, texts: notices.fullText(entry))
+                                } label: {
+                                    LabeledContent(entry.name, value: entry.chosen)
+                                }
+                                .accessibilityIdentifier("licences.\(entry.kind.rawValue).\(entry.name)")
+                            }
+                        }
+                    }
                 }
             } else {
-                LabeledContent(item.title, value: item.detail)
+                Text("The licence notices are missing from this build.")
             }
+            #if DEBUG
+            Section("Test ROMs (Debug builds only)") {
+                Text(Self.testROMs).font(.footnote)
+            }
+            #endif
         }
         .navigationTitle("Licences")
+        .accessibilityIdentifier("licences.list")
+    }
+}
+
+/// One notice: what it is and who uses it, then each licence and NOTICE text in full.
+private struct NoticeView: View {
+    let entry: Notices.Entry
+    let texts: [String]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if !entry.versions.isEmpty {
+                    LabeledContent("Version", value: entry.versions.joined(separator: ", "))
+                }
+                LabeledContent("Licence", value: entry.licence)
+                if !entry.usedBy.isEmpty {
+                    LabeledContent("Used by", value: entry.usedBy.joined(separator: ", "))
+                }
+                ForEach(entry.copyright, id: \.self) { Text($0).font(.footnote) }
+                if let credit = entry.credit { Text(credit).font(.footnote) }
+                ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
+                    Divider()
+                    Text(text).font(.system(.footnote, design: .monospaced))
+                }
+            }
+            .padding()
+            .accessibilityIdentifier("licences.notice")
+        }
+        .navigationTitle(entry.name)
     }
 }

@@ -752,6 +752,16 @@ final class ScreenshotTour: XCTestCase {
         tap("tab.settings", expecting: "settings.appearance")
         settle(0.5)
         shot("11-settings")
+
+        // Licences sits at the foot of About, below the fold.
+        let licences = element("settings.licences")
+        for _ in 0..<8 where !(licences.exists && licences.isHittable) { app.swipeUp() }
+        tap("settings.licences", expecting: "licences.list")
+        settle(0.5)
+        shot("11a-licences")
+        tap("licences.crate.chd", expecting: "licences.notice")
+        settle(0.5)
+        shot("11b-licence-chd")
     }
 
     // MARK: Helpers
