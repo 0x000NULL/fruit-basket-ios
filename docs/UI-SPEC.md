@@ -72,7 +72,8 @@ load from the network.
 | IBM Plex Mono | Regular, Medium | OFL 1.1 |
 | Silkscreen | Regular, Bold | OFL 1.1 |
 
-Each licence file goes beside the fonts and is listed in Settings › About › Licences.
+Each licence file goes beside the fonts and is listed in Settings › About › Licences (through
+`licences/fonts.json`, see About below).
 
 ### 1.3 Layout and safe areas
 
@@ -264,8 +265,16 @@ Grouped list, styled with `eyebrow` group labels and `ui` rows:
   (on).
 - **Storage:** "Open in Files" (shows how to find Fruit Basket in Files), and the space used by
   games, saves and states.
-- **About:** app version and build, core versions, Licences (fonts and core licences),
-  Acknowledgements.
+- **About:** app version and build, core versions, Licences.
+- **Licences** shows the generated `notices.json` (schema 1), one section per kind in this
+  order: the app and its cores, the Rust standard library, Libraries (every linked crate), Data
+  (compiled-in data, a credit line only), Fonts, and on Android its Maven libraries. A row is the
+  name with the licence shipped; it opens the versions, the SPDX expression, the cores that use
+  it, the copyright lines, the credit, then each licence and NOTICE text in full. Debug builds
+  add the test-ROM credits at the end. `scripts/gen-licences.py` (in this repo; Android carries
+  a byte-identical copy) writes the file from `cargo metadata` for the release targets plus
+  `licences/` (`notes.toml`, `extra/`, `std.json`, `fonts.json`); CI fails when a linked crate
+  has no text, a compiled-in data file isn't acknowledged, or the file is out of date.
 
 ### 3.7 Night (`Launcher-Night.dc.html`)
 

@@ -16,7 +16,12 @@ final class LicencesTests: XCTestCase {
         let notices = try notices()
         XCTAssertFalse(notices.entries.isEmpty)
         for entry in notices.entries {
-            XCTAssertFalse(entry.texts.isEmpty, "\(entry.name) has no licence text")
+            // A data entry (a set list, a public-domain font) is a credit line, not a licence text.
+            if entry.kind == .data {
+                XCTAssertNotNil(entry.credit, "\(entry.name) has no credit")
+            } else {
+                XCTAssertFalse(entry.texts.isEmpty, "\(entry.name) has no licence text")
+            }
             for id in entry.texts + entry.notices {
                 let text = try XCTUnwrap(notices.texts[id], "\(entry.name): text \(id) is missing")
                 XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(entry.name): text \(id) is empty")

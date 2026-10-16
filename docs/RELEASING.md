@@ -238,7 +238,10 @@ Work on a branch named after the fruit.
 7. **Swift.** The `Fruit` case and its switches in `FruitCore.swift`, a `<X>Core.swift` wrapper,
    and every other exhaustive switch the compiler finds (`StateSlotTile.slotAspect`,
    `OverlayLayout.make` plus the fruit's two layouts, Pause's action buttons, the Play top
-   bar). Settings › About gets the core version and Licences a line. The 16 px `sprite-<x>`
+   bar). Settings › About gets the core version. For Licences, add the core's repo to
+   `licences/notes.toml` (`[cores]` and `[core-credits]`, plus any `include_*` data under
+   `[data]`) and run `scripts/gen-licences.py` (the command is in ci.yml); Android's copy of
+   notes.toml gets the same lines. Re-pinning a core reruns it too. The 16 px `sprite-<x>`
    (day and night) comes from the core repo's branding; the Basket icon usually exists already.
    Remove the fruit's `GrowingFruit` tile.
 8. **Tests.** A `<X>Tests.swift` for the fruit's rules, the fruit in `OverlayLayoutTests`'
