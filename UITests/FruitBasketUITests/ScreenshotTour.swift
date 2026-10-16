@@ -851,15 +851,32 @@ final class ScreenshotTour: XCTestCase {
     /// to, and the grid keeps its scroll position across visits, so the target may be above.
     /// Not `swipeUp()`: a fling from the app's centre twice (2026-10-08) left a cover or card
     /// below the fold.
+    /// Once the target exists, the direction comes from its frame against the visible band
+    /// (below the status bar, above the tab bar), as `scrollPause(to:)` does for Pause: the
+    /// Basket grows a card per fruit, and a fixed run of drags up then down left the thirteenth
+    /// card below the fold under load (testKiwiTour at c63d1a0, testStarfruitTour at e3ad3d7).
+    /// A target a lazy grid hasn't made yet is looked for further down first, then back up.
     private func reveal(_ target: XCUIElement) {
         if poll(1, { target.exists && target.isHittable }) { return }
-        for _ in 0..<8 where !(target.exists && target.isHittable) {
-            drag(up: true)
-            _ = poll(1) { target.exists && target.isHittable }
-        }
-        for _ in 0..<12 where !(target.exists && target.isHittable) {
-            drag(up: false)
-            _ = poll(1) { target.exists && target.isHittable }
+        let window = app.windows.firstMatch.frame
+        let tabs = element("tab.library")
+        let bandBottom = tabs.exists ? tabs.frame.minY : window.maxY
+        let bandTop = window.minY + 60
+        var blind = 0
+        for _ in 0..<20 {
+            if target.exists {
+                let frame = target.frame
+                if frame.minY >= bandTop, frame.maxY <= bandBottom {
+                    if poll(1, { target.isHittable }) { return }
+                    drag(up: true) // inside the band but covered: nudge it up
+                } else {
+                    drag(up: frame.maxY > bandBottom)
+                }
+            } else {
+                drag(up: blind < 8)
+                blind += 1
+            }
+            settle(0.4)
         }
     }
 
