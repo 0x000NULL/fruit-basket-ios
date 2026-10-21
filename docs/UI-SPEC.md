@@ -1123,3 +1123,127 @@ queue (§7), as Kumquat does.
   `starfruit-hello.z64`, seeded in the Library. Its golden (60 frames, default Expansion Pak:
   320×237, `d48b21527211f159`) and `game_id` (`n64-2db94bd5470db650`) are in `golden.rs` and
   `CoreTests.swift`.
+
+## 22. Peach (Sega Saturn)
+
+There is no phone mock for Peach; this section is the spec, and the Android app follows it too.
+The core is CORE-ABI v1.8 (peach's `docs/ffi-v1.8.md`, frozen at `85eb760`; CORE-ABI.md gains
+its summary when Peach is pinned). It covers discs read through FbFile callbacks, a six-button
+pad and the analog device, the console's backup RAM (one for every game), the region, the clock,
+the game's id and title, a core-less probe, and the status `FB_ERR_IO` ("couldn't read the
+disc"). Every game is a disc: `create` refuses everything.
+
+- **Games are folders**, as Fig's (§14): `Peach/games/<Title>/`, the folder's name being the
+  title. It holds one of:
+  - a `.cue` and the files its `FILE` lines name (matched without case);
+  - a single `.chd`;
+  - a single 2048-byte-sector `.iso`;
+  - **multi-disc:** "Disc N" subfolders, or an `.m3u`, with Fig's rules.
+
+  A folder with a missing file isn't listed. Loose images at the top of `Peach/games/` aren't
+  listed; the importer wraps them.
+- **Import.** `.cue`, `.chd`, `.iso` and `.bin` are shared with Fig and Kumquat, so each picked
+  disc goes through **`fb_peach_probe` first**. The probe reads only IP.BIN: for a cue, the cue
+  and the files it names, as `create_disc` takes them.
+  - `FB_OK` (sector 0 begins `SEGA SEGASATURN `): the disc goes to `Peach/games`, wrapped in
+    its own folder as Fig's are. The cue rules, the zip rules and the 1.5 GB zip limit are
+    Fig's (§14). A zip holding a Saturn disc is Peach's.
+  - `FB_ERR_ROM` (readable, not a Saturn disc): the existing routes, unchanged: Kumquat's probe
+    for `.iso`/`.chd` (§20), else Fig.
+  - `FB_ERR_IO` (unreadable): skipped with "`<name>`: couldn't read the disc". It's never routed
+    on to Fig or Kumquat, whose message would be wrong.
+  - Saturn discs that an earlier build already imported into `Fig/games` are not moved.
+- **Keys:**
+  - The game key (cover, play time, settings) is **disc 1's `game_id`** from the probe, run once
+    per disc and remembered (by path, size and modification date), as for Kumquat. In v1.8 the
+    `game_id` is per disc (rule (a)), so a set is keyed by its first disc.
+  - State slots and `auto.state` are kept **per disc**, under the inserted disc's `disc_id`
+    (`mk-81307-1-v1000`). A state holds no disc, so it only loads with its own disc in.
+  - The current disc is remembered per game, and the game boots on it (Fig's rule).
+- **The backup RAM** is the console's, not the game's: one file for every Saturn game,
+  **`Peach/internal.bup`**. It is exactly 32 KiB in Peach's own `PEACHBUP` layout, byte for
+  byte the desktop's `internal.bup`, so it copies between the desktop and the apps (not to other
+  Saturn emulators).
+  - It's restored with `sram_write` right after create, before the first frame, for every game.
+    A missing file restores nothing: the game sees a new console's empty store.
+  - It's written when `sram_dirty` says so, and on Pause, Quit and backgrounding. Before each
+    overwrite, the previous file is kept as `Peach/internal.bup.bak`.
+  - A file of the wrong size (`FB_ERR_ARG`) isn't restored. It's renamed
+    `internal.bup.bad`, and the game starts with an empty store and a notice: "internal.bup
+    couldn't be read; kept as internal.bup.bad".
+  - **Remove…** never deletes `internal.bup`: it holds every game's saves.
+  - A state never holds the backup RAM, so it never rolls a save back. The Pause footer says
+    "`internal.bup` written".
+- **Swap disc…:** Fig's Pause action (§14), for multi-disc games only. It lists the game's
+  discs from its folder; the app doesn't read maker IDs or set numbers itself. Picking one
+  calls `set_disc`, and **the core decides** (rule (g): the same maker ID and CD-x/y set size).
+  - On success, as Fig: the lid opens for 60 fields, the states switch to the new disc's, and a
+    notice says "Disc 2 inserted".
+  - `FB_ERR_ROM`: "Disc 2 isn't part of this game".
+  - `FB_ERR_IO`: "Couldn't read disc 2".
+
+  Either refusal leaves the old disc in.
+- **Settings** (Game sheet › Settings…, per game; both are power-on settings, applied at create,
+  so a change applies the next time the game starts):
+  - **Region:** **Auto** (default: from the disc, U before J before T before E), **North
+    America**, **Japan**, **Asia** or **Europe**, through `set_region` 0-4. Europe changes only
+    what the game sees: the core runs every disc at NTSC timing (PAL isn't modelled in v1.8).
+    The Game sheet's facts show "Region · Auto".
+  - **Controller:** **Standard pad** (default, `FB_PAD_DIGITAL`) or **Analog** (the analog
+    device, `FB_PAD_DUALSHOCK`), on port 0. The facts show "Controller · Analog".
+- **The clock:** `set_rtc` with local time after create and after every `state_load`, as for
+  Durian. There's no UI.
+- **Picture:** variable size (320, 352, 640 or 704 wide; 224 or 240 high, doubled when
+  interlaced) with `FB_DISPLAY_ASPECT_4_3`: every frame fills the base size's 4:3 rectangle
+  (320×224), as Fig's (§14), so there's no Aspect row. On an iPhone 15 that's **3×** in
+  portrait (896×672 px; 4× would be wider than the screen) and **4×** in landscape (1195×896
+  px). Integer / Fill as for Fig. Covers and thumbnails are 4:3.
+- **Controls** (the Saturn pad by position, Plum's six-face layout, §19, so the two Sega fruits
+  agree):
+  - **A B C** in a row = bits Y, B, A (west, south, east). **X Y Z** above them = bits L, X, R.
+    The shoulder buttons **L** and **R** = bits L2 and R2 (12, 13). **Start**, the **d-pad**.
+    There's no Select and no Mode.
+  - Portrait: Plum's 6-button layout (the 156 pt d-pad at left 20; A B C at 56 pt with 6 pt
+    gaps at right 20, at the d-pad's bottom; X Y Z above them). **L** (88×44) top left and
+    **R** (88×44) top right, as Starfruit's; **Start** (72×36) centred below.
+  - Landscape: Plum's landscape layout (the 150 pt d-pad, the two 52 pt rows at the sides),
+    with L (72×36) on the left and R (72×36) on the right below the top edge; Pause bottom
+    left, Start + FF bottom right, inside the symmetric inset.
+  - **Analog** (the Controller setting): the touch overlay adds Kumquat's nub (§20) under the
+    d-pad, as Starfruit's stick (§21), sending LX/LY through `set_axes`. On-screen **R** sets
+    bit 13, which the core reads as Z fully down (R TRG and Z together). The overlay has no
+    partial Z.
+  - Controllers (§4.6): south = B, east = C, west = A, north = Y, **L1 = X, R1 = Z**, and the
+    **triggers are L and R**.
+    - The app derives bits 12 and 13 from the triggers' **analog values**, set at ≥ 0.9 of the
+      travel (29491 of 32767, v1.8's threshold), never from the platform's "pressed" flag,
+      which fires early. Both pad kinds use the same point, so L and R feel the same whichever
+      is plugged in.
+    - With **Analog**, the left stick is the device's X/Y (`set_axes` LX/LY), and the right
+      trigger's travel is its Z: the app sends **six axes**, LX, LY, RX, RY, LT, RT, each
+      trigger 0..32767. The core reads axis 5. A pad without analog triggers still reaches full
+      Z through bit 13.
+    - Start follows Starfruit's rule (§21): a pad with Home has Menu = Start and Home = Pause; a
+      pad without Home has Options = Start and Menu = Pause.
+- **Ports:** port 0 only, as every fruit; port 1 stays unplugged (the core's default). There's
+  no multitap in v1.8.
+- **Speed:** on the frame queue at depth 2 by default (§7), as Kumquat and Starfruit. The core's
+  VDP2 worker asks for QoS user-interactive itself. **Fast forward 2×**, best effort, in the
+  portrait top bar, the landscape overlay and Pause. **No rewind**: a state is a few MB, plus up
+  to 4 MB with the Extended RAM cart, which is Fig's case too. Rows that miss full speed on a
+  phone are documented "runs slow" (v1.8 rule (c)), with nothing in the UI about it.
+- **Errors at Play:**
+  - `FB_ERR_ROM`: "`<Title>` isn't a Saturn game Peach can run."
+  - `FB_ERR_IO` (`CoreError.io`, new in v1.8): "Couldn't read `<Title>`'s disc."
+  - A folder whose probe fails is still listed (a folder dropped in through Files doesn't
+    silently vanish), and Play gives the message.
+- **Pause:** the portrait sheet stays 520 pt, or 600 pt for a multi-disc game (Swap disc…), as
+  Fig's.
+- **Library:** No. 13, "Saturn". The Basket card is peach's 256 px icon (its night variant in
+  Night); the 16 px sprite is peach's 16 px favicon, with a night one rasterised from
+  `peach-mark-small-night.svg`.
+- **Test disc:** peach's own spritetest (MIT), the release assets `peach-spritetest.cue` and
+  `peach-spritetest.bin`, seeded in the Library as a folder. Its golden goes in `golden.rs` and
+  `CoreTests.swift`: through `create_disc`, 60 fields, 320×224, FNV-1a 64 `92ee146e7650e925`,
+  `game_id` `peach-test`, `disc_id` `peach-test-1-v1000`. The test keeps each FbFile's `ctx`
+  alive for the core's lifetime (v1.3): Peach's own tests crashed on `reset` when they didn't.
