@@ -1159,6 +1159,17 @@ disc"). Every game is a disc: `create` refuses everything.
   - **Exactly one** match: the disc goes to that fruit. A Saturn disc goes to `Peach/games` in
     its own folder; the cue rules, the zip rules and the 1.5 GB zip limit are Fig's (§14). The
     order the probes run in never matters.
+  - **A lone Saturn data track** (a `.bin` with no cue that Peach's probe accepts):
+    - the app writes a one-track cue (`TRACK 01 MODE1/2352` or `MODE1/2048`, `INDEX 01
+      00:00:00`) inside its own `Peach/games/<Title>/` copy, beside the copied `.bin`, and never
+      beside the player's source file;
+    - the mode comes from the sync pattern (the 12 bytes `00 FF×10 00` at the start of a raw
+      sector), never from the file's size;
+    - Peach's `create_disc` then takes the folder as any cue game.
+
+    A lone `.iso` needs no cue: `create_disc` takes it as it is.
+  - **A PS1 `.chd`** (Fig's row matches) is skipped with "`<name>`: a PS1 disc, but Fig plays
+    only .cue, .bin and .iso". Fig's core reads no CHD.
   - **None:** refused, "`<name>`: not a recognised disc". There is no fallback to Fig: an
     unmatched `.cue` is refused too.
   - **More than one:** a probe bug. The player picks the console in one sheet at the end of the
