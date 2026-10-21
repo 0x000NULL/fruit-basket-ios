@@ -1142,17 +1142,32 @@ disc"). Every game is a disc: `create` refuses everything.
 
   A folder with a missing file isn't listed. Loose images at the top of `Peach/games/` aren't
   listed; the importer wraps them.
-- **Import.** `.cue`, `.chd`, `.iso` and `.bin` are shared with Fig and Kumquat, so each picked
-  disc goes through **`fb_peach_probe` first**. The probe reads only IP.BIN: for a cue, the cue
-  and the files it names, as `create_disc` takes them.
-  - `FB_OK` (sector 0 begins `SEGA SEGASATURN `): the disc goes to `Peach/games`, wrapped in
-    its own folder as Fig's are. The cue rules, the zip rules and the 1.5 GB zip limit are
-    Fig's (§14). A zip holding a Saturn disc is Peach's.
-  - `FB_ERR_ROM` (readable, not a Saturn disc): the existing routes, unchanged: Kumquat's probe
-    for `.iso`/`.chd` (§20), else Fig.
-  - `FB_ERR_IO` (unreadable): skipped with "`<name>`: couldn't read the disc". It's never routed
-    on to Fig or Kumquat, whose message would be wrong.
-  - Saturn discs that an earlier build already imported into `Fig/games` are not moved.
+- **Import: basket's disc probe** (`docs/DISC-PROBE.md` in 0x000NULL/fruit-basket, the rule
+  for the launcher and both apps). From Peach's pin it replaces the shared-extension routing in
+  §14 and §20 for every disc fruit.
+  - **Every** installed disc fruit's signature probe runs on each picked `.cue`, `.chd`, `.iso`,
+    `.bin` and disc zip (the extension never decides on its own). The probes are Peach's
+    `fb_peach_probe`, Kumquat's `fb_kumquat_probe` and Fig's PS1 row. Fig has no core probe yet
+    (its row is owed), so the app checks that row itself:
+    - the PVD (sector 16, `CD001`) has the system identifier `PLAYSTATION`, and `SYSTEM.CNF`
+      has a `BOOT` line and no `BOOT2`;
+    - or there's no `SYSTEM.CNF` and `PSX.EXE` is in the root.
+
+    The containers (raw and cooked sectors, a cue's first data track, CHD metadata and hunks
+    under the caps, a zip's first image entry) are DISC-PROBE's. Unit tests run every file in
+    basket's `testdata/disc-probe` against its `MANIFEST.tsv` line, as Android's do.
+  - **Exactly one** match: the disc goes to that fruit. A Saturn disc goes to `Peach/games` in
+    its own folder; the cue rules, the zip rules and the 1.5 GB zip limit are Fig's (§14). The
+    order the probes run in never matters.
+  - **None:** refused, "`<name>`: not a recognised disc". There is no fallback to Fig: an
+    unmatched `.cue` is refused too.
+  - **More than one:** a probe bug. The player picks the console in one sheet at the end of the
+    import, and the import result reports it.
+  - **A read error** (`FB_ERR_IO`, or the app-side PS1 check failing a read): "`<name>`:
+    couldn't read the disc", never "not recognised".
+  - The import result lists the reasons, not only a count. Kumquat's `.cso`, which no other
+    fruit claims, isn't probed (DISC-PROBE's one exception). Saturn discs that an earlier build
+    imported into `Fig/games` are not moved.
 - **Keys:**
   - The game key (cover, play time, settings) is **disc 1's `game_id`** from the probe, run once
     per disc and remembered (by path, size and modification date), as for Kumquat. In v1.8 the
