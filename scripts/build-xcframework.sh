@@ -18,7 +18,7 @@ target_dir="${CARGO_TARGET_DIR:-$rust/target}"
 
 export PATH="$HOME/.cargo/bin:$PATH"
 export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-17.0}"
-# Private git deps (GBA_Emulator, crabapple) go through git and its credential helper.
+# Git deps are fetched with the git CLI (its proxy and credential settings apply).
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 
 "$root/scripts/gen-header.sh" --check

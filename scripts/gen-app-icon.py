@@ -4,7 +4,7 @@ on Paper F4EFE3, plus dark (night mark on 141414) and tinted (greyscale on black
 iOS 18+ doesn't auto-derive them from the Paper one. 1024x1024, square corners (iOS applies the
 mask), no alpha.
 
-The mark is taken from the lockup SVG inside design/fruit-basket-mobile.zip (its first <g>), so
+The mark is taken from the lockup SVGs in design/ (their first <g>), so
 the icon follows the brand file. Chrome headless renders it; Pillow drops the alpha channel.
 
     scripts/gen-app-icon.py            write App/Resources/Assets.xcassets/AppIcon.appiconset
@@ -20,12 +20,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ZIP = ROOT / "design" / "fruit-basket-mobile.zip"
-ASSETS = "fruit-basket-mobile/standalone/assets/"
+DESIGN = ROOT / "design"
 # (file name, lockup member, ground colour, greyscale, Contents.json appearances)
 # Dark: the night mark on Night ground. Tinted: the night mark in greyscale on black, which iOS
 # recolours with the user's tint.
@@ -50,7 +48,7 @@ CHROME_CANDIDATES = [
 
 
 def mark_svg(member: str, ground: str) -> str:
-    lockup = zipfile.ZipFile(ZIP).read(ASSETS + member).decode("utf-8")
+    lockup = (DESIGN / member).read_text(encoding="utf-8")
     # The first group is the basket mark; drop its transform and frame it on its own.
     m = re.search(r"<g[^>]*>(.*?)</g>", lockup, re.S)
     if not m:

@@ -246,7 +246,7 @@ final class ScreenshotTour: XCTestCase {
         settle(0.5)
         shot("50a-fig-game-sheet")
         // testFigTour runs first in the full tour, on a just-erased simulator. Its first Play tap
-        // once landed while the sheet was still settling and did nothing (8c5b9fa, 2026-10-08).
+        // once landed while the sheet was still settling and did nothing (60394f0, 2026-10-08).
         XCTAssertTrue(waitForHittable(element("game.continue")))
         settle(1.5)
         tap("game.continue", expecting: "play.pause")
@@ -776,7 +776,7 @@ final class ScreenshotTour: XCTestCase {
         if identifier.hasPrefix("library.cover.") || identifier.hasPrefix("basket.fruit.") {
             reveal(target)
             // Let the reveal's scroll come to rest: with more seeded covers, a tap mid-deceleration
-            // once opened no Game sheet (testOliveTour, 7/8 at df1e87d; it passed alone).
+            // once opened no Game sheet (testOliveTour, 7/8 at 04003bf; it passed alone).
             settle(0.4)
         } else if identifier.hasPrefix("pause.") {
             // Pause scrolls (landscape always, portrait for some fruits): bring the control into
@@ -865,7 +865,7 @@ final class ScreenshotTour: XCTestCase {
     /// Once the target exists, the direction comes from its frame against the visible band
     /// (below the status bar, above the tab bar), as `scrollPause(to:)` does for Pause: the
     /// Basket grows a card per fruit, and a fixed run of drags up then down left the thirteenth
-    /// card below the fold under load (testKiwiTour at c63d1a0, testStarfruitTour at e3ad3d7).
+    /// card below the fold under load (testKiwiTour at e1997e5, testStarfruitTour at eb1caa4).
     /// A target a lazy grid hasn't made yet is looked for further down first, then back up.
     private func reveal(_ target: XCUIElement) {
         if poll(1, { target.exists && target.isHittable }) { return }
@@ -894,7 +894,7 @@ final class ScreenshotTour: XCTestCase {
     /// One scroll, from 70% of the window's height to 30% (or back), in the left margin
     /// (2% in, 8 pt on a phone): outside every cover and card. A press that starts on a cover is
     /// a long-press to SwiftUI, which opens the cover's context menu instead of scrolling, and
-    /// every later drag then lands on the menu's backdrop (17ab2a0, 2026-10-08). If a menu is
+    /// every later drag then lands on the menu's backdrop (c9b7887, 2026-10-08). If a menu is
     /// open anyway, a tap in the margin closes it first.
     private func drag(up: Bool) {
         let window = app.windows.firstMatch
@@ -932,7 +932,7 @@ final class ScreenshotTour: XCTestCase {
 
     /// Scrolls Pause either way until `target` lies inside the scroll view. It works from frames,
     /// not isHittable: asking an element scrolled off the top for its hittability fails the test
-    /// ("Activation point invalid", testPearTour at 3cb4ff1).
+    /// ("Activation point invalid", testPearTour at 11a7454).
     private func scrollPause(to target: XCUIElement) {
         let scroll = element("pause.scroll")
         guard poll(timeout, { target.exists }), scroll.exists else { return }

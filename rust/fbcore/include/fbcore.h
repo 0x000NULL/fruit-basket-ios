@@ -1736,7 +1736,7 @@ void fb_starfruit_buffer_free(uint8_t *ptr, size_t len);
 uint32_t fbcore_abi_version(void);
 
 /**
- * The linked gba-ffi version: "1.7.0+10de245" (crate version + short git rev).
+ * The linked gba-ffi version: "1.7.0+62d08f2" (crate version + short git rev).
  * A static NUL-terminated string; never free it.
  */
 const char *fbcore_gba_version(void);

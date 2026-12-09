@@ -9,7 +9,7 @@ Engine, No. 18), **Durian** (Neo Geo, No. 21) and **Coconut** (Atari 2600, No. 2
 SwiftUI with a Metal view for the game picture. It ships no games: you add your own.
 
 **Status (2026-10-16):** on TestFlight as **0.10.0, build 20261016.1508** (App Store name "Fruit
-Basket Emu"), from main `e3ad3d7`, with thirteen fruits: Strawberry v1.7.1, Fig v1.0.1,
+Basket Emu"), from main `eb1caa4`, with thirteen fruits: Strawberry v1.7.1, Fig v1.0.1,
 Starfruit v1.0.0 (new in 0.10.0), Crabapple v1.0.0, Olive v0.3.0, Mulberry v0.3.1, Pear v1.0.0,
 Kumquat v1.0.0 (new in 0.9.0, `20261015.2158`, the first on the frame queue), and v1.0.0 of
 Plum, Cherry, Kiwi, Durian and Coconut. 0.8.0 (`20261013.0351`) added those five.
@@ -84,11 +84,12 @@ App/Resources/      fonts (OFL), asset catalog, tokens.json, PrivacyInfo.xcpriva
 Tests/              unit tests (FruitBasket scheme)
 UITests/            screenshot tour (FruitBasketScreenshots scheme)
 test-roms/          the six free (MIT) test ROMs the tests use, one or two per system
-scripts/            header, xcframework, symbol guard, theme and icon generators, CI git auth, release
-docs/               plan, ABI, UI spec, releasing, Mac setup, review notes, working notes
+scripts/            header, xcframework, symbol guard, theme and icon generators, release
+design/             the theme tokens and lockup SVGs the generators read
+docs/               ABI, UI spec, releasing, review notes
 ```
 
-The emulator cores live in their own private repos, `GBA_Emulator` (gba-ffi), `crabapple`
+The emulator cores live in their own repositories, `strawberry` (gba-ffi), `crabapple`
 (nes-ffi), `olive` (olive-ffi), `mulberry` (snes-ffi), `pear` (pear-ffi), `fig` (fig-ffi), `coconut` (coconut-ffi), `kiwi` (kiwi-ffi), `cherry` (cherry-ffi) and `durian` (durian-ffi). They're pinned by git rev, each at a release
 tag's commit, in `rust/fbcore/Cargo.toml`.
 
@@ -107,13 +108,10 @@ MetalToolchain`), Rust stable with `aarch64-apple-ios` and `aarch64-apple-ios-si
   (they match the Rust goldens in `rust/fbcore/tests/golden.rs`).
 - **FruitBasketScreenshots** scheme: the 12-test UI tour (first run, largest text, the full
   flow, and the Olive, Mulberry, Pear, Fig, Coconut, Kiwi, Cherry, Durian and Plum tours). Then `scripts/export-screenshots.sh <xcresult> <outdir>`
-  writes the named PNGs. Run it on a freshly erased simulator with nothing else building; see
-  the flake history in [docs/WORKING-NOTES.md](docs/WORKING-NOTES.md).
+  writes the named PNGs. Run it on a freshly erased simulator with nothing else building.
 - Rust only (works on Windows too): `cd rust && cargo test -p fbcore` (37 tests, sixteen goldens).
 
-CI (`.github/workflows/ci.yml`) runs all of it except the tour on the self-hosted Mac runner,
-and is green on main. The `FB_DEPS_TOKEN` secret is set; it is a classic PAT for now, and a
-fine-grained one is still owed (RELEASING.md, step 8).
+CI (`.github/workflows/ci.yml`, GitHub-hosted, started by hand) runs all of it except the tour.
 
 ## Release
 
@@ -138,5 +136,11 @@ Releases are cut and approved on the Mac. See
 - [docs/RELEASING.md](docs/RELEASING.md): TestFlight setup, cutting a build, re-pinning or adding a core
 - [docs/APP-REVIEW.md](docs/APP-REVIEW.md): App Review notes and privacy answers (draft)
 - [test-roms/README.md](test-roms/README.md): test ROM sources and licences
-- Design input: [design/fruit-basket-mobile.zip](design/fruit-basket-mobile.zip) (unzip into
-  the gitignored `design/mockups/`) and the Olive/Mulberry mocks in `docs/mocks/mulberry-olive/`
+- Design input: `design/` (the theme tokens and the lockup the generators read) and the
+  Olive/Mulberry mock notes in `docs/mocks/mulberry-olive/`
+- [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, the project's rules and releasing by hand
+
+## Licence
+
+MIT licensed (see `LICENSE`). The Fruit Basket and fruit names, marks and icons are not covered
+by the MIT License; see `NOTICE`.

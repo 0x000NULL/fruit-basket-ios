@@ -16,8 +16,7 @@
 #
 # Signing is automatic: -allowProvisioningUpdates with the API key lets Xcode create or reuse
 # certificates and profiles. This script NEVER touches the keychain. Run it from a normal
-# logged-in Terminal, where the login keychain is available. .github/workflows/testflight.yml
-# calls it too, which only works once cloud signing needs no local identity (docs/RELEASING.md).
+# logged-in Terminal, where the login keychain is available (docs/RELEASING.md).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1,12 +1,12 @@
 # Core ABI (v1.6)
 
 This is the C ABI that every emulator core exposes to the iOS app. Strawberry implements it in
-`GBA_Emulator/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
+`strawberry/gba-ffi` with the prefix `fb_gba_`. Crabapple implements it in `crabapple/nes-ffi`
 with the prefix `fb_nes_`. All function sets have the same shape, so Swift can wrap them in one
 `FruitCore` protocol.
 
 The Android twin (`fruit-basket-android`) links the same ABI and uses this document as its
-source of truth too. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
+source of truth too.
 
 **v1.1** (approved 2026-10-04) adds functions for Mulberry (SNES, `fb_snes_`) and Olive (Game
 Boy / Game Boy Color, `fb_gb_`). It is purely additive: the shipped v1.0 cores (Strawberry,
@@ -40,19 +40,19 @@ eleven):**
 
 | Core | Crate (repo) | Prefix | ABI | Pin |
 |---|---|---|---|---|
-| Strawberry (GBA) | `gba-ffi` (GBA_Emulator) | `fb_gba_` | 1.0 | v1.7.1 `064d643` |
-| Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | v1.0.0 `a1e3fab` |
-| Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `ac01397` |
-| Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `fbb2790` |
-| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `af9fb81` |
-| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.1 `9d0f877` |
-| Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `52e57fb` |
-| Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `c5e4afd` |
-| Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `1d5a162` |
-| Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `aba5862` |
-| Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `8731c2e` |
-| Kumquat (PSP) | `kumquat-ffi` (kumquat) | `fb_kumquat_` | 1.6 | v1.0.0 `b82dc14` |
-| Starfruit (N64) | `starfruit-ffi` (starfruit) | `fb_starfruit_` | 1.5 | v1.0.0 `d31cb51` |
+| Strawberry (GBA) | `gba-ffi` (strawberry) | `fb_gba_` | 1.0 | v1.7.1 `d79e86a` |
+| Crabapple (NES) | `nes-ffi` (crabapple) | `fb_nes_` | 1.0 | v1.0.0 `7891421` |
+| Olive (GB/GBC) | `olive-ffi` (olive) | `fb_gb_` | 1.1 | v0.3.0 `100f8e3` |
+| Mulberry (SNES) | `snes-ffi` (mulberry) | `fb_snes_` | 1.1 | v0.3.1 `53fe9bc` |
+| Pear (DS) | `pear-ffi` (pear) | `fb_pear_` | 1.2 | v1.0.0 `da3b603` |
+| Fig (PS1) | `fig-ffi` (fig) | `fb_fig_` | 1.3 | v1.0.1 `cef65e1` |
+| Coconut (2600) | `coconut-ffi` (coconut) | `fb_coconut_` | 1.3 (4:3 flag and `set_axes` only) | v1.0.0 `d6f8820` |
+| Kiwi (PC Engine) | `kiwi-ffi` (kiwi) | `fb_kiwi_` | 1.3 (v1.0 and v1.1 calls, plus two extras) | v1.0.0 `120ded9` |
+| Cherry (SMS / GG) | `cherry-ffi` (cherry) | `fb_cherry_` | 1.3 (v1.0 and v1.1 calls, plus `create_named`) | v1.0.0 `41aa1d1` |
+| Durian (Neo Geo) | `durian-ffi` (durian) | `fb_durian_` | 1.4 | v1.0.0 `3f748f2` |
+| Plum (Genesis) | `plum-ffi` (plum) | `fb_plum_` | 1.3 (v1.0 and v1.1 calls and the 4:3 flag) | v1.0.0 `c3cdba1` |
+| Kumquat (PSP) | `kumquat-ffi` (kumquat) | `fb_kumquat_` | 1.6 | v1.0.0 `37d56d2` |
+| Starfruit (N64) | `starfruit-ffi` (starfruit) | `fb_starfruit_` | 1.5 | v1.0.0 `8ab3a1b` |
 
 `fbcore.h` declares 311 functions with Starfruit (278 with Kumquat, 250 with Plum, 230 with Durian, 202 with Cherry, 181 with Kiwi, 159 with Coconut, 138 before it, 106 before Fig, 83
 before Pear). The release pins changed no signatures or
@@ -418,7 +418,7 @@ contract (`sram_size/read/write/dirty`) is unchanged.
 
 Agreed on 2026-10-07 between fruit-basket-ios and Pear (Nintendo DS, No. 10, `fb_pear_`);
 Pear's copy is `docs/ffi-v1.2.md` in the pear repo (frozen at
-`cb7fc57`, plus the "Threads" note from v0.1.1). The Android twin links pear-ffi directly
+`5986cdb`, plus the "Threads" note from v0.1.1). The Android twin links pear-ffi directly
 (fbandroid's macro has a `v1_2` arm that flattens `FbScreens` to `[u32; 21]`), so the Rust
 names and `repr(C)` layouts below are binding. Any change from here is a new revision, agreed
 the same way.
@@ -647,10 +647,10 @@ Each file's FNV-1a 64 is pinned in golden.rs and its sha256 in `test-roms/README
 
 ## v1.4 additions
 
-Frozen on 2026-10-12 at durian `05d9419`, agreed between fruit-basket-ios, fruit-basket-android
+Frozen on 2026-10-12 at durian `6f6b23a`, agreed between fruit-basket-ios, fruit-basket-android
 and Durian (Neo Geo MVS/AES, No. 21, `fb_durian_`). Durian's copy,
-`docs/ffi-v1.4.md` in the durian repo (`9c30a37`), is the full text; this section is the summary
-the apps work from. First core: durian-ffi at `3ac8632` (`abi_minor` 4). The Rust names and
+`docs/ffi-v1.4.md` in the durian repo (`65b198d`), is the full text; this section is the summary
+the apps work from. First core: durian-ffi at `71ea9e7` (`abi_minor` 4). The Rust names and
 `repr(C)` layouts are binding, and any change is a new revision.
 
 ### Compatibility rule
@@ -778,17 +778,17 @@ defaults (MVS, USA). The release assets, each with a `.sha256`:
 | `durian-helloc.zip` (clone `durianhelloc`, parent `durianhello`) | `create_files`, with `durian-hello.zip` as `files[1]` | `durianhelloc` | `b2801006ca10cdde` |
 
 (The clone's golden and the `.neo`'s `game_id` were pinned after the freeze, at durian
-`57e4757`.) When Durian is pinned, fbcore adds the three in `rust/fbcore/tests/golden.rs`,
+`ee404dc`.) When Durian is pinned, fbcore adds the three in `rust/fbcore/tests/golden.rs`,
 mirrored in `CoreTests.swift`, with `parent_set` "durianhello" for the clone and the clone alone
 refused.
 
 ## v1.5 additions
 
-Frozen on 2026-10-14 at starfruit `3736e11`, agreed between fruit-basket-ios, fruit-basket-android
+Frozen on 2026-10-14 at starfruit `75d659b`, agreed between fruit-basket-ios, fruit-basket-android
 and Starfruit (Nintendo 64, No. 5, `fb_starfruit_`); Android agreed to
 the iOS review's amendments and added no ABI changes. Starfruit's copy, `docs/ffi-v1.5.md` in the
 starfruit repo, is the full text; this section is the summary the apps work from. No core in the
-app linked v1.5 until starfruit-ffi v1.0.0 (`d31cb51`, TestFlight 0.10.0); it was added as
+app linked v1.5 until starfruit-ffi v1.0.0 (`8ab3a1b`, TestFlight 0.10.0); it was added as
 "Adding a core" in [RELEASING](RELEASING.md#adding-a-core) says. The Rust names are binding, and any change is a new
 revision.
 
@@ -875,7 +875,7 @@ No new shared types: v1.5 uses v1.3's `FbPadKind` and the `card_*` shapes.
 
 starfruit-ffi ships `starfruit-ffi/tests/abi.rs` (the list is in Starfruit's doc). The golden:
 **`hello.z64` (Starfruit's MIT `tests/roms`) after 60 frames with no input: 320 × 237, FNV-1a 64
-= `d48b21527211f159`** (pinned at starfruit `9b9a414`), `game_id` "n64-2db94bd5470db650"
+= `d48b21527211f159`** (pinned at starfruit `f46f921`), `game_id` "n64-2db94bd5470db650"
 (rule (c)). The golden assumes the **default Expansion Pak (8 MiB)**: at 4 MiB `hello.z64` draws
 differently, because libdragon sizes its heap from RDRAM, so fbcore's golden never calls
 `set_expansion`. When Starfruit is pinned, fbcore adds it in `rust/fbcore/tests/golden.rs`,
@@ -883,10 +883,10 @@ mirrored in `CoreTests.swift`, with the `game_id`.
 
 ## v1.6 additions
 
-Frozen on 2026-10-14 at kumquat `932c9b4`, agreed between fruit-basket-ios, fruit-basket-android
+Frozen on 2026-10-14 at kumquat `161d5fc`, agreed between fruit-basket-ios, fruit-basket-android
 and Kumquat (PlayStation Portable, No. 14, `fb_kumquat_`), with both
 apps' review amendments folded in. Kumquat's copy, `docs/ffi-v1.6.md` in the kumquat repo, is the
-full text; this section is the summary the apps work from. kumquat-ffi v1.0.0 (`b82dc14`) is
+full text; this section is the summary the apps work from. kumquat-ffi v1.0.0 (`37d56d2`) is
 the first linked v1.6 core (branch `kumquat`).
 The Rust names are binding, and any change is a new revision.
 
@@ -1025,8 +1025,8 @@ doc), on Windows and on a case-sensitive Linux leg. The golden: **`hello.pbp` (K
   runs; the Rust spellings of `FbStatus` and `FbInfo` are fixed; the app calls `audio_read` from
   the emulation thread after each frame and feeds an SPSC ring that the audio render callback
   drains (never from the audio thread, since a core is single-threaded).
-- Shipped (2026-10-04, TestFlight build 20261004.2122): gba-ffi at GBA_Emulator `10de245`,
-  nes-ffi at crabapple `6f71cbb`, both ABI version 1. fbcore builds with `lto = false`.
+- Shipped (2026-10-04, TestFlight build 20261004.2122): gba-ffi at strawberry `62d08f2`,
+  nes-ffi at crabapple `5b413f0`, both ABI version 1. fbcore builds with `lto = false`.
 - **v1.1** (2026-10-04, approved; additive, no change for v1.0 cores):
   - `fb_<x>_abi_minor()` returns 1.
   - Input bits 10 = X and 11 = Y.
@@ -1037,70 +1037,70 @@ doc), on Windows and on a case-sensitive Linux leg. The golden: **`hello.pbp` (K
   - New cores (Mulberry, Olive) implement v1.0 plus these. Strawberry and Crabapple stay v1.0.
 - Shipped v1.1 (2026-10-05, TestFlight 0.2.0 build 20261005.2308): olive-ffi v0.2.0 and
   snes-ffi v0.2.0 alongside the v1.0 pair. Then 2026-10-06 (0.3.0, build 20261006.0219):
-  snes-ffi v0.3.0. Then 2026-10-06 (0.4.0, build 20261007.0414, from `f5fed97`): gba-ffi
+  snes-ffi v0.3.0. Then 2026-10-06 (0.4.0, build 20261007.0414, from `2d8c6c1`): gba-ffi
   v1.7.1, nes-ffi v0.12.1, olive-ffi v0.3.0 and snes-ffi v0.3.1. After that, on main only:
   nes-ffi v1.0.0. No ABI change; `fbcore.h` has 83 functions.
 - **v1.2** (2026-10-07, agreed with Pear; additive, no change for v1.0
   or v1.1 cores): `FbScreenRect`, `FbScreens`, `FB_MAX_SCREENS`, `fb_<x>_screens`,
   `fb_<x>_set_touch` and `fb_<x>_set_lid`; `abi_minor()` returns 2; rules a-f on save size,
   save restore, states, host inputs, the lid and the touch flag. First core: pear-ffi v0.1.1
-  (`bdeb233`); `fbcore.h` has 106 functions.
-- Shipped v1.2 (2026-10-07, TestFlight 0.5.0 build 20261007.2302, from `78f16f3`): pear-ffi
+  (`7a32534`); `fbcore.h` has 106 functions.
+- Shipped v1.2 (2026-10-07, TestFlight 0.5.0 build 20261007.2302, from `79ec032`): pear-ffi
   v0.1.1 alongside the four earlier cores (nes-ffi now v1.0.0).
-- pear-ffi v0.2.0 (2026-10-07, `0610ea7`): `create` validates the header (4096 zero bytes are
+- pear-ffi v0.2.0 (2026-10-07, `83ae31c`): `create` validates the header (4096 zero bytes are
   now `FB_ERR_ROM`). No ABI change; `fbcore.h` and the golden unchanged.
 - **v1.3** (2026-10-07, agreed with Fig and Android; additive):
   `FB_DISPLAY_ASPECT_4_3`, input bits 12-16, `FbPadKind`, `set_pad`, `set_axes`, `pad_analog`,
   `rumble`, `FbFile`, `create_disc`, `set_disc`, `disc_id`, `card_size`/`read`/`write`/`dirty`/
   `insert`; `abi_minor()` returns 3; states without disc or cards. First core: fig-ffi v0.1.0
-  (`8363b62`), landed with v0.1.1; `fbcore.h` has 138 functions.
-- fig-ffi v0.1.1 (2026-10-08, `535fb12`): PAL games ran at half speed through fig-ffi (two
+  (`0b225f5`), landed with v0.1.1; `fbcore.h` has 138 functions.
+- fig-ffi v0.1.1 (2026-10-08, `98d7cbf`): PAL games ran at half speed through fig-ffi (two
   `run_frame` calls per PAL VBlank, half the audio); fixed. No ABI change; `fbcore.h` and the
   goldens unchanged (hello.exe and the test disc are NTSC).
 - Shipped v1.3 (2026-10-08, TestFlight 0.6.0 build 20261008.1414, from `1358635`): fig-ffi
   v0.1.1 and pear-ffi v0.2.0 alongside the four earlier cores.
-- fig-ffi v0.2.0 (2026-10-08, `14f6a23`, branch `fig-020`): no ABI change; `fbcore.h` and the
+- fig-ffi v0.2.0 (2026-10-08, `8323ba1`, branch `fig-020`): no ABI change; `fbcore.h` and the
   goldens unchanged. Its state format is version 2, so states saved by TestFlight 0.6.0 (version
   1) are `FB_ERR_STATE`: `auto.state` is discarded and the disc cold-boots with memory card 1, and
   old slots report "couldn't be loaded" (FigTests).
-- pear-ffi v1.0.0 (`af9fb81`) and fig-ffi v1.0.0 (`2521759`), 2026-10-08:
+- pear-ffi v1.0.0 (`da3b603`) and fig-ffi v1.0.0 (`2521759`), 2026-10-08:
   no ABI change; `fbcore.h` and every golden unchanged. Both keep state version 2, so Pear
   states from 0.6.0 carry over.
-- Shipped (2026-10-08, TestFlight 0.7.0 build 20261008.1720, from `8be5b1d`): pear-ffi v1.0.0
+- Shipped (2026-10-08, TestFlight 0.7.0 build 20261008.1720, from `db1b51b`): pear-ffi v1.0.0
   and fig-ffi v1.0.0.
-- coconut-ffi v1.0.0 (`52e57fb`, 2026-10-13, branch `coconut`): a v1.3 core with no new ABI,
+- coconut-ffi v1.0.0 (`d6f8820`, 2026-10-13, branch `coconut`): a v1.3 core with no new ABI,
   using only the 4:3 flag and `set_axes` (coconut `docs/ffi-v1.3.md`). Golden
   `coconut-hello.a26` after 60 frames: FNV-1a 64 = `cabe7fa3072195f8` (160x206). 4096 zero
   bytes are `FB_ERR_ROM`. `fbcore.h` has 159 functions.
-- kiwi-ffi v1.0.0 (`c5e4afd`, 2026-10-13, branch `kiwi`): `abi_minor` 3, using only v1.0 and
+- kiwi-ffi v1.0.0 (`120ded9`, 2026-10-13, branch `kiwi`): `abi_minor` 3, using only v1.0 and
   v1.1 calls, plus the core-specific extras `fb_kiwi_set_region(core, bool us)` and
   `fb_kiwi_set_six_button(core, bool on)` (host inputs, kept across reset and state loads;
   kiwi `docs/ffi-v1.3.md`). Golden `kiwi-hello.pce` after 60 frames: FNV-1a 64 =
   `d43d374ff677d59d` (256x240). `fbcore.h` has 181 functions.
-- cherry-ffi v1.0.0 (`1d5a162`, 2026-10-13, branch `cherry`): `abi_minor` 3, using only v1.0
+- cherry-ffi v1.0.0 (`41aa1d1`, 2026-10-13, branch `cherry`): `abi_minor` 3, using only v1.0
   and v1.1 calls, plus the core-specific extra `fb_cherry_create_named(rom, len, file_name,
   out)`. Cart RAM is 32 KB for every cart, and states carry it (a load rolls the save back,
   as v1.2 rule (c) for Pear). Golden `cherry-hello.sms` after 60 frames: FNV-1a 64 =
   `8617a3520516c09d` (the 256x224 TV picture with border bands). `fbcore.h` has 202
   functions.
-- **v1.4** (frozen 2026-10-12 at durian `05d9419`, agreed with Durian and Android;
+- **v1.4** (frozen 2026-10-12 at durian `6f6b23a`, agreed with Durian and Android;
   additive): `create_files` (files[0] the game, parent candidates found by CRC,
   stricter `FbFile` lifetimes, a 96 MB cart budget), the core-less `parent_set`, `title`,
   `game_id`, `set_machine`, `set_rtc`, `FbDurianCab` and `set_cab`; `abi_minor()` returns 4;
-  rules a-d. First core: durian-ffi `3ac8632`. Durian's `fb_durian_set_name` is an extra outside
+  rules a-d. First core: durian-ffi `71ea9e7`. Durian's `fb_durian_set_name` is an extra outside
   the ABI.
-- durian-ffi v1.0.0 (`aba5862`, 2026-10-13, branch `durian`): the first v1.4 core in the app.
+- durian-ffi v1.0.0 (`3f748f2`, 2026-10-13, branch `durian`): the first v1.4 core in the app.
   `fbcore.h` has 230 functions and declares `FbDurianCab`; fbcore checks Durian's `FbFile` with
   Fig's (`assert_fbfile!`, now its own macro, since Durian has no `FbPadKind`) and
   `FbDurianCab` at 24 bytes. The goldens (`durian-hello.neo` through `create`,
   `durian-hello.zip` through `create_files`: `fef1117855f638ce`; the clone `durian-helloc.zip`
   with its parent: `b2801006ca10cdde`) are in `golden.rs` and `CoreTests.swift`.
-- plum-ffi v1.0.0 (`8731c2e`, 2026-10-13, branch `plum`): `abi_minor` 3, using only the v1.0
+- plum-ffi v1.0.0 (`c3cdba1`, 2026-10-13, branch `plum`): `abi_minor` 3, using only the v1.0
   and v1.1 calls and `FB_DISPLAY_ASPECT_4_3` (256 or 320 wide, every frame filling 4:3), no
   extras. Battery RAM or EEPROM is the save; states carry neither, so a load keeps the live
   save. Golden `plum-hello.md` after 60 frames: FNV-1a 64 = `01aa248b2266abdd` (320x224).
   `fbcore.h` has 250 functions.
-- **v1.5** (frozen 2026-10-14 at starfruit `3736e11`, agreed with Starfruit and Android;
+- **v1.5** (frozen 2026-10-14 at starfruit `75d659b`, agreed with Starfruit and Android;
   additive): mask bits 17-20 = the C buttons (OR'd with RX/RY), `set_pak`,
   `set_expansion` (a power-on setting; a loaded state keeps its own RDRAM size until reset),
   `game_id` (`<game code>-<CRC1>` or `n64-<CRC1><CRC2>`, the desktop's save stem); `abi_minor()`
@@ -1112,19 +1112,19 @@ doc), on Windows and on a case-sensitive Linux leg. The golden: **`hello.pbp` (K
   16 hex>`, e.g. `hello.z64` → "n64-2db94bd5470db650". Other carts unchanged.
 - v1.5 Tests note (2026-10-14, no ABI change): Starfruit's `hello.z64` golden assumes the default
   8 MiB Expansion Pak.
-- **v1.6** (frozen 2026-10-14 at kumquat `932c9b4`, agreed with Kumquat and Android;
+- **v1.6** (frozen 2026-10-14 at kumquat `161d5fc`, agreed with Kumquat and Android;
   additive): `create_disc` for UMD images (ISO, CSO, CHD), `set_memstick` (a host
   folder that is `ms0:/`, a power-on setting) and `memstick_writes`, `game_id` (`DISC_ID` or
   `psp-<exe hash>`), `title`, the core-less `probe`; `abi_minor()` returns 6. Stick rules:
   case-insensitive paths, containment, quiet between calls, a live stick, fixed PSP error codes,
   a 1 GiB free-space cap. States carry an identity and no host paths. No JIT on mobile. No core
   in the app links it yet; `fbcore.h` unchanged.
-- kumquat-ffi v1.0.0 (`b82dc14`, 2026-10-15, branch `kumquat`): the first v1.6 core in the app.
+- kumquat-ffi v1.0.0 (`37d56d2`, 2026-10-15, branch `kumquat`): the first v1.6 core in the app.
   `fbcore.h` has 278 functions; fbcore checks Kumquat's v1.0 and v1.1 types and its `FbFile`
   (`assert_fbfile!`). The workspace patches `rusty_h264-decoder` to kumquat's own copy at the
   same rev and holds `chd` at 0.3.4; no `-sys` crate or `cc` step joins `libfbcore.a`. The
   golden `kumquat-hello.pbp` (`4ffb41d17f9702b5`, `game_id` "psp-06494e2a2f2d5d8a") is in
   `golden.rs` and `CoreTests.swift`. On disk its states are zlib-compressed like every fruit's (StateStore).
-- fig-ffi v1.0.1 (`9d0f877`, 2026-10-15): no ABI change; `fbcore.h` and the goldens unchanged.
+- fig-ffi v1.0.1 (`cef65e1`, 2026-10-15): no ABI change; `fbcore.h` and the goldens unchanged.
   Its state format is version 3 (the MDEC timing), so earlier Fig states are `FB_ERR_STATE` and
   the boot falls back to the card, as FigTests checks.

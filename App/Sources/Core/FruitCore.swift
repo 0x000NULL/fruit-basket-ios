@@ -145,7 +145,7 @@ enum Fruit: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The linked FFI crate's version, e.g. "1.7.0+10de245".
+    /// The linked FFI crate's version, e.g. "1.7.0+62d08f2".
     var coreVersion: String {
         switch self {
         case .strawberry: String(cString: fbcore_gba_version())

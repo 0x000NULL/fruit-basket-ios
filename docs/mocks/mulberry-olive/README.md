@@ -3,20 +3,8 @@
 Desktop and phone mockups for Mulberry (No. 8, SNES) and Olive (No. 9, Game Boy and
 Game Boy Color). 16 screens: desktop game window 1280×800, phone 390×844 and 844×390.
 
-## What's in here
-
-- `standalone/` — every screen, runnable locally. `index.html` lists them.
-  `support.js` is the Design-component runtime. No image assets; everything is inline.
-- `source/project/` — the exact files on the canvas. `canvas.json` is the board layout.
-  `ds/fruit-basket/tokens.json` is the design-system token copy.
-
-## Run
-
-    cd standalone
-    python3 -m http.server 8000
-    # open http://localhost:8000/
-
-Fonts (Archivo, Source Serif 4, IBM Plex Mono, Silkscreen) load from Google Fonts.
+The mockup files themselves are not published; this file records what they show. The
+design-system tokens they use are in `design/tokens.json`.
 
 ## Screens
 

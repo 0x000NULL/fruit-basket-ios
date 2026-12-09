@@ -1,19 +1,12 @@
 # Fruit Basket for iOS — UI spec
 
-The screens the app ships, taken from the mobile mockups in
-[`design/fruit-basket-mobile.zip`](../design/fruit-basket-mobile.zip) and the survey in
-[`exploration/mockups-ui-spec.md`](exploration/mockups-ui-spec.md). Where this spec and a mockup
-disagree, this spec wins. Where this spec says nothing, follow the mockup.
+The screens the app ships, taken from the mobile mockups. Where this spec and a mockup
+disagree, this spec wins. The theme tokens from the mockups are in `design/tokens.json`.
 
 The Android twin (`fruit-basket-android`) uses this spec as its source of truth too, so an edit
-here changes both apps. See [WORKING-NOTES](WORKING-NOTES.md#the-android-twin).
+here changes both apps.
 
-To view the mockups, unzip them into the gitignored `design/mockups/` folder:
-
-    unzip design/fruit-basket-mobile.zip -d design/mockups
-
-The file references below (`Main.dc.html:41`) point into
-`design/mockups/fruit-basket-mobile/source/project/`.
+The file references below (`Main.dc.html:41`) are to the mockup files, which are not published.
 
 **Scope.** One app with five fruits built in: **Strawberry** (GBA, "No. 2"), **Crabapple** (NES,
 "No. 7"), **Mulberry** (SNES, "No. 8"), **Olive** (GB / GBC, "No. 9") and **Pear** (DS,
@@ -488,8 +481,8 @@ scaled).
 
 ## 10. Shipped in build 20261004.2122: differences from this spec
 
-The first TestFlight build implements this spec except as listed here. Each item is an open item
-in PLAN.md unless marked as a decision.
+The first TestFlight build implements this spec except as listed here. Each item was an open item
+unless marked as a decision.
 
 **Not built (no data or no UI yet):**
 - **Compatibility and dump lists** aren't bundled. So there are no `■■■■ Playable` marks in
@@ -1127,7 +1120,7 @@ queue (§7), as Kumquat does.
 ## 22. Peach (Sega Saturn)
 
 There is no phone mock for Peach; this section is the spec, and the Android app follows it too.
-The core is CORE-ABI v1.8 (peach's `docs/ffi-v1.8.md`, frozen at `85eb760`; CORE-ABI.md gains
+The core is CORE-ABI v1.8 (peach's `docs/ffi-v1.8.md`, frozen at `26e62dd`; CORE-ABI.md gains
 its summary when Peach is pinned). It covers discs read through FbFile callbacks, a six-button
 pad and the analog device, the console's backup RAM (one for every game), the region, the clock,
 the game's id and title, a core-less probe, and the status `FB_ERR_IO` ("couldn't read the

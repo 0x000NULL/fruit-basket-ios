@@ -166,7 +166,7 @@ pub extern "C" fn fbcore_abi_version() -> u32 {
     1
 }
 
-/// The linked gba-ffi version: "1.7.0+10de245" (crate version + short git rev).
+/// The linked gba-ffi version: "1.7.0+62d08f2" (crate version + short git rev).
 /// A static NUL-terminated string; never free it.
 #[unsafe(no_mangle)]
 pub extern "C" fn fbcore_gba_version() -> *const c_char {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- xcodebuild -exportArchive options for TestFlight (.github/workflows/testflight.yml). -->
+<!-- xcodebuild -exportArchive options for TestFlight (scripts/release.sh). -->
 <plist version="1.0">
 <dict>
 	<key>method</key>
