@@ -1,10 +1,12 @@
 # Rust goldens, FBCore.xcframework (with the symbol guard), the theme and licence checks,
 # XcodeGen, and the XCTest suite on an iPhone simulator.
 # GitHub-hosted only: this repository is public and never uses self-hosted runners or secrets.
-# Manual runs only until the workflow has been proven on GitHub-hosted runners.
 name: ci
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
