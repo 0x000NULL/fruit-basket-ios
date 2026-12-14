@@ -184,12 +184,21 @@ final class PearTests: XCTestCase {
         core.setLid(closed: true)
         try core.runFrame()
         let px = UnsafeBufferPointer(start: core.framebuffer, count: core.framebufferByteCount)
-        XCTAssertTrue(stride(from: 0, to: px.count, by: 4).allSatisfy { px[$0] == 0 && px[$0 + 1] == 0 && px[$0 + 2] == 0 && px[$0 + 3] == 255 },
+        func isOpaqueBlack(_ i: Int) -> Bool {
+            let rgb: Bool = px[i] == 0 && px[i + 1] == 0 && px[i + 2] == 0
+            return rgb && px[i + 3] == 255
+        }
+        XCTAssertTrue(stride(from: 0, to: px.count, by: 4).allSatisfy(isOpaqueBlack),
                       "lid shut: a black frame, A = 255")
         core.setLid(closed: false)
         for _ in 0..<10 { try core.runFrame() }
         let after = UnsafeBufferPointer(start: core.framebuffer, count: core.framebufferByteCount)
-        XCTAssertTrue(stride(from: 0, to: after.count, by: 4).contains { after[$0] != 0 || after[$0 + 1] != 0 || after[$0 + 2] != 0 },
+        func isLit(_ i: Int) -> Bool {
+            let r: Bool = after[i] != 0
+            let g: Bool = after[i + 1] != 0
+            return r || g || after[i + 2] != 0
+        }
+        XCTAssertTrue(stride(from: 0, to: after.count, by: 4).contains(where: isLit),
                       "opening the lid brings the picture back")
     }
 
