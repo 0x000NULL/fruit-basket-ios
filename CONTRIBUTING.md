@@ -19,23 +19,22 @@ file, so an edit here changes both apps:
 
 ## Ground rules
 
-- **No commercial ROMs, anywhere.** `test-roms/` holds only free test programs, each with its
-  licence and a row in `test-roms/README.md`.
-- **Rust and Swift goldens stay equal** (`rust/fbcore/tests/golden.rs`,
+- There are no commercial ROMs anywhere in this repository. `test-roms/` holds only free test
+  programs, each with its licence and a row in `test-roms/README.md`.
+- Rust and Swift goldens stay equal (`rust/fbcore/tests/golden.rs`,
   `Tests/FruitBasketTests/CoreTests.swift`). A golden moves only after its picture has been
   compared with the ROM's known-good image.
 - `fbcore` keeps `lto = false`; `fbcore.h` is generated (`scripts/gen-header.sh --check`).
-- **Generated files are never edited by hand:** `fbcore.h`, `Tokens.generated.swift`
+- Generated files are never edited by hand: `fbcore.h`, `Tokens.generated.swift`
   (`scripts/gen-theme.py`), `App/Resources/Licences/notices.json` (`scripts/gen-licences.py`,
   shared with Android) and the app icon (`scripts/gen-app-icon.py`).
-- **Never modify a keychain** from CI or scripts.
-- **Branding.** The Fruit Basket and fruit names, marks and icons are not MIT-licensed (see
-  `NOTICE`); follow UI-SPEC and the design tokens.
-- **main moves only by fast-forward**, one step at a time with CI green at each step. Work on a
-  branch; delete merged branches afterwards. Several cores can land at once as stacked
-  branches: run one tour at the stack head, then fast-forward main through each branch head in
-  order.
-- **Commits** are signed. Regressions block.
+- Never modify a keychain from CI or scripts.
+- The Fruit Basket and fruit names, marks and icons are not MIT-licensed (see `NOTICE`); follow
+  UI-SPEC and the design tokens.
+- main moves only by fast-forward, one step at a time with CI green at each step. Work on a
+  branch; delete merged branches afterwards. Several cores can land at once as stacked branches:
+  run one tour at the stack head, then fast-forward main through each branch head in order.
+- Commits are signed. A change that causes a regression doesn't go in.
 
 ## Layout
 
@@ -67,8 +66,8 @@ and `xcodegen`.
     xcodebuild test -project FruitBasket.xcodeproj -scheme FruitBasket \
       -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 
-- **FruitBasket** scheme: the unit tests, including golden framebuffer hashes for every core.
-- **FruitBasketScreenshots** scheme: the UI tour. Then `scripts/export-screenshots.sh
+- FruitBasket scheme: the unit tests, including golden framebuffer hashes for every core.
+- FruitBasketScreenshots scheme: the UI tour. Then `scripts/export-screenshots.sh
   <xcresult> <outdir>` writes the named PNGs. Run it on a freshly erased simulator with nothing
   else building; the full tour can flake under load, so re-run a failing test alone before
   chasing a code bug.
