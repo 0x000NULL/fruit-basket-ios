@@ -169,6 +169,12 @@ Releases are cut and approved on the Mac. See
   Olive/Mulberry mock notes in `docs/mocks/mulberry-olive/`
 - [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, the project's rules and releasing by hand
 
+## How it's built
+
+Most of this code is written by an AI coding agent. I set the rules it works under and the
+documents it can use. I write some of the code myself and review the rest. I test the builds by
+hand and decide what ships.
+
 ## Licence
 
 MIT licensed (see `LICENSE`). The Fruit Basket and fruit names, marks and icons are not covered
