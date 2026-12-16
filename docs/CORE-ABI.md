@@ -501,7 +501,7 @@ entries.
   so **the app restores a save without waiting for `sram_size`**. Any other length is
   `FB_ERR_ARG` and leaves the chip unsized; the app boots without the save. Once sized, only a
   save of exactly that size is accepted (`FB_ERR_SAVE` otherwise). DeSmuME `.dsv` files are not
-  parsed (no documented format description; Pear's clean-room rule), so they restore as
+  parsed (no documented format description; Pear's source rule), so they restore as
   `FB_ERR_ARG`.
 - **(c) States carry the save chip's size and contents**, so Continue from `auto.state` is
   safe. A state saved before the chip was sized keeps the live chip; a state whose chip has a
